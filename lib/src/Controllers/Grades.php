@@ -680,7 +680,6 @@ class Grades extends Tool {
         $OUTPUT->bodyStart();
         $OUTPUT->topNav(false);
         $OUTPUT->flashMessages();
-        \Tsugi\Controllers\Lessons::printLtiProgressStyles();
         $this->printGradeStateIconStyles();
         ?>
         <main class="container" id="main-content">
@@ -775,7 +774,6 @@ class Grades extends Tool {
         $OUTPUT->bodyStart();
         $OUTPUT->topNav(false);
         $OUTPUT->flashMessages();
-        \Tsugi\Controllers\Lessons::printLtiProgressStyles();
         $this->printGradeStateIconStyles();
         echo '<main class="container" id="main-content">'."\n";
         echo '<h1>'.htmlspecialchars(__('Grade Book'))."</h1>\n";
@@ -889,7 +887,6 @@ class Grades extends Tool {
         $OUTPUT->bodyStart();
         $OUTPUT->topNav(false);
         $OUTPUT->flashMessages();
-        \Tsugi\Controllers\Lessons::printLtiProgressStyles();
         $this->printGradeStateIconStyles();
         ?>
         <main class="container" id="main-content">
@@ -4111,7 +4108,6 @@ JS;
         $OUTPUT->bodyStart();
         $OUTPUT->topNav(false);
         $OUTPUT->flashMessages();
-        \Tsugi\Controllers\Lessons::printLtiProgressStyles();
         $this->printGradeStateIconStyles();
         echo '<main class="container" id="main-content">'."\n";
         echo '<h1>'.htmlspecialchars(__('Grade Book'))."</h1>\n";
