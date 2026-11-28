@@ -46,7 +46,10 @@
         "stripe/stripe-php": "^20.2",
         "async-aws/ses": "^1.16",
         "guzzlehttp/guzzle": "7.15.2",
-        "guzzlehttp/psr7": "2.13.0"
+        "guzzlehttp/psr7": "2.13.0",
+
+        "mcp/sdk": "0.10.0",
+        "symfony/uid": "8.0.9"
     },
     "autoload": {
       "psr-4": {
@@ -56,14 +59,17 @@
     },
     "config": {
         "preferred-install": "dist",
-        "platform-check": false
+        "platform-check": false,
+        "allow-plugins": {
+            "php-http/discovery": true
+        }
     },
     "extra": {
         "google/apiclient-services": ["Classroom"]
     },
     "scripts": {
         "pre-autoload-dump": "Google\\Task\\Composer::cleanup",
-        "lint": "php -l index.php && php -l top.php && php -l tsugi.php && php -l about.php && find admin api assertions cc dev ext ims lti mod store util -name '*.php' -print0 | xargs -0 -n 1 php -l",
+        "lint": "php -l index.php && php -l top.php && php -l tsugi.php && php -l about.php && php -l mcp.php && find admin api assertions cc dev ext ims lti mod store util -name '*.php' -print0 | xargs -0 -n 1 php -l",
         "phpstan": "phpstan analyse -c phpstan.neon --memory-limit=1G --no-progress",
         "finalize-vendor": "bash qa/finalize-vendor.sh",
         "post-update-cmd": "@finalize-vendor"
