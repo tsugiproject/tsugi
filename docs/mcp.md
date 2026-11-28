@@ -24,7 +24,7 @@ Install Node if you want the Inspector, then point it at your Tsugi `wwwroot`:
 npx @modelcontextprotocol/inspector --transport http --server-url https://local.dj4e.com/tsugi/mcp
 ```
 
-Replace the host with `$CFG->wwwroot`. Open the URL the Inspector prints, choose the `ping` tool, and run it with no arguments. The result is `Welcome to Tsugi!`.
+Replace `https://local.dj4e.com/tsugi` with `$CFG->wwwroot` and keep `/mcp`. Open the URL the Inspector prints, choose the `ping` tool, and run it with no arguments. The result is `Welcome to Tsugi!`.
 
 `curl` talks to the same endpoint:
 
@@ -37,7 +37,7 @@ curl -sS https://local.dj4e.com/tsugi/mcp \
 
 ## Try it from Cursor
 
-Cursor speaks Streamable HTTP when an MCP server entry has a `url`. Add this to `.cursor/mcp.json` in a project, or to `~/.cursor/mcp.json` for every project. Use your own `wwwroot`.
+Cursor speaks Streamable HTTP when an MCP server entry has a `url`. Add this to `.cursor/mcp.json` in a project, or to `~/.cursor/mcp.json` for every project. The URL is `$CFG->wwwroot` with `/mcp` on the end.
 
 ```json
 {
