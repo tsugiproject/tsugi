@@ -782,7 +782,6 @@ abstract class Tool {
             Files::ROUTE,
             Grades::ROUTE,
             Home::ROUTE,
-            Labs::ROUTE,
             LaunchController::ROUTE,
             Lessons::ROUTE,
             Content::ROUTE,

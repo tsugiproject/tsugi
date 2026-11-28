@@ -2760,7 +2760,7 @@ $(function(){
     }
 
     /**
-     * Due date, score percent, and not-started indicators for a graded LTI link (lessons + labs).
+     * Due date, score percent, and not-started indicators for a graded LTI link.
      *
      * @param object|null $lti_item lessons.json LTI item
      * @param array<string,float> $allgrades
