@@ -407,6 +407,7 @@ class Files extends Tool {
         $this->requireAuth();
         $link_id = $this->ensureFilesLaunch();
         $is_instructor = $this->isInstructor();
+        $student_catalog = (string) $request->query->get('student', '') === '1';
 
         $rows = FileRepository::allItems($link_id, ReqScope::currentContextId());
         $out = array();
@@ -417,6 +418,9 @@ class Files extends Tool {
             }
             $folder = $meta['folder'];
             if ( ! $is_instructor && ! FileRepository::isStudentFilesPath($folder) ) {
+                continue;
+            }
+            if ( $student_catalog && FileRepository::isPrivatePath($folder) ) {
                 continue;
             }
             $path = FileRepository::joinFolder($folder, $row['file_name']);

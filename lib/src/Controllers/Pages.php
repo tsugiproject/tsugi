@@ -185,7 +185,8 @@ class Pages extends Tool {
 
         $context_id = ReqScope::currentContextId();
         $is_instructor = $this->isInstructor();
-        $pages = PageRepository::listForPicker($context_id, !$is_instructor);
+        $student_catalog = (string) $request->query->get('student', '') === '1';
+        $pages = PageRepository::listForPicker($context_id, $student_catalog || ! $is_instructor);
         
         // Get base path for REST-style URLs
         $pages_base = $this->toolHome(self::ROUTE);
@@ -217,14 +218,18 @@ class Pages extends Tool {
         $apphome = isset($CFG->apphome) ? rtrim($CFG->apphome, '/') : '';
         $parent = $this->toolParent(self::ROUTE);
         $data = self::lessonsDocumentForPicker();
-        return new JsonResponse(self::lessonsLinkPickerPayload(
+        $payload = self::lessonsLinkPickerPayload(
             is_array($data) ? $data : array(),
             $apphome,
             $parent . '/lessons',
             $parent . '/lessons_launch/',
             $parent . '/launch/',
             $parent . '/discussions'
-        ));
+        );
+        if ( (string) $request->query->get('student', '') === '1' ) {
+            $payload = \Tsugi\Services\CourseNav\CourseNav::filterStudentLessonPicker($payload);
+        }
+        return new JsonResponse($payload);
     }
 
     /**
@@ -293,7 +298,8 @@ class Pages extends Tool {
                 $top_level_modules[] = array(
                     'title' => $module_title,
                     'url' => $lessons_base . '/' . $module_anchor,
-                    'anchor' => $module_anchor
+                    'anchor' => $module_anchor,
+                    'hidden' => ! empty($module['hidden']),
                 );
             }
             $module_items = U::get($module, 'items', array());

@@ -10,7 +10,7 @@
 <p><?= __('Home is always in the upper left. You can rename the Home label. The avatar menu is always on the right. Student View is always in the avatar menu before Settings, and Settings is always before Logout. Both are instructors only.') ?></p>
 <p><?= __('Check where each tool should appear. Instructor only hides that item from students. Widgets can only sit in the top left or top right, not under the avatar.') ?></p>
 <p><?= __('Lessons stays under Home. Students see one link: the default view, or an available view they pick on Home. Only one view can be the default. If none is marked default, Card View is the default. Check Instructor test on a view to add a test link in your avatar menu. Students do not see test links.') ?></p>
-<p><?= __('Add nav link opens an item editor. Choose a module, a web link, a discussion, an LTI tool, a quiz, a page, or a file. A quiz, an LTI tool, or a discussion has to already be in the lesson. A web link or an LTI tool can open in a new window or in a modal. A new link starts in the avatar menu. Move it to the left or the right, or reorder it with the other links.') ?></p>
+<p><?= __('Add nav link opens an item editor. Choose a module, a web link, a discussion, an LTI tool, a quiz, a page, or a file. A quiz, an LTI tool, or a discussion has to already be in the lesson. A web link or an LTI tool can open in a new window or in a modal. A new link starts in the avatar menu. The lists offer what a student can open. Move it to the left or the right, or reorder it with the other links.') ?></p>
 <style>
 .tsugi-nav-editor { width: 100%; max-width: 56em; border-collapse: separate; border-spacing: 0; }
 .tsugi-nav-editor th, .tsugi-nav-editor td { padding: 0.4em 0.6em; vertical-align: middle; }
@@ -226,6 +226,10 @@ body.tsugi-nav-dirty textarea { scroll-margin-bottom: 96px; }
                     $lessonKey = 'quiz:'.(int) ($target['quiz_id'] ?? 0);
                 } else if ( $lessonKind === 'lti' || $lessonKind === 'discussion' ) {
                     $lessonKey = $lessonKind.':'.(string) ($target['resource_link_id'] ?? '');
+                } else if ( $lessonKind === 'module' ) {
+                    $lessonKey = 'module:'.(string) ($target['anchor'] ?? '');
+                } else if ( $lessonKind === 'page' ) {
+                    $lessonKey = 'page:'.(string) ($target['logical_key'] ?? '');
                 }
             }
             $targetJson = $target === null ? '' : json_encode($target, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -908,6 +912,8 @@ $navPicker = array(
         if (!target) return '';
         if (target.kind === 'quiz') return 'quiz:' + (parseInt(target.quiz_id, 10) || 0);
         if (target.kind === 'lti' || target.kind === 'discussion') return target.kind + ':' + (target.resource_link_id || '');
+        if (target.kind === 'module') return 'module:' + (target.anchor || '');
+        if (target.kind === 'page') return 'page:' + (target.logical_key || '');
         return '';
     }
 

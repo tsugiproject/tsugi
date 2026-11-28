@@ -1925,6 +1925,68 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    public function testStudentLessonPickerOmitsWhatAStudentCouldNotOpen()
+    {
+        global $CFG, $PDOX;
+        $savedPdo = isset($PDOX) ? $PDOX : null;
+        $_SESSION['id'] = 3;
+        $_SESSION['context_id'] = 42;
+        \Tsugi\Core\ReqScope::resetIdentity();
+        $CFG->dbprefix = 'test_';
+        $PDOX = new class {
+            public function rowDie($sql, $params) {
+                if ( strpos($sql, 'quiz1_quiz') !== false ) {
+                    $quizId = (int) ($params[':QID'] ?? 0);
+                    if ( $quizId === 12 ) {
+                        return array('link_id' => 77, 'published' => 1);
+                    }
+                    return array('link_id' => 78, 'published' => 0);
+                }
+                if ( strpos($sql, 'link_key') !== false ) {
+                    $key = $params[':KEY'] ?? '';
+                    if ( $key === 'tool_hidden' ) {
+                        return array('published' => 0);
+                    }
+                    if ( $key === 'tool_shown' ) {
+                        return array('published' => 1);
+                    }
+                    return false;
+                }
+                return false;
+            }
+        };
+        $payload = array(
+            'modules' => array(
+                array('title' => 'Week', 'anchor' => 'week-1'),
+                array('title' => 'Later', 'anchor' => 'week-2', 'hidden' => true),
+            ),
+            'items' => array(
+                array('type' => 'quiz1', 'quiz_id' => 12, 'title' => 'Open quiz'),
+                array('type' => 'quiz1', 'quiz_id' => 13, 'title' => 'Draft quiz'),
+                array('type' => 'discussion', 'title' => 'Forum', 'url' => '/discussions/discussion_week'),
+                array('type' => 'lti', 'title' => 'Hidden tool', 'url' => '/lessons_launch/tool_hidden'),
+                array('type' => 'lti', 'title' => 'Shown tool', 'resource_link_id' => 'tool_shown'),
+                array('type' => 'lti', 'title' => 'Older tool', 'resource_link_id' => 'tool_old'),
+                array('type' => 'slide', 'title' => 'Deck', 'url' => 'https://example.com/deck'),
+            ),
+            'launches' => array(
+                array('type' => 'lti', 'title' => 'Hidden launch', 'resource_link_id' => 'tool_hidden'),
+            ),
+        );
+        try {
+            $out = CourseNav::filterStudentLessonPicker($payload);
+            $titles = array();
+            foreach ( $out['items'] as $item ) {
+                $titles[] = $item['title'];
+            }
+            $this->assertSame(array('Open quiz', 'Forum', 'Shown tool', 'Older tool', 'Deck'), $titles);
+            $this->assertSame(array(), $out['launches']);
+            $this->assertSame(array('week-1'), array_column($out['modules'], 'anchor'));
+        } finally {
+            $PDOX = $savedPdo;
+        }
+    }
+
     public function testRemovedModuleIsHiddenAndNoted()
     {
         $_SERVER['REQUEST_URI'] = '/courses/42/home';
@@ -1953,6 +2015,36 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
         $this->assertArrayNotHasKey('Week', $hidden);
         $notes = $this->lessonNotes(CourseNav::editorRows($doc));
         $this->assertSame('Not in the lesson, so it is hidden from navigation.', $notes['Week']);
+    }
+
+    public function testHiddenModuleIsOmittedAndNoted()
+    {
+        $_SERVER['REQUEST_URI'] = '/courses/42/home';
+        $doc = array(
+            'items' => array(
+                array(
+                    'id' => 'navlink:aaaa1111',
+                    'label' => 'Week',
+                    'left' => true,
+                    'target' => array('kind' => 'module', 'anchor' => 'week-1'),
+                ),
+                array('id' => 'files', 'left' => true),
+            ),
+        );
+        $this->lessonFile(array(
+            'modules' => array(array(
+                'title' => 'Week',
+                'anchor' => 'week-1',
+                'hidden' => true,
+            )),
+        ));
+        $student = $this->leftHrefs(CourseNav::compile($doc, 42));
+        $this->assertArrayNotHasKey('Week', $student);
+        $_SESSION['isinstructor'] = true;
+        $instructor = $this->leftHrefs(CourseNav::compile($doc, 42));
+        $this->assertArrayNotHasKey('Week', $instructor);
+        $notes = $this->lessonNotes(CourseNav::editorRows($doc));
+        $this->assertSame('Hidden in the lesson, so it is hidden from navigation.', $notes['Week']);
     }
 
     public function testUnpublishedPageIsHiddenFromStudents()
@@ -2115,12 +2207,16 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
         ));
         $CFG->dbprefix = 'test_';
         $PDOX = new class {
+            public $queries = array();
+            public $dies = array();
             public function queryReturnError($sql, $params, $log = true) {
+                $this->queries[] = $sql;
                 $stmt = new \stdClass();
                 $stmt->success = false;
                 return $stmt;
             }
             public function rowDie($sql, $params) {
+                $this->dies[] = $sql;
                 if ( strpos($sql, 'lti_link') !== false || strpos($sql, 'quiz1_quiz') !== false ) {
                     throw new \RuntimeException('rowDie should not run');
                 }
@@ -2149,6 +2245,17 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
             $this->assertArrayNotHasKey('Tool', $hrefs);
             $this->assertArrayNotHasKey('Week quiz', $hrefs);
             $this->assertSame(0, \Tsugi\Services\Quiz1\Quiz1Repository::publishedTakeLinkId(12, 42));
+            $queries = implode("\n", $PDOX->queries);
+            $this->assertStringContainsString('lti_link', $queries);
+            $this->assertStringContainsString('quiz1_quiz', $queries);
+            $dies = implode("\n", $PDOX->dies);
+            $this->assertStringNotContainsString('lti_link', $dies);
+            $this->assertStringNotContainsString('quiz1_quiz', $dies);
+            $_SESSION['id'] = 3;
+            $_SESSION['context_id'] = 42;
+            \Tsugi\Core\ReqScope::resetIdentity();
+            $notes = $this->lessonNotes(CourseNav::editorRows($doc));
+            $this->assertSame('The publication could not be checked, so it is hidden from navigation.', $notes['Tool']);
         } finally {
             $PDOX = $savedPdo;
         }

@@ -1476,6 +1476,93 @@ function tsugiNavTrapTab(container, event) {
     }
 
     /**
+     * Lesson picker rows a student could open.
+     *
+     * Discussions stay, including unpublished ones, because Lessons still
+     * shows them. A module stays unless the lesson marks it hidden. Quizzes
+     * and LTI tools that a student would not be given are removed.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public static function filterStudentLessonPicker(array $payload) {
+        $items = (isset($payload['items']) && is_array($payload['items'])) ? $payload['items'] : array();
+        $kept = array();
+        foreach ( $items as $item ) {
+            if ( is_array($item) && self::studentMaySelectLessonRow($item) ) {
+                $kept[] = $item;
+            }
+        }
+        $payload['items'] = $kept;
+        $launches = (isset($payload['launches']) && is_array($payload['launches'])) ? $payload['launches'] : array();
+        $keptLaunches = array();
+        foreach ( $launches as $launch ) {
+            if ( is_array($launch) && self::studentMaySelectLessonRow($launch) ) {
+                $keptLaunches[] = $launch;
+            }
+        }
+        $payload['launches'] = $keptLaunches;
+        $modules = (isset($payload['modules']) && is_array($payload['modules'])) ? $payload['modules'] : array();
+        $keptModules = array();
+        foreach ( $modules as $module ) {
+            if ( is_array($module) && empty($module['hidden']) ) {
+                $keptModules[] = $module;
+            }
+        }
+        $payload['modules'] = $keptModules;
+        return $payload;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function studentMaySelectLessonRow(array $row) {
+        $type = isset($row['type']) ? (string) $row['type'] : '';
+        if ( $type === 'quiz1' || ($type === 'quiz' && ! empty($row['quiz_id'])) ) {
+            $quizId = (int) ($row['quiz_id'] ?? 0);
+            return \Tsugi\Services\Quiz1\Quiz1Repository::publishedTakeLinkId($quizId, self::lessonNoteContextId()) > 0;
+        }
+        if ( $type === 'discussion' ) {
+            return true;
+        }
+        if ( ! in_array($type, array('lti', 'quiz', 'autograder', 'peer_grade'), true) ) {
+            return true;
+        }
+        $id = self::pickerResourceId($row);
+        if ( $id === '' || self::manifestLtiIsUnprovisioned($id) ) {
+            return false;
+        }
+        $published = self::resourceLinkPublishedFlag(self::lessonNoteContextId(), $id);
+        return $published !== false && $published !== self::PUBLISH_ERROR;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function pickerResourceId(array $row) {
+        if ( isset($row['resource_link_id']) && (is_string($row['resource_link_id']) || is_int($row['resource_link_id'])) ) {
+            $id = self::navResourceId($row['resource_link_id']);
+            if ( $id !== '' ) {
+                return $id;
+            }
+        }
+        $url = isset($row['url']) && is_string($row['url']) ? $row['url'] : '';
+        foreach ( array('/lessons_launch/', '/launch/', '/discussions/') as $marker ) {
+            $at = strpos($url, $marker);
+            if ( $at === false ) {
+                continue;
+            }
+            $rest = substr($url, $at + strlen($marker));
+            $rest = explode('?', $rest, 2)[0];
+            $rest = explode('#', $rest, 2)[0];
+            $seg = explode('/', $rest, 2)[0];
+            $seg = rawurldecode($seg);
+            return self::navResourceId($seg);
+        }
+        return '';
+    }
+
+    /**
      * An LTI tool or discussion with this resource link id is still in the lesson.
      *
      * @param string $resourceLinkId
@@ -1503,24 +1590,32 @@ function tsugiNavTrapTab(container, event) {
     }
 
     /**
-     * The anchor still names a module in the current lesson.
+     * missing, hidden, or show.
+     * Lessons skips a hidden module for every viewer.
      *
      * @param string $anchor
      */
-    private static function lessonDocumentHasAnchor($anchor) {
+    private static function lessonModuleState($anchor) {
         $anchor = (string) $anchor;
         if ( $anchor === '' ) {
-            return false;
+            return 'missing';
         }
         try {
             $lessons = \Tsugi\Core\Manifest::currentLessons();
         } catch ( \Throwable $e ) {
-            return false;
+            return 'missing';
         }
         if ( ! $lessons || ! method_exists($lessons, 'getModuleByAnchor') ) {
-            return false;
+            return 'missing';
         }
-        return $lessons->getModuleByAnchor($anchor) !== null;
+        $module = $lessons->getModuleByAnchor($anchor);
+        if ( $module === null ) {
+            return 'missing';
+        }
+        if ( isset($module->hidden) && $module->hidden ) {
+            return 'hidden';
+        }
+        return 'show';
     }
 
     /**
@@ -1689,7 +1784,7 @@ function tsugiNavTrapTab(container, event) {
         $prefix = rtrim((string) $prefix, '/');
         if ( $kind === 'module' ) {
             $anchor = self::navAnchor($target['anchor'] ?? '');
-            if ( $anchor === '' || ! self::lessonDocumentHasAnchor($anchor) ) {
+            if ( self::lessonModuleState($anchor) !== 'show' ) {
                 return '';
             }
             if ( ! in_array($moduleView, self::contentViewIds(), true) ) {
@@ -1967,7 +2062,11 @@ function tsugiNavTrapTab(container, event) {
         $hidden = __('Students do not see this in lessons, so it is not in their navigation.');
         if ( $kind === 'module' ) {
             $anchor = self::navAnchor($target['anchor'] ?? '');
-            if ( $anchor === '' || ! self::lessonDocumentHasAnchor($anchor) ) {
+            $state = self::lessonModuleState($anchor);
+            if ( $state === 'hidden' ) {
+                return __('Hidden in the lesson, so it is hidden from navigation.');
+            }
+            if ( $state !== 'show' ) {
                 return $missing;
             }
             return '';
@@ -2026,6 +2125,9 @@ function tsugiNavTrapTab(container, event) {
             return '';
         }
         $published = self::resourceLinkPublishedFlag($contextId, $id);
+        if ( $published === self::PUBLISH_ERROR ) {
+            return __('The publication could not be checked, so it is hidden from navigation.');
+        }
         if ( $published === false ) {
             return $hidden;
         }
