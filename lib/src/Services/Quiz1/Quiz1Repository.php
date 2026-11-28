@@ -653,18 +653,30 @@ class Quiz1Repository {
         if ( $quiz_id < 1 || $context_id < 1 ) {
             return 0;
         }
-        if ( ! isset($PDOX) || ! is_object($PDOX) || ! isset($CFG) || ! method_exists($PDOX, 'rowDie') ) {
+        if ( ! isset($PDOX) || ! is_object($PDOX) || ! isset($CFG) ) {
             return 0;
         }
-        try {
-            $row = $PDOX->rowDie(
-                "SELECT Q.link_id, L.published AS published
-                 FROM {$CFG->dbprefix}quiz1_quiz Q
-                 LEFT JOIN {$CFG->dbprefix}lti_link L ON L.link_id = Q.link_id
-                 WHERE Q.quiz_id = :QID AND Q.context_id = :CID",
-                array(':QID' => $quiz_id, ':CID' => $context_id)
-            );
-        } catch ( \Throwable $e ) {
+        $sql = "SELECT Q.link_id, L.published AS published
+             FROM {$CFG->dbprefix}quiz1_quiz Q
+             LEFT JOIN {$CFG->dbprefix}lti_link L ON L.link_id = Q.link_id
+             WHERE Q.quiz_id = :QID AND Q.context_id = :CID";
+        $params = array(':QID' => $quiz_id, ':CID' => $context_id);
+        if ( method_exists($PDOX, 'queryReturnError') ) {
+            $stmt = $PDOX->queryReturnError($sql, $params, false);
+            if ( ! is_object($stmt) || empty($stmt->success) || ! method_exists($stmt, 'fetch') ) {
+                return 0;
+            }
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            if ( method_exists($stmt, 'closeCursor') ) {
+                $stmt->closeCursor();
+            }
+        } else if ( method_exists($PDOX, 'rowDie') ) {
+            try {
+                $row = $PDOX->rowDie($sql, $params);
+            } catch ( \Throwable $e ) {
+                return 0;
+            }
+        } else {
             return 0;
         }
         if ( ! is_array($row) ) {

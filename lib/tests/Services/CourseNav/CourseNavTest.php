@@ -49,6 +49,7 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
         $_SESSION = $this->originalSession;
         $_SERVER = $this->originalServer;
         \Tsugi\Core\ReqScope::resetIdentity();
+        $this->forgetManifest();
     }
 
     private function lessonFile(array $doc)
@@ -1283,6 +1284,12 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('week 1', $spaced['items'][0]['target']['anchor']);
         $this->assertArrayNotHasKey('target', $spaced['items'][1]);
         $_SERVER['REQUEST_URI'] = '/courses/42/home';
+        $this->lessonFile(array(
+            'modules' => array(array(
+                'title' => 'Week 1',
+                'anchor' => 'week 1',
+            )),
+        ));
         $set = CourseNav::compile($spaced, 42);
         $this->assertSame('http://localhost/courses/42/lessons/week%201', $set->left->menu[0]->href);
     }
@@ -1307,6 +1314,12 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
             'user_id' => 3,
             'note' => '',
             'settings' => array(),
+        ));
+        $this->lessonFile(array(
+            'modules' => array(array(
+                'title' => 'Week',
+                'anchor' => 'week-1',
+            )),
         ));
 
         $doc = array(
@@ -1912,6 +1925,235 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    public function testRemovedModuleIsHiddenAndNoted()
+    {
+        $_SERVER['REQUEST_URI'] = '/courses/42/home';
+        $doc = array(
+            'items' => array(
+                array(
+                    'id' => 'navlink:aaaa1111',
+                    'label' => 'Week',
+                    'left' => true,
+                    'target' => array('kind' => 'module', 'anchor' => 'week-1'),
+                ),
+                array('id' => 'files', 'left' => true),
+            ),
+        );
+        $this->lessonFile(array(
+            'modules' => array(array(
+                'title' => 'Week',
+                'anchor' => 'week-1',
+            )),
+        ));
+        $shown = $this->leftHrefs(CourseNav::compile($doc, 42));
+        $this->assertSame('http://localhost/courses/42/lessons/week-1', $shown['Week']);
+
+        $this->lessonFile(array('modules' => array()));
+        $hidden = $this->leftHrefs(CourseNav::compile($doc, 42));
+        $this->assertArrayNotHasKey('Week', $hidden);
+        $notes = $this->lessonNotes(CourseNav::editorRows($doc));
+        $this->assertSame('Not in the lesson, so it is hidden from navigation.', $notes['Week']);
+    }
+
+    public function testUnpublishedPageIsHiddenFromStudents()
+    {
+        global $CFG, $PDOX;
+        $savedPdo = isset($PDOX) ? $PDOX : null;
+        $_SERVER['REQUEST_URI'] = '/courses/42/home';
+        $CFG->dbprefix = 'test_';
+        $doc = array(
+            'items' => array(
+                array(
+                    'id' => 'navlink:aaaa1111',
+                    'label' => 'Syllabus',
+                    'left' => true,
+                    'target' => array('kind' => 'page', 'logical_key' => 'syllabus'),
+                ),
+                array('id' => 'files', 'left' => true),
+            ),
+        );
+        $PDOX = new class {
+            public $published = 0;
+            public $missing = false;
+            public function rowDie($sql, $params) {
+                if ( strpos($sql, 'pages') === false ) {
+                    return false;
+                }
+                if ( $this->missing ) {
+                    return false;
+                }
+                return array('published' => $this->published);
+            }
+        };
+        try {
+            $student = $this->leftHrefs(CourseNav::compile($doc, 42));
+            $this->assertArrayNotHasKey('Syllabus', $student);
+
+            $_SESSION['isinstructor'] = true;
+            $instructor = $this->leftHrefs(CourseNav::compile($doc, 42));
+            $this->assertSame('http://localhost/courses/42/pages/syllabus', $instructor['Syllabus']);
+
+            $_SESSION['id'] = 3;
+            $_SESSION['context_id'] = 42;
+            \Tsugi\Core\ReqScope::resetIdentity();
+            $notes = $this->lessonNotes(CourseNav::editorRows($doc));
+            $this->assertSame('Students do not see this page, so it is not in their navigation.', $notes['Syllabus']);
+
+            $PDOX->published = 1;
+            unset($_SESSION['isinstructor']);
+            $published = $this->leftHrefs(CourseNav::compile($doc, 42));
+            $this->assertSame('http://localhost/courses/42/pages/syllabus', $published['Syllabus']);
+
+            $PDOX->missing = true;
+            $gone = $this->leftHrefs(CourseNav::compile($doc, 42));
+            $this->assertArrayNotHasKey('Syllabus', $gone);
+            $_SESSION['isinstructor'] = true;
+            $goneInstructor = $this->leftHrefs(CourseNav::compile($doc, 42));
+            $this->assertArrayNotHasKey('Syllabus', $goneInstructor);
+            $missingNotes = $this->lessonNotes(CourseNav::editorRows($doc));
+            $this->assertSame('Destination not available, so it is hidden from navigation.', $missingNotes['Syllabus']);
+        } finally {
+            $PDOX = $savedPdo;
+        }
+    }
+
+    public function testUnprovisionedManifestToolIsNotLaunched()
+    {
+        global $CFG, $PDOX;
+        $savedPdo = isset($PDOX) ? $PDOX : null;
+        $_SERVER['REQUEST_URI'] = '/courses/42/home';
+        $_SESSION['id'] = 3;
+        $_SESSION['context_id'] = 42;
+        $_SESSION['manifest_id'] = 7;
+        \Tsugi\Core\ReqScope::resetIdentity();
+        $CFG->dbprefix = 'test_';
+        $lesson = array(
+            'modules' => array(array(
+                'title' => 'Week',
+                'anchor' => 'week-1',
+                'items' => array(array(
+                    'type' => 'lti',
+                    'title' => 'Tool',
+                    'resource_link_id' => 'tool_1',
+                )),
+            )),
+        );
+        $this->rememberManifest(7, $lesson);
+        $doc = array(
+            'items' => array(
+                array(
+                    'id' => 'navlink:aaaa1111',
+                    'label' => 'Tool',
+                    'left' => true,
+                    'target' => array('kind' => 'lti', 'resource_link_id' => 'tool_1'),
+                ),
+                array('id' => 'files', 'left' => true),
+            ),
+        );
+        $PDOX = new class {
+            public function rowDie($sql, $params) {
+                return false;
+            }
+        };
+        try {
+            $student = $this->leftHrefs(CourseNav::compile($doc, 42));
+            $this->assertArrayNotHasKey('Tool', $student);
+            $_SESSION['isinstructor'] = true;
+            $instructor = $this->leftHrefs(CourseNav::compile($doc, 42));
+            $this->assertArrayNotHasKey('Tool', $instructor);
+            $notes = $this->lessonNotes(CourseNav::editorRows($doc));
+            $this->assertSame('Not provisioned, so it is hidden from navigation.', $notes['Tool']);
+
+            $lesson['modules'][0]['items'][0]['tool_deployment_id'] = 9;
+            $this->rememberManifest(7, $lesson);
+            $ready = $this->leftHrefs(CourseNav::compile($doc, 42));
+            $this->assertSame('http://localhost/courses/42/lessons_launch/tool_1', $ready['Tool']);
+        } finally {
+            $PDOX = $savedPdo;
+            $this->forgetManifest();
+        }
+    }
+
+    public function testLongWebAddressIsRejectedOnSave()
+    {
+        $ok = 'https://example.com/'.str_repeat('a', CourseNav::NAV_HREF_MAX - strlen('https://example.com/'));
+        $stored = CourseNav::fromPost(array(
+            'nav_order' => array('navlink:abcd1234'),
+            'nav' => array('navlink:abcd1234' => array('dropdown' => '1')),
+            'nav_label' => array('navlink:abcd1234' => 'Site'),
+            'nav_target' => array(
+                'navlink:abcd1234' => json_encode(array('kind' => 'href', 'href' => $ok)),
+            ),
+        ));
+        $this->assertSame($ok, $stored['items'][0]['target']['href']);
+
+        $this->expectException(\InvalidArgumentException::class);
+        CourseNav::fromPost(array(
+            'nav_order' => array('navlink:abcd1234'),
+            'nav' => array('navlink:abcd1234' => array('dropdown' => '1')),
+            'nav_label' => array('navlink:abcd1234' => 'Site'),
+            'nav_target' => array(
+                'navlink:abcd1234' => json_encode(array('kind' => 'href', 'href' => $ok.'x')),
+            ),
+        ));
+    }
+
+    public function testFailedPublicationLookupOmitsTheShortcut()
+    {
+        global $CFG, $PDOX;
+        $savedPdo = isset($PDOX) ? $PDOX : null;
+        $_SERVER['REQUEST_URI'] = '/courses/42/home';
+        $this->lessonFile(array(
+            'modules' => array(array(
+                'title' => 'Week',
+                'anchor' => 'week-1',
+                'items' => array(
+                    array('type' => 'lti', 'title' => 'Tool', 'resource_link_id' => 'tool_1'),
+                    array('type' => 'quiz', 'title' => 'Week quiz', 'quiz_id' => 12),
+                ),
+            )),
+        ));
+        $CFG->dbprefix = 'test_';
+        $PDOX = new class {
+            public function queryReturnError($sql, $params, $log = true) {
+                $stmt = new \stdClass();
+                $stmt->success = false;
+                return $stmt;
+            }
+            public function rowDie($sql, $params) {
+                if ( strpos($sql, 'lti_link') !== false || strpos($sql, 'quiz1_quiz') !== false ) {
+                    throw new \RuntimeException('rowDie should not run');
+                }
+                return false;
+            }
+        };
+        $doc = array(
+            'items' => array(
+                array(
+                    'id' => 'navlink:aaaa1111',
+                    'label' => 'Tool',
+                    'left' => true,
+                    'target' => array('kind' => 'lti', 'resource_link_id' => 'tool_1'),
+                ),
+                array(
+                    'id' => 'navlink:bbbb2222',
+                    'label' => 'Week quiz',
+                    'left' => true,
+                    'target' => array('kind' => 'quiz', 'quiz_id' => 12),
+                ),
+                array('id' => 'files', 'left' => true),
+            ),
+        );
+        try {
+            $hrefs = $this->leftHrefs(CourseNav::compile($doc, 42));
+            $this->assertArrayNotHasKey('Tool', $hrefs);
+            $this->assertArrayNotHasKey('Week quiz', $hrefs);
+            $this->assertSame(0, \Tsugi\Services\Quiz1\Quiz1Repository::publishedTakeLinkId(12, 42));
+        } finally {
+            $PDOX = $savedPdo;
+        }
+    }
+
     private function lessonNotes($rows)
     {
         $notes = array();
@@ -1922,5 +2164,32 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
             $notes[$row['label']] = $row['lesson_note'] ?? '';
         }
         return $notes;
+    }
+
+    private function rememberManifest($id, array $doc)
+    {
+        $json = json_encode($doc);
+        $rows = new \ReflectionProperty(\Tsugi\Core\Manifest::class, 'requestRows');
+        $rows->setAccessible(true);
+        $cached = $rows->getValue(null);
+        $cached[$id] = array('manifest_id' => $id, 'manifest' => $json, 'version' => 1);
+        $rows->setValue(null, $cached);
+        $jsonProp = new \ReflectionProperty(\Tsugi\Core\Manifest::class, 'requestJson');
+        $jsonProp->setAccessible(true);
+        $cachedJson = $jsonProp->getValue(null);
+        $cachedJson[$id] = $json;
+        $jsonProp->setValue(null, $cachedJson);
+    }
+
+    private function forgetManifest()
+    {
+        if ( ! class_exists(\Tsugi\Core\Manifest::class, false) ) {
+            return;
+        }
+        foreach ( array('requestRows', 'requestJson') as $name ) {
+            $prop = new \ReflectionProperty(\Tsugi\Core\Manifest::class, $name);
+            $prop->setAccessible(true);
+            $prop->setValue(null, array());
+        }
     }
 }

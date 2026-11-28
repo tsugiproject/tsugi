@@ -39,7 +39,10 @@ class CourseNav {
     const NAV_LINK_LABEL_MAX = 40;
     const NAV_LINK_TITLE_MAX = 80;
     const NAV_LINK_MAX = 24;
+    const NAV_HREF_MAX = 2000;
     const INITIAL_HOME_CHARS = 6;
+    /** A publication lookup failed. Distinct from “no row”, which stays visible. */
+    const PUBLISH_ERROR = 'error';
 
     /**
      * @return array<string, mixed>
@@ -797,6 +800,10 @@ class CourseNav {
                         $target = $decoded;
                     }
                 }
+                if ( self::postedHttpUrlExceedsLimit(is_array($target) ? ($target['href'] ?? null) : null)
+                    || self::postedHttpUrlExceedsLimit($urls[$id] ?? null) ) {
+                    throw new \InvalidArgumentException(__('Use an address of at most 2000 characters.'));
+                }
                 if ( isset($urls[$id]) && is_string($urls[$id]) && trim($urls[$id]) !== '' ) {
                     $target = self::applyPostedUrl($target, trim($urls[$id]));
                 }
@@ -1496,6 +1503,84 @@ function tsugiNavTrapTab(container, event) {
     }
 
     /**
+     * The anchor still names a module in the current lesson.
+     *
+     * @param string $anchor
+     */
+    private static function lessonDocumentHasAnchor($anchor) {
+        $anchor = (string) $anchor;
+        if ( $anchor === '' ) {
+            return false;
+        }
+        try {
+            $lessons = \Tsugi\Core\Manifest::currentLessons();
+        } catch ( \Throwable $e ) {
+            return false;
+        }
+        if ( ! $lessons || ! method_exists($lessons, 'getModuleByAnchor') ) {
+            return false;
+        }
+        return $lessons->getModuleByAnchor($anchor) !== null;
+    }
+
+    /**
+     * A manifest import with no deployment. Lessons shows the title and no launch.
+     * A file-backed lesson still launches from its resource link.
+     *
+     * @param string $resourceLinkId
+     */
+    private static function manifestLtiIsUnprovisioned($resourceLinkId) {
+        if ( \Tsugi\Core\Manifest::resolvedId() < 1 ) {
+            return false;
+        }
+        try {
+            $lessons = \Tsugi\Core\Manifest::currentLessons();
+        } catch ( \Throwable $e ) {
+            return true;
+        }
+        if ( ! $lessons || ! method_exists($lessons, 'getLtiByRlid') ) {
+            return true;
+        }
+        $item = $lessons->getLtiByRlid($resourceLinkId);
+        if ( ! $item ) {
+            return false;
+        }
+        $deployment = isset($item->tool_deployment_id) ? (int) $item->tool_deployment_id : 0;
+        return $deployment < 1;
+    }
+
+    /**
+     * show, instructor, or hide.
+     * No database reader leaves the shortcut in place.
+     *
+     * @param int $contextId
+     * @param string $key
+     */
+    private static function pageAudience($contextId, $key) {
+        global $CFG;
+        $contextId = (int) $contextId;
+        $key = (string) $key;
+        if ( $contextId < 1 || $key === '' || ! isset($CFG) ) {
+            return 'show';
+        }
+        $read = self::optionalRow(
+            "SELECT published FROM {$CFG->dbprefix}pages
+             WHERE context_id = :CID AND logical_key = :KEY",
+            array(':CID' => $contextId, ':KEY' => $key)
+        );
+        if ( $read['state'] === 'none' ) {
+            return 'show';
+        }
+        if ( $read['state'] !== 'row' ) {
+            return 'hide';
+        }
+        if ( (int) ($read['row']['published'] ?? 0) === 1 ) {
+            return 'show';
+        }
+        return 'instructor';
+    }
+
+    /**
      * True, false, or null when this course has no link row.
      * Null matches lessons: an older item with no row stays visible.
      *
@@ -1504,28 +1589,67 @@ function tsugiNavTrapTab(container, event) {
      * @return bool|null
      */
     private static function resourceLinkPublishedFlag($contextId, $resourceLinkId) {
-        global $CFG, $PDOX;
+        global $CFG;
         $contextId = (int) $contextId;
         $resourceLinkId = trim((string) $resourceLinkId);
-        if ( $contextId < 1 || $resourceLinkId === '' ) {
+        if ( $contextId < 1 || $resourceLinkId === '' || ! isset($CFG) ) {
             return null;
         }
-        if ( ! isset($PDOX) || ! is_object($PDOX) || ! isset($CFG) || ! method_exists($PDOX, 'rowDie') ) {
+        $read = self::optionalRow(
+            "SELECT published FROM {$CFG->dbprefix}lti_link
+             WHERE context_id = :CID AND link_key = :KEY",
+            array(':CID' => $contextId, ':KEY' => $resourceLinkId)
+        );
+        if ( $read['state'] === 'failed' ) {
+            return self::PUBLISH_ERROR;
+        }
+        if ( $read['state'] !== 'row' || ! array_key_exists('published', $read['row']) ) {
             return null;
+        }
+        return ((int) $read['row']['published']) === 1;
+    }
+
+    /**
+     * One row, without ending the request when the statement fails.
+     *
+     * state is none (no reader), failed, empty, or row.
+     * Test doubles that only implement rowDie still work. Production uses
+     * queryReturnError, because rowDie stops the page.
+     *
+     * @param array<string, mixed> $params
+     * @return array{state: string, row: array<string, mixed>}
+     */
+    private static function optionalRow($sql, array $params) {
+        global $PDOX;
+        if ( ! isset($PDOX) || ! is_object($PDOX) ) {
+            return array('state' => 'none', 'row' => array());
+        }
+        if ( method_exists($PDOX, 'queryReturnError') ) {
+            $stmt = $PDOX->queryReturnError($sql, $params, false);
+            if ( ! is_object($stmt) || empty($stmt->success) || ! method_exists($stmt, 'fetch') ) {
+                return array('state' => 'failed', 'row' => array());
+            }
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            if ( method_exists($stmt, 'closeCursor') ) {
+                $stmt->closeCursor();
+            }
+            if ( ! is_array($row) ) {
+                return array('state' => 'empty', 'row' => array());
+            }
+            return array('state' => 'row', 'row' => $row);
+        }
+        if ( ! method_exists($PDOX, 'rowDie') ) {
+            return array('state' => 'none', 'row' => array());
         }
         try {
-            $row = $PDOX->rowDie(
-                "SELECT published FROM {$CFG->dbprefix}lti_link
-                 WHERE context_id = :CID AND link_key = :KEY",
-                array(':CID' => $contextId, ':KEY' => $resourceLinkId)
-            );
+            $row = $PDOX->rowDie($sql, $params);
         } catch ( \Throwable $e ) {
-            return null;
+            return array('state' => 'failed', 'row' => array());
         }
-        if ( ! is_array($row) || ! array_key_exists('published', $row) ) {
-            return null;
+        if ( ! is_array($row) ) {
+            return array('state' => 'empty', 'row' => array());
         }
-        return ((int) $row['published']) === 1;
+        return array('state' => 'row', 'row' => $row);
     }
 
     /**
@@ -1565,7 +1689,7 @@ function tsugiNavTrapTab(container, event) {
         $prefix = rtrim((string) $prefix, '/');
         if ( $kind === 'module' ) {
             $anchor = self::navAnchor($target['anchor'] ?? '');
-            if ( $anchor === '' ) {
+            if ( $anchor === '' || ! self::lessonDocumentHasAnchor($anchor) ) {
                 return '';
             }
             if ( ! in_array($moduleView, self::contentViewIds(), true) ) {
@@ -1606,7 +1730,13 @@ function tsugiNavTrapTab(container, event) {
             if ( $id === '' || ! self::lessonDocumentHasResource($id, false) ) {
                 return '';
             }
+            if ( self::manifestLtiIsUnprovisioned($id) ) {
+                return '';
+            }
             $published = self::resourceLinkPublishedFlag($contextId, $id);
+            if ( $published === self::PUBLISH_ERROR ) {
+                return '';
+            }
             if ( $published === false && ! self::lessonViewerIsInstructor($contextId) ) {
                 return '';
             }
@@ -1615,7 +1745,17 @@ function tsugiNavTrapTab(container, event) {
         }
         if ( $kind === 'page' ) {
             $key = self::navToken($target['logical_key'] ?? '', 99);
-            return $key === '' ? '' : $prefix.'/pages/'.rawurlencode($key);
+            if ( $key === '' ) {
+                return '';
+            }
+            $audience = self::pageAudience($contextId, $key);
+            if ( $audience === 'hide' ) {
+                return '';
+            }
+            if ( $audience === 'instructor' && ! self::lessonViewerIsInstructor($contextId) ) {
+                return '';
+            }
+            return $prefix.'/pages/'.rawurlencode($key);
         }
         if ( $kind === 'file' ) {
             $href = FileRepository::hrefForPath($target['path'] ?? null);
@@ -1823,11 +1963,36 @@ function tsugiNavTrapTab(container, event) {
             return '';
         }
         $kind = isset($target['kind']) ? (string) $target['kind'] : '';
+        $missing = __('Not in the lesson, so it is hidden from navigation.');
+        $hidden = __('Students do not see this in lessons, so it is not in their navigation.');
+        if ( $kind === 'module' ) {
+            $anchor = self::navAnchor($target['anchor'] ?? '');
+            if ( $anchor === '' || ! self::lessonDocumentHasAnchor($anchor) ) {
+                return $missing;
+            }
+            return '';
+        }
+        if ( $kind === 'page' ) {
+            $key = self::navToken($target['logical_key'] ?? '', 99);
+            if ( $key === '' ) {
+                return '';
+            }
+            $contextId = self::lessonNoteContextId();
+            if ( $contextId < 1 || ! self::canReadPublication() ) {
+                return '';
+            }
+            $audience = self::pageAudience($contextId, $key);
+            if ( $audience === 'hide' ) {
+                return __('Destination not available, so it is hidden from navigation.');
+            }
+            if ( $audience === 'instructor' ) {
+                return __('Students do not see this page, so it is not in their navigation.');
+            }
+            return '';
+        }
         if ( $kind !== 'quiz' && $kind !== 'lti' && $kind !== 'discussion' ) {
             return '';
         }
-        $missing = __('Not in the lesson, so it is hidden from navigation.');
-        $hidden = __('Students do not see this in lessons, so it is not in their navigation.');
         if ( $kind === 'quiz' ) {
             $quizId = isset($target['quiz_id']) ? (int) $target['quiz_id'] : 0;
             if ( $quizId < 1 || ! self::lessonDocumentHasQuiz($quizId) ) {
@@ -1850,6 +2015,9 @@ function tsugiNavTrapTab(container, event) {
         if ( $id === '' || ! self::lessonDocumentHasResource($id, $discussion) ) {
             return $missing;
         }
+        if ( ! $discussion && self::manifestLtiIsUnprovisioned($id) ) {
+            return __('Not provisioned, so it is hidden from navigation.');
+        }
         if ( $discussion ) {
             return '';
         }
@@ -1857,7 +2025,8 @@ function tsugiNavTrapTab(container, event) {
         if ( $contextId < 1 || ! self::canReadPublication() ) {
             return '';
         }
-        if ( self::resourceLinkPublishedFlag($contextId, $id) === false ) {
+        $published = self::resourceLinkPublishedFlag($contextId, $id);
+        if ( $published === false ) {
             return $hidden;
         }
         return '';
@@ -1873,7 +2042,24 @@ function tsugiNavTrapTab(container, event) {
 
     private static function canReadPublication() {
         global $PDOX;
-        return isset($PDOX) && is_object($PDOX) && method_exists($PDOX, 'rowDie');
+        return isset($PDOX) && is_object($PDOX)
+            && (method_exists($PDOX, 'queryReturnError') || method_exists($PDOX, 'rowDie'));
+    }
+
+    /**
+     * An http(s) address the editor accepted and the stored document cannot keep.
+     *
+     * @param mixed $value
+     */
+    private static function postedHttpUrlExceedsLimit($value) {
+        if ( ! is_string($value) ) {
+            return false;
+        }
+        $value = trim($value);
+        if ( $value === '' || strlen($value) <= self::NAV_HREF_MAX ) {
+            return false;
+        }
+        return (bool) preg_match('#^https?://#i', $value);
     }
 
     /**
@@ -1974,7 +2160,7 @@ function tsugiNavTrapTab(container, event) {
             return '';
         }
         $value = trim($value);
-        if ( $value === '' || strlen($value) > 2000 ) {
+        if ( $value === '' || strlen($value) > self::NAV_HREF_MAX ) {
             return '';
         }
         if ( ! preg_match('#^https?://#i', $value) ) {

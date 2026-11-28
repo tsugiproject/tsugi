@@ -10,7 +10,7 @@
 <p><?= __('Home is always in the upper left. You can rename the Home label. The avatar menu is always on the right. Student View is always in the avatar menu before Settings, and Settings is always before Logout. Both are instructors only.') ?></p>
 <p><?= __('Check where each tool should appear. Instructor only hides that item from students. Widgets can only sit in the top left or top right, not under the avatar.') ?></p>
 <p><?= __('Lessons stays under Home. Students see one link: the default view, or an available view they pick on Home. Only one view can be the default. If none is marked default, Card View is the default. Check Instructor test on a view to add a test link in your avatar menu. Students do not see test links.') ?></p>
-<p><?= __('Add nav link opens an item editor. Choose a module, a web link, a discussion, an LTI tool, a quiz, a page, or a file. A quiz, an LTI tool, or a discussion has to already be in the lesson. A web link or an LTI tool can open in a new window or in a modal. Then put the link on the left, the right, or in the avatar menu, and reorder it with the other links.') ?></p>
+<p><?= __('Add nav link opens an item editor. Choose a module, a web link, a discussion, an LTI tool, a quiz, a page, or a file. A quiz, an LTI tool, or a discussion has to already be in the lesson. A web link or an LTI tool can open in a new window or in a modal. A new link starts in the avatar menu. Move it to the left or the right, or reorder it with the other links.') ?></p>
 <style>
 .tsugi-nav-editor { width: 100%; max-width: 56em; border-collapse: separate; border-spacing: 0; }
 .tsugi-nav-editor th, .tsugi-nav-editor td { padding: 0.4em 0.6em; vertical-align: middle; }
@@ -419,7 +419,7 @@ $renderNavLinkRow(array(
     'target_summary' => '',
     'left' => false,
     'right' => false,
-    'dropdown' => false,
+    'dropdown' => true,
     'instructor' => false,
 ));
 ?>
@@ -447,6 +447,8 @@ $navPicker = array(
     'addTitle' => __('Add link'),
     'editTitle' => __('Edit link'),
     'badUrl' => __('Use an http or https address.'),
+    'longUrl' => __('Use an address of at most 2000 characters.'),
+    'hrefMax' => \Tsugi\Services\CourseNav\CourseNav::NAV_HREF_MAX,
     'needChoice' => __('Pick one from this course.'),
     'needTitle' => __('A title is required.'),
     'type' => __('Type'),
@@ -462,6 +464,7 @@ $navPicker = array(
     'save' => __('Save'),
     'mustSave' => __('Navigation must be saved.'),
     'missingDestination' => __('Not in the lesson'),
+    'missingStore' => __('Destination not available'),
     'tooMany' => __('A course can have at most 24 navigation links.'),
     'cancel' => __('Cancel'),
     'loading' => __('Loading…'),
@@ -981,7 +984,7 @@ $navPicker = array(
         if (type === 'module') {
             extra = '<div class="form-group"><label for="tsugi-nav-item-module">' + esc(cfg.module) + '</label><select id="tsugi-nav-item-module" class="form-control"><option value="">' + esc(cfg.loading) + '</option></select></div>';
         } else if (type === 'web_link') {
-            extra = '<div class="form-group"><label for="tsugi-nav-item-href">' + esc(cfg.url) + '</label><input type="url" id="tsugi-nav-item-href" class="form-control" placeholder="https://" value="' + esc(target.href || '') + '"></div>' + openFields(target.open);
+            extra = '<div class="form-group"><label for="tsugi-nav-item-href">' + esc(cfg.url) + '</label><input type="url" id="tsugi-nav-item-href" class="form-control" maxlength="' + cfg.hrefMax + '" placeholder="https://" value="' + esc(target.href || '') + '"></div>' + openFields(target.open);
         } else if (type === 'discussion') {
             extra = '<div class="form-group"><label for="tsugi-nav-item-discussion">' + esc(cfg.kinds.discussion) + '</label><select id="tsugi-nav-item-discussion" class="form-control"><option value="">' + esc(cfg.loading) + '</option></select></div>';
         } else if (type === 'lti') {
@@ -1021,7 +1024,7 @@ $navPicker = array(
         return type;
     }
 
-    function fillSelect(select, rows, selected, labelOf, valueOf) {
+    function fillSelect(select, rows, selected, labelOf, valueOf, missingText) {
         if (!select) return;
         select.innerHTML = '';
         var found = false;
@@ -1038,7 +1041,7 @@ $navPicker = array(
         if (selected && !found) {
             var missing = document.createElement('option');
             missing.value = selected;
-            missing.textContent = selected + ' — ' + cfg.missingDestination;
+            missing.textContent = selected + ' — ' + (missingText || cfg.missingDestination);
             missing.selected = true;
             select.insertBefore(missing, select.firstChild);
             return;
@@ -1081,12 +1084,12 @@ $navPicker = array(
                 var pages = (data.pages || []).filter(function (page) { return page.logical_key; });
                 fillSelect(field('tsugi-nav-item-page'), pages, target.logical_key || '', function (page) {
                     return page.title || page.logical_key;
-                }, function (page) { return page.logical_key; });
+                }, function (page) { return page.logical_key; }, cfg.missingStore);
             } else if (type === 'file') {
                 var files = (data.files || []).filter(function (file) { return file.path; });
                 fillSelect(field('tsugi-nav-item-file'), files, target.path || '', function (file) {
                     return file.title || file.path;
-                }, function (file) { return file.path; });
+                }, function (file) { return file.path; }, cfg.missingStore);
             } else if (type === 'discussion') {
                 var discussions = [];
                 (data.items || []).forEach(function (item) {
@@ -1136,7 +1139,7 @@ $navPicker = array(
 
     function httpUrl(value) {
         var url = String(value || '').trim();
-        if (!/^https?:\/\//i.test(url) || /[\s<>"']/.test(url)) return '';
+        if (!/^https?:\/\//i.test(url) || /[\s<>"']/.test(url) || url.length > cfg.hrefMax) return '';
         try {
             var parsed = new URL(url);
             if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) return '';
@@ -1152,7 +1155,9 @@ $navPicker = array(
         if (!title) return { error: cfg.needTitle };
         var target = { title: title };
         if (type === 'web_link') {
-            var href = httpUrl(field('tsugi-nav-item-href').value);
+            var rawUrl = String(field('tsugi-nav-item-href').value || '').trim();
+            if (rawUrl.length > cfg.hrefMax) return { error: cfg.longUrl };
+            var href = httpUrl(rawUrl);
             if (!href) return { error: cfg.badUrl };
             target.kind = 'href';
             target.href = href;
