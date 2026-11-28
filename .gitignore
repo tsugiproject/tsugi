@@ -58,7 +58,7 @@ vendor/nikic/php-parser/
 vendor/phar-io/
 vendor/php-webdriver/
 vendor/phpunit/
-vendor/phpstan/
+vendor/phpstan/phpstan/
 vendor/sebastian/
 vendor/staabm/
 vendor/symfony/dependency-injection/

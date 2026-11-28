@@ -13,6 +13,12 @@ if ( $plusUri === $plusBase . '/plus' ) {
     require __DIR__ . '/plus.php';
     return;
 }
+// Public MCP hello-world. With rewrite off, FallbackResource sends /mcp
+// here. mcp.php must run before config.php and session_start.
+if ( $plusUri === $plusBase . '/mcp' ) {
+    require __DIR__ . '/mcp.php';
+    return;
+}
 
 // Cookie site session, unless this request already carries a cookieless id.
 // tool/reqscope/launch.php hands off with ?_LTI_TSUGI=. A ?PHPSESSID= query

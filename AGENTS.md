@@ -18,7 +18,7 @@ File-based lessons (`$CFG->lessons`, no `manifest_id`) must keep working.
 
 ## Dependency management (Composer)
 - **`vendor/` is committed to git** on purpose: production deploys do not run Composer, which avoids deploy-time network/hiccups and keeps releases reproducible. Any dependency bump must update **`composer.json`**, **`composer.lock`**, and the **`vendor/`** tree together in the same change.
-- **Dev packages are gitignored.** `.gitignore` excludes `vendor/phpunit/`, `vendor/phpstan/`, `vendor/myclabs/`, `vendor/symfony/panther/`, and other `require-dev` trees. Production checkouts only get what git tracks.
+- **Dev packages are gitignored.** `.gitignore` excludes `vendor/phpunit/`, `vendor/phpstan/phpstan/`, `vendor/myclabs/`, `vendor/symfony/panther/`, and other `require-dev` trees. Production checkouts only get what git tracks. `vendor/phpstan/phpdoc-parser/` is not the phpstan tool; `mcp/sdk` needs it in production.
 - **Always finish a vendor commit with `composer run finalize-vendor`** (runs `composer install --no-dev` when needed, then `qa/pre-commit-vendor-check.sh`). This also runs automatically as `post-update-cmd` after `composer update` / `composer require`, but agents must run it explicitly when unsure.
 - **Install git hooks after a fresh checkout:** `bash qa/install-git-hooks.sh` (see `.cursor/rules/git-hooks-and-vendor.mdc`). Agents must verify the hook exists at session start.
 - See **`docs/composer.md`** for day-to-day commands. Common patterns:

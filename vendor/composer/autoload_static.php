@@ -17,6 +17,7 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         '662a729f963d39afe703c9d9b7ab4a8c' => __DIR__ . '/..' . '/symfony/polyfill-php83/bootstrap.php',
         'e69f7f6ee287b969198c3c9d6777bd38' => __DIR__ . '/..' . '/symfony/polyfill-intl-normalizer/bootstrap.php',
         '606a39d89246991a373564698c2d8383' => __DIR__ . '/..' . '/symfony/polyfill-php85/bootstrap.php',
+        '09f6b20656683369174dd6fa83b7e5fb' => __DIR__ . '/..' . '/symfony/polyfill-uuid/bootstrap.php',
         '667aeda72477189d0494fecd327c3641' => __DIR__ . '/..' . '/symfony/var-dumper/Resources/functions/dump.php',
         '1f87db08236948d07391152dccb70f04' => __DIR__ . '/..' . '/google/apiclient-services/autoload.php',
         '2203a247e6fda86070a5e4e07aed533a' => __DIR__ . '/..' . '/symfony/clock/Resources/now.php',
@@ -35,6 +36,11 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         'p' =>
         array (
             'phpseclib3\\' => 11,
+            'phpDocumentor\\Reflection\\' => 25,
+        ),
+        'W' =>
+        array (
+            'Webmozart\\Assert\\' => 17,
         ),
         'T' =>
         array (
@@ -42,6 +48,7 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         ),
         'S' =>
         array (
+            'Symfony\\Polyfill\\Uuid\\' => 22,
             'Symfony\\Polyfill\\Php85\\' => 23,
             'Symfony\\Polyfill\\Php83\\' => 23,
             'Symfony\\Polyfill\\Php82\\' => 23,
@@ -55,6 +62,7 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
             'Symfony\\Contracts\\HttpClient\\' => 29,
             'Symfony\\Contracts\\EventDispatcher\\' => 34,
             'Symfony\\Component\\VarDumper\\' => 28,
+            'Symfony\\Component\\Uid\\' => 22,
             'Symfony\\Component\\Translation\\' => 30,
             'Symfony\\Component\\Routing\\' => 26,
             'Symfony\\Component\\Process\\' => 26,
@@ -83,6 +91,7 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         'P' =>
         array (
             'Psr\\Log\\' => 8,
+            'Psr\\Http\\Server\\' => 16,
             'Psr\\Http\\Message\\' => 17,
             'Psr\\Http\\Client\\' => 16,
             'Psr\\EventDispatcher\\' => 20,
@@ -90,12 +99,20 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
             'Psr\\Clock\\' => 10,
             'Psr\\Cache\\' => 10,
             'ParagonIE\\ConstantTime\\' => 23,
+            'PHPStan\\PhpDocParser\\' => 21,
+        ),
+        'O' =>
+        array (
+            'Opis\\Uri\\' => 9,
+            'Opis\\String\\' => 12,
+            'Opis\\JsonSchema\\' => 16,
         ),
         'M' =>
         array (
             'Monolog\\' => 8,
             'Mmccook\\JsonCanonicalizator\\' => 28,
             'Minishlink\\WebPush\\' => 19,
+            'Mcp\\' => 4,
         ),
         'K' =>
         array (
@@ -104,6 +121,10 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         'J' =>
         array (
             'Jose\\Component\\' => 15,
+        ),
+        'H' =>
+        array (
+            'Http\\Discovery\\' => 15,
         ),
         'G' =>
         array (
@@ -122,6 +143,10 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         'E' =>
         array (
             'Evenement\\' => 10,
+        ),
+        'D' =>
+        array (
+            'Doctrine\\Deprecations\\' => 22,
         ),
         'C' =>
         array (
@@ -145,9 +170,23 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         array (
             0 => __DIR__ . '/..' . '/phpseclib/phpseclib/phpseclib',
         ),
+        'phpDocumentor\\Reflection\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/phpdocumentor/reflection-docblock/src',
+            1 => __DIR__ . '/..' . '/phpdocumentor/type-resolver/src',
+            2 => __DIR__ . '/..' . '/phpdocumentor/reflection-common/src',
+        ),
+        'Webmozart\\Assert\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/webmozart/assert/src',
+        ),
         'Tsugi\\' =>
         array (
             0 => __DIR__ . '/../..' . '/lib/src',
+        ),
+        'Symfony\\Polyfill\\Uuid\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/symfony/polyfill-uuid',
         ),
         'Symfony\\Polyfill\\Php85\\' =>
         array (
@@ -200,6 +239,10 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         'Symfony\\Component\\VarDumper\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/var-dumper',
+        ),
+        'Symfony\\Component\\Uid\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/symfony/uid',
         ),
         'Symfony\\Component\\Translation\\' =>
         array (
@@ -289,6 +332,11 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         array (
             0 => __DIR__ . '/..' . '/psr/log/src',
         ),
+        'Psr\\Http\\Server\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/psr/http-server-middleware/src',
+            1 => __DIR__ . '/..' . '/psr/http-server-handler/src',
+        ),
         'Psr\\Http\\Message\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-factory/src',
@@ -318,6 +366,22 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         array (
             0 => __DIR__ . '/..' . '/paragonie/constant_time_encoding/src',
         ),
+        'PHPStan\\PhpDocParser\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/phpstan/phpdoc-parser/src',
+        ),
+        'Opis\\Uri\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/opis/uri/src',
+        ),
+        'Opis\\String\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/opis/string/src',
+        ),
+        'Opis\\JsonSchema\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/opis/json-schema/src',
+        ),
         'Monolog\\' =>
         array (
             0 => __DIR__ . '/..' . '/monolog/monolog/src/Monolog',
@@ -330,6 +394,10 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         array (
             0 => __DIR__ . '/..' . '/minishlink/web-push/src',
         ),
+        'Mcp\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/mcp/sdk/src',
+        ),
         'Koseu\\' =>
         array (
             0 => __DIR__ . '/../..' . '/koseu/src',
@@ -337,6 +405,10 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         'Jose\\Component\\' =>
         array (
             0 => __DIR__ . '/..' . '/web-token/jwt-library',
+        ),
+        'Http\\Discovery\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/php-http/discovery/src',
         ),
         'GuzzleHttp\\Psr7\\' =>
         array (
@@ -373,6 +445,10 @@ class ComposerStaticInit30db599d1b6d13de666837c7bc59ac94
         'Evenement\\' =>
         array (
             0 => __DIR__ . '/..' . '/evenement/evenement/src',
+        ),
+        'Doctrine\\Deprecations\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/doctrine/deprecations/src',
         ),
         'Carbon\\Doctrine\\' =>
         array (

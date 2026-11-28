@@ -70,6 +70,8 @@ These launch from the store without a site login. Try It picks an identity and t
 
 These hit `/api/` with HTTP and do not open Chrome. They run in the same Docker stack as the browser tests. To walk the same endpoints yourself in a browser, use [api-browser.md](api-browser.md).
 
+**`McpTest::testPingReturnsWelcome`** POSTs to `/mcp` with no login. `initialize` advertises tools, `tools/list` returns only `ping`, and `tools/call` returns `Welcome to Tsugi!`.
+
 **`ApiGuardTest`** calls each endpoint with no session: missing login, missing LTI session, bad content type, bad sourcedid, unknown path, and RPC tokens that do not open a session.
 
 **`ApiCookieTest`** logs in as Instructor 01 through `/login/simulate` and checks notifications plus the analytics cookie errors for a missing or unknown link.

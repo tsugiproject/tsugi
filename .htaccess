@@ -29,6 +29,11 @@
     # A directory named token would 301 and drop a POST body. This is a file.
     RewriteRule ^ims/token\.php$ - [L]
     RewriteRule ^ims/token/?$ ims/token.php [L,QSA]
+    # Public MCP hello-world. Same reason: a directory named mcp would 301 a POST.
+    # When rewrite is off, FallbackResource still reaches tsugi.php, which
+    # hands /mcp to mcp.php before config.php and session_start.
+    RewriteRule ^mcp\.php$ - [L]
+    RewriteRule ^mcp/?$ mcp.php [L,QSA]
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} !=/favicon.ico
