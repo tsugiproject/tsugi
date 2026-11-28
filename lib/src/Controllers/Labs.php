@@ -103,7 +103,6 @@ class Labs extends Tool {
     }
 
     public static function printStyles() {
-        Lessons::printLtiProgressStyles();
         echo('<style>
 :root {
     --labs-accent: #5b21b6;

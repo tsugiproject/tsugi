@@ -278,7 +278,6 @@ class Assignments extends Tool {
     public static function renderAssignments(\Tsugi\Services\Lessons\LessonsService $lessons, $allgrades, $alldates, $buffer=false, $duedates=array(), $toolbar_html=null, $alllinkids=array(), $is_instructor=false)
     {
         ob_start();
-        \Tsugi\Controllers\Lessons::printLtiProgressStyles();
         echo('<h1>'.$lessons->lessons->title."</h1>\n");
         if ( is_string($toolbar_html) && $toolbar_html !== '' ) {
             echo('<div class="clearfix tsugi-assignments-actions" style="margin-bottom:0.75em;">' . "\n");

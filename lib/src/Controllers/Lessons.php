@@ -1514,7 +1514,6 @@ class Lessons extends Tool {
     public static function header(\Tsugi\Services\Lessons\LessonsService $lessons, $buffer=false) {
         global $CFG;
         ob_start();
-        self::printLtiProgressStyles();
         // See if there are any carousels in the lessons
         $carousel = false;
         foreach($lessons->lessons->modules as $module) {
@@ -2497,98 +2496,6 @@ $(function(){
         ob_end_clean();
         if ( $buffer ) return $ob_output;
         echo($ob_output);
-    }
-
-    /**
-     * CSS for module cards and result signatures. Progress badges live in tsugi2.css.
-     */
-    public static function printLtiProgressStyles() {
-        echo('<style>
-.card {
-    display: inline-block;
-    padding: 0.5em;
-    margin: 12px;
-    border: 1px solid black;
-    height: 9em;
-    overflow-y: hidden;
-}
-.card div {
-    height: 8em;
-    overflow-y: hidden;
-    text-overflow: ellipsis;
-}
-.tsugi-lti-link-meta {
-    display: inline;
-    margin-left: 0.25em;
-    white-space: nowrap;
-}
-.tsugi-assignments-rl-sig-sep {
-    color: #767676;
-    margin: 0 0.25em;
-    font-weight: normal;
-}
-.tsugi-assignments-rl-sig {
-    font-family: monospace;
-    font-size: 0.9em;
-    color: #343a40;
-    font-weight: 500;
-}
-.tsugi-link-modal-content {
-    background-color: #fff;
-    width: 90%;
-    max-width: 1100px;
-    height: calc(100vh - 80px);
-    display: flex;
-    flex-direction: column;
-    text-align: left;
-}
-.tsugi-link-modal-titlebar {
-    display: flex;
-    align-items: center;
-    gap: 0.75em;
-    padding: 0.5em 2.75em 0.5em 0.75em;
-    border-bottom: 1px solid #ddd;
-    background: #f5f5f5;
-    position: relative;
-}
-.tsugi-link-modal-title {
-    flex: 1 1 auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.tsugi-link-modal-open-new {
-    flex: 0 0 auto;
-    font-size: 0.85em;
-    white-space: nowrap;
-}
-.tsugi-link-modal-close {
-    position: absolute;
-    top: 50%;
-    right: 10px;
-    transform: translateY(-50%);
-    background: rgba(0, 0, 0, 0.08);
-    border: 1px solid rgba(0, 0, 0, 0.2);
-    color: #333;
-}
-.tsugi-link-modal-close:hover {
-    background: rgba(0, 0, 0, 0.15);
-}
-.tsugi-link-modal-frame {
-    flex: 1 1 auto;
-    width: 100%;
-    border: 0;
-    background: #fff;
-}
-.tsugi-inline-embed {
-    display: block;
-    width: 100%;
-    height: 640px;
-    margin-top: 8px;
-    border: 1px solid #ccc;
-    background: #fff;
-}
-</style>'."\n");
     }
 
     /**
