@@ -16,7 +16,7 @@ class Package {
     const MAX_ZIP_ENTRIES = 2048;
 
     /** Refuse a zip whose declared uncompressed sizes sum past this. */
-    const MAX_ZIP_UNCOMPRESSED = 64 * 1024 * 1024;
+    const MAX_ZIP_UNCOMPRESSED = 128 * 1024 * 1024;
 
     /** Refuse to read one zip member larger than this. */
     const MAX_ZIP_ENTRY = 16 * 1024 * 1024;
