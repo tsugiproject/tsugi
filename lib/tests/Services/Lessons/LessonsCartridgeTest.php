@@ -656,6 +656,39 @@ class LessonsCartridgeTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    public function testWriteZipVideoAuthorUrlWinsOverKalturaAndYoutube() {
+        global $CFG;
+        $CFG->setExtension(
+            'kaltura_embed',
+            'https://cdnapisec.kaltura.com/p/1038472/embedPlaykitJs/uiconf_id/58045402?iframeembed=true&entry_id={id}'
+        );
+        $l = $this->lessonsDoc(array(
+            array(
+                'type' => 'web_link',
+                'subtype' => 'video',
+                'title' => 'AI Talk',
+                'href' => 'https://video.tsugi.org/embed/DJ4E/DJ_01_02',
+                'youtube' => 'abc123',
+                'kaltura_id' => '1_rivimz4s',
+            ),
+        ));
+        $counts = LessonsCartridge::summarize($l);
+        $this->assertSame(1, $counts['resources']);
+        $path = $this->writeCartridge($l, array('tsugi_lms' => 'canvas'));
+        try {
+            $map = $this->zipEntryMap($path);
+            $blob = implode("\n", $map);
+            $this->assertStringContainsString('https://video.tsugi.org/embed/DJ4E/DJ_01_02', $blob);
+            $this->assertStringNotContainsString('1_rivimz4s', $blob);
+            $this->assertStringNotContainsString('abc123', $blob);
+            $talk = $this->webLinkXmlByTitle($map, 'Video: AI Talk');
+            $this->assertStringContainsString('https://video.tsugi.org/embed/DJ4E/DJ_01_02', $talk);
+            $this->assertStringNotContainsString('windowTarget="modal"', $talk);
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function testWriteZipVideoFallsBackToYoutubeWithoutKalturaConfig() {
         $l = $this->lessonsDoc(array(
             array(

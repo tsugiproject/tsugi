@@ -328,10 +328,12 @@ class LessonsCartridge {
     }
 
     /**
-     * Emit a video as a CC web link, preferring Kaltura when configured.
+     * Emit a video as a CC web link.
      *
-     * Same preference as Lessons rendering: kaltura_embed + kaltura_id, else
-     * a YouTube watch URL. Kaltura links use presentation target modal.
+     * An author URL wins, matching the lesson href. Otherwise kaltura_embed
+     * plus kaltura_id, else a YouTube watch URL. Kaltura links use
+     * presentation target modal. The YouTube watch address that normalize
+     * copies into href is not an author URL.
      *
      * @param \ZipArchive $zip
      * @param CC $cc_dom
@@ -346,6 +348,11 @@ class LessonsCartridge {
             return false;
         }
         $title = __('Video:').' '.(isset($item->title) ? $item->title : '');
+        $plain = LessonsService::plainVideoUrl($item);
+        if ( is_string($plain) && $plain !== '' ) {
+            $cc_dom->zip_add_url_to_module($zip, $sub_module, $title, LessonsService::expandLink($plain), $parentPath, true, $item);
+            return true;
+        }
         $kaltura_url = LessonsService::kalturaEmbedUrl($item);
         if ( $kaltura_url ) {
             $export = clone $item;
@@ -380,7 +387,8 @@ class LessonsCartridge {
 
     private static function itemHasExportUrl($item, $kind) {
         if ( $kind === 'video' ) {
-            return LessonsService::videoUrlForItem($item) !== null
+            return LessonsService::plainVideoUrl($item) !== null
+                || LessonsService::videoUrlForItem($item) !== null
                 || ( isset($item->youtube) && is_string($item->youtube) && $item->youtube !== '' );
         }
         return self::itemHref($item) !== '';
