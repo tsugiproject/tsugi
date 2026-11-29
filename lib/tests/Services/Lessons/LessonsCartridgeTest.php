@@ -689,6 +689,57 @@ class LessonsCartridgeTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    public function testWriteZipVideoRejectsJavascriptUrlAndUsesYoutube() {
+        $l = $this->lessonsDoc(array(
+            array(
+                'type' => 'web_link',
+                'subtype' => 'video',
+                'title' => 'Clip',
+                'href' => 'javascript:alert(1)',
+                'youtube' => 'abc123',
+            ),
+        ));
+        $this->assertSame(1, LessonsCartridge::summarize($l)['resources']);
+        $only = $this->lessonsDoc(array(
+            array(
+                'type' => 'web_link',
+                'subtype' => 'video',
+                'title' => 'Nope',
+                'href' => 'javascript:alert(1)',
+            ),
+        ));
+        $this->assertSame(0, LessonsCartridge::summarize($only)['resources']);
+        $path = $this->writeCartridge($l, array());
+        try {
+            $map = $this->zipEntryMap($path);
+            $blob = implode("\n", $map);
+            $this->assertStringContainsString('youtube.com/watch?v=abc123', $blob);
+            $this->assertStringNotContainsString('javascript:', $blob);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testWriteZipVideoKeepsASchemelessPath() {
+        $l = $this->lessonsDoc(array(
+            array(
+                'type' => 'web_link',
+                'subtype' => 'video',
+                'title' => 'Local clip',
+                'href' => '/media/clip.mp4',
+            ),
+        ));
+        $this->assertSame(1, LessonsCartridge::summarize($l)['resources']);
+        $path = $this->writeCartridge($l, array());
+        try {
+            $map = $this->zipEntryMap($path);
+            $blob = implode("\n", $map);
+            $this->assertStringContainsString('/media/clip.mp4', $blob);
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function testWriteZipVideoFallsBackToYoutubeWithoutKalturaConfig() {
         $l = $this->lessonsDoc(array(
             array(

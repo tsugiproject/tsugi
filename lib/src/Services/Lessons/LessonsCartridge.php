@@ -330,10 +330,11 @@ class LessonsCartridge {
     /**
      * Emit a video as a CC web link.
      *
-     * An author URL wins, matching the lesson href. Otherwise kaltura_embed
-     * plus kaltura_id, else a YouTube watch URL. Kaltura links use
-     * presentation target modal. The YouTube watch address that normalize
-     * copies into href is not an author URL.
+     * An author URL wins, matching the lesson href, when it is http, https,
+     * or a path with no scheme. javascript: and data: fall through.
+     * Otherwise kaltura_embed plus kaltura_id, else a YouTube watch URL.
+     * Kaltura links use presentation target modal. The YouTube watch address
+     * that normalize copies into href is not an author URL.
      *
      * @param \ZipArchive $zip
      * @param CC $cc_dom
@@ -348,9 +349,9 @@ class LessonsCartridge {
             return false;
         }
         $title = __('Video:').' '.(isset($item->title) ? $item->title : '');
-        $plain = LessonsService::plainVideoUrl($item);
+        $plain = self::exportablePlainVideoUrl($item);
         if ( is_string($plain) && $plain !== '' ) {
-            $cc_dom->zip_add_url_to_module($zip, $sub_module, $title, LessonsService::expandLink($plain), $parentPath, true, $item);
+            $cc_dom->zip_add_url_to_module($zip, $sub_module, $title, $plain, $parentPath, true, $item);
             return true;
         }
         $kaltura_url = LessonsService::kalturaEmbedUrl($item);
@@ -387,11 +388,50 @@ class LessonsCartridge {
 
     private static function itemHasExportUrl($item, $kind) {
         if ( $kind === 'video' ) {
-            return LessonsService::plainVideoUrl($item) !== null
+            return self::exportablePlainVideoUrl($item) !== null
                 || LessonsService::videoUrlForItem($item) !== null
                 || ( isset($item->youtube) && is_string($item->youtube) && $item->youtube !== '' );
         }
         return self::itemHref($item) !== '';
+    }
+
+    /**
+     * Author video URL safe to write into a cartridge, already expanded.
+     *
+     * Same rule as the lesson page: http, https, or a path. A rejected value
+     * is not an export URL, so Kaltura or YouTube can still be used.
+     *
+     * @param object|array<string,mixed> $item
+     * @return string|null
+     */
+    private static function exportablePlainVideoUrl($item) {
+        $plain = LessonsService::plainVideoUrl($item);
+        if ( ! is_string($plain) || $plain === '' ) {
+            return null;
+        }
+        $plain = LessonsService::expandLink($plain);
+        if ( ! self::isCartridgeWebUrl($plain) ) {
+            return null;
+        }
+        return $plain;
+    }
+
+    /**
+     * @param string $url
+     */
+    private static function isCartridgeWebUrl($url) {
+        if ( ! is_string($url) ) {
+            return false;
+        }
+        $url = trim($url);
+        if ( $url === '' || str_starts_with($url, '//') ) {
+            return false;
+        }
+        if ( preg_match('/^([a-z][a-z0-9+.-]*):/i', $url, $m) ) {
+            $scheme = strtolower($m[1]);
+            return $scheme === 'http' || $scheme === 'https';
+        }
+        return true;
     }
 
     private static function processItem($item, $module, $sub_module, $zip, $cc_dom, $topic, array $options) {
