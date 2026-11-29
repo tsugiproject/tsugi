@@ -873,6 +873,8 @@ class LessonsService {
         switch ( $mod ) {
             case 'tsugi-assignments-due-past':
                 return 40;
+            case 'tsugi-assignments-due-recorded':
+                return 12;
             case 'tsugi-assignments-due-soon':
                 return 30;
             case 'tsugi-assignments-due-neutral':
@@ -1005,9 +1007,18 @@ class LessonsService {
         return 'tsugi-rl-' . $slug;
     }
 
+    /**
+     * A past due date is Late only when this user has no score.
+     * A score above 0.8 is Completed. Any other score keeps the date and is not Late.
+     *
+     * @param array<string,float> $allgrades
+     */
     public static function assignmentsDueBadgeModifier($resource_link_id, $end, $allgrades) {
-        $completed = isset($allgrades[$resource_link_id]) && $allgrades[$resource_link_id] > 0.8;
-        if ( $completed ) {
+        $grade = null;
+        if ( isset($allgrades[$resource_link_id]) && is_numeric($allgrades[$resource_link_id]) ) {
+            $grade = (float) $allgrades[$resource_link_id];
+        }
+        if ( $grade !== null && $grade > 0.8 ) {
             return 'tsugi-assignments-due-completed';
         }
         $dueTs = strtotime($end);
@@ -1016,7 +1027,10 @@ class LessonsService {
         }
         $now = time();
         if ( $now > $dueTs ) {
-            return 'tsugi-assignments-due-past';
+            if ( $grade === null ) {
+                return 'tsugi-assignments-due-past';
+            }
+            return 'tsugi-assignments-due-recorded';
         }
         $sevenDays = 7 * 86400;
         if ( ($dueTs - $now) <= $sevenDays ) {

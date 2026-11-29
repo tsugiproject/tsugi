@@ -296,6 +296,32 @@ final class McpTest extends ApiTestCase
         $this->assertStringContainsString('LOGIN-MODULE-'.$secret, $outlineHtml);
         $this->assertStringContainsString('/courses/'.$contextId.'/pages/week-one-'.$secret, $outlineHtml);
         $this->assertStringNotContainsString('HIDDEN-MODULE-'.$secret, $outlineHtml);
+        $lateRow = null;
+        $scoredRow = null;
+        if ( preg_match_all('/<li\b.*?<\/li>/s', $outlineHtml, $rows) ) {
+            foreach ( $rows[0] as $row ) {
+                if ( str_contains($row, 'LATE-QUIZ-'.$secret) ) {
+                    $lateRow = $row;
+                }
+                if ( str_contains($row, 'SCORED-QUIZ-'.$secret) ) {
+                    $scoredRow = $row;
+                }
+            }
+        }
+        $this->assertIsString($lateRow);
+        $this->assertStringContainsString('Late', $lateRow);
+        $this->assertIsString($scoredRow);
+        $this->assertStringNotContainsString('Late', $scoredRow);
+        $this->assertStringContainsString('Due', $scoredRow);
+        $moduleUrl = $course.'/content/week';
+        $this->assertStringContainsString('href="'.$moduleUrl.'"', $outlineHtml);
+        $this->assertStringContainsString('href="'.$moduleUrl.'"', $lateRow);
+        $this->assertStringContainsString('href="'.$moduleUrl.'"', $scoredRow);
+        $this->assertStringNotContainsString('Login Required', $lateRow);
+        $this->assertStringNotContainsString('quiz1/', $outlineHtml);
+        $this->assertStringContainsString('href="'.$course.'/content/members"', $outlineHtml);
+        $this->assertStringNotContainsString('/content/hidden', $outlineHtml);
+        $this->assertStringNotContainsString('/outline/week', $outlineHtml);
         $this->assertStringNotContainsString('PHPSESSID', $outlineHtml);
 
         $stolenOutline = $this->mcp('tools/call', [
@@ -542,6 +568,16 @@ final class McpTest extends ApiTestCase
                             'title' => 'Syllabus',
                             'href' => '/pages/week-one-'.$secret,
                         ],
+                        [
+                            'type' => 'quiz',
+                            'title' => 'LATE-QUIZ-'.$secret,
+                            'quiz_id' => $this->seedQuiz($contextId, $userId, 'LATE-QUIZ-'.$secret, '2000-01-01 23:59:59', null),
+                        ],
+                        [
+                            'type' => 'quiz',
+                            'title' => 'SCORED-QUIZ-'.$secret,
+                            'quiz_id' => $this->seedQuiz($contextId, $userId, 'SCORED-QUIZ-'.$secret, '2000-01-02 23:59:59', 0.4),
+                        ],
                     ],
                 ],
                 [
@@ -580,8 +616,56 @@ final class McpTest extends ApiTestCase
             ':json' => $json,
             ':uid' => $userId,
         ]);
+        $manifestId = (int) $pdo->lastInsertId();
         $pdo->prepare('UPDATE lti_context SET manifest_id = :mid WHERE context_id = :cid')
-            ->execute([':mid' => (int) $pdo->lastInsertId(), ':cid' => $contextId]);
+            ->execute([':mid' => $manifestId, ':cid' => $contextId]);
+        $navigation = json_encode([
+            'items' => [
+                ['id' => 'lessons', 'left' => true, 'available' => true],
+                ['id' => 'content', 'left' => true, 'default' => true, 'available' => true],
+                ['id' => 'outline', 'left' => true, 'available' => true],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $pdo->prepare('UPDATE manifest SET navigation = :nav WHERE manifest_id = :mid')
+            ->execute([':nav' => $navigation, ':mid' => $manifestId]);
+    }
+
+    private function seedQuiz(
+        int $contextId,
+        int $userId,
+        string $title,
+        string $due,
+        ?float $grade
+    ): int {
+        $pdo = ApiFixtures::pdo();
+        $quiz = $pdo->prepare(
+            'INSERT INTO quiz1_quiz (context_id, user_id, title) VALUES (:cid, :uid, :title)'
+        );
+        $quiz->execute([':cid' => $contextId, ':uid' => $userId, ':title' => $title]);
+        $quizId = (int) $pdo->lastInsertId();
+        $key = 'quiz1:'.$quizId;
+        $link = $pdo->prepare(
+            'INSERT INTO lti_link
+                (link_sha256, link_key, context_id, title, path, published, end_datetime)
+             VALUES (:sha, :key, :cid, :title, :path, 1, :due)'
+        );
+        $link->execute([
+            ':sha' => hash('sha256', $key),
+            ':key' => $key,
+            ':cid' => $contextId,
+            ':title' => $title,
+            ':path' => 'quiz1/'.$quizId,
+            ':due' => $due,
+        ]);
+        $linkId = (int) $pdo->lastInsertId();
+        $pdo->prepare('UPDATE quiz1_quiz SET link_id = :lid WHERE quiz_id = :qid')
+            ->execute([':lid' => $linkId, ':qid' => $quizId]);
+        if ( $grade !== null ) {
+            $pdo->prepare(
+                'INSERT INTO lti_result (link_id, user_id, grade) VALUES (:lid, :uid, :grade)'
+            )->execute([':lid' => $linkId, ':uid' => $userId, ':grade' => $grade]);
+        }
+        return $quizId;
     }
 
     private function seedCourseMaterial(int $contextId, int $userId, string $secret): void

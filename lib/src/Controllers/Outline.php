@@ -212,7 +212,12 @@ class Outline extends Lessons {
                 echo('<img class="tsugi-tree-module-image" alt="" src="'.htmlspecialchars((string) $src, ENT_QUOTES, 'UTF-8').'">');
             }
             $moduleTitle = isset($module->title) ? (string) $module->title : '';
-            echo(htmlspecialchars($moduleTitle, ENT_QUOTES, 'UTF-8'));
+            $moduleUrl = self::moduleDeepLink($module);
+            if ( $moduleUrl !== '' ) {
+                echo('<a href="'.htmlspecialchars($moduleUrl, ENT_QUOTES, 'UTF-8').'">'.htmlspecialchars($moduleTitle, ENT_QUOTES, 'UTF-8').'</a>');
+            } else {
+                echo(htmlspecialchars($moduleTitle, ENT_QUOTES, 'UTF-8'));
+            }
             $modProgress = $lessons->moduleLtiProgressPoints($module, $allgrades, $duedates);
             self::echoModuleAggregateProgressBadge(
                 $lessons,

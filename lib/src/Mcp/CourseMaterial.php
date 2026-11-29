@@ -3,11 +3,13 @@
 namespace Tsugi\Mcp;
 
 use Tsugi\Blob\BlobUtil;
+use Tsugi\Controllers\Lessons;
 use Tsugi\Controllers\Outline;
 use Tsugi\Controllers\Tool;
 use Tsugi\Core\LTIX;
 use Tsugi\Core\Manifest;
 use Tsugi\Core\ReqScope;
+use Tsugi\Services\CourseNav\CourseNav;
 use Tsugi\Services\Files\FileRepository;
 use Tsugi\Services\Lessons\LessonsService;
 use Tsugi\Services\Pages\PageRepository;
@@ -299,6 +301,7 @@ class CourseMaterial {
         $savedUri = $_SERVER['REQUEST_URI'] ?? null;
         $_SERVER['REQUEST_URI'] = self::outlineRequestPath($contextId);
         ReqScope::beginAnonymousLessonView($contextId);
+        Lessons::setModuleLinkBase(self::moduleLinkBase($contextId));
         try {
             if ( $userId > 0 ) {
                 ReqScope::provision($userId, $contextId);
@@ -312,6 +315,7 @@ class CourseMaterial {
             $html = Outline::render($lessons, true);
             return is_string($html) ? $html : '';
         } finally {
+            Lessons::setModuleLinkBase('');
             ReqScope::endAnonymousLessonView();
             if ( is_string($savedUri) ) {
                 $_SERVER['REQUEST_URI'] = $savedUri;
@@ -346,6 +350,18 @@ class CourseMaterial {
                 ReqScope::resetIdentity();
             }
         }
+    }
+
+    /**
+     * Absolute URL for this course's default reading view. Module rows append /{anchor}.
+     */
+    private static function moduleLinkBase(int $contextId) {
+        global $CFG;
+        $root = (isset($CFG->wwwroot) && is_string($CFG->wwwroot)) ? rtrim($CFG->wwwroot, '/') : '';
+        if ( $root === '' || $contextId < 1 ) {
+            return '';
+        }
+        return $root.'/courses/'.$contextId.'/'.CourseNav::defaultContentView($contextId);
     }
 
     /**
