@@ -2282,7 +2282,7 @@ $(function(){
 
                     $launch_path = self::discussionHref($lessons, $discussion->resource_link_id ?? '');
                     $title = isset($discussion->title) ? $discussion->title : "Discussion";
-                    echo('<li class="tsugi-lessons-module-discussion"><a href="'.$launch_path.'">'.htmlentities($title).'</a></li>'."\n");
+                    echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion"><a href="'.$launch_path.'">'.htmlentities($title).'</a></li>'."\n");
                     echo("\n</li>\n");
                 }
 
@@ -2330,7 +2330,7 @@ $(function(){
                     }
 
                     if ( self::ltiItemIsUnregistered($lti) ) {
-                        echo('<li class="'.self::ltiStepClass($lessons, $lti).' tsugi-lessons-lti-unregistered">');
+                        echo('<li typeof="oer:Assessment" class="'.self::ltiStepClass($lessons, $lti).' tsugi-lessons-lti-unregistered">');
                         echo(htmlentities($resource_link_title).' ('.__('not provisioned').')');
                         echo('</li>'."\n");
                         continue;
@@ -2356,7 +2356,7 @@ $(function(){
                     $target = isset($lti->target) ? $lti->target : false;
 
                     $ltiClass = self::ltiStepClass($lessons, $lti);
-                    echo('<li class="'.$ltiClass.'"><a');
+                    echo('<li typeof="oer:Assessment" class="'.$ltiClass.'"><a');
                     if ( $target == "_blank" ) echo(' target="_blank" rel="noopener noreferrer" onclick="alert(\'Link will open in a new browser tab...\');" ');
                     echo(' href="'.$launch_path.'">'.htmlentities($title).'</a>');
                     $rlid = isset($lti->resource_link_id) ? $lti->resource_link_id : '';
@@ -3653,7 +3653,7 @@ $(function(){
         {
             if ( $gclass ) {
                 $launch_path = self::discussionHref($lessons, $resource_link_id);
-                echo('<li class="tsugi-lessons-module-discussion">');
+                echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion">');
                 echo('<span style="display:inline-flex;align-items:center;gap:6px;">');
                 if ( $launch_path !== '' ) {
                     self::echoClassroomTitle($resource_link_title, $launch_path, LessonsNormalize::iconKey($item), false);
@@ -3671,14 +3671,14 @@ $(function(){
 
             $launch_path = self::discussionHref($lessons, $resource_link_id);
             if ( $launch_path === '' ) {
-                echo('<li class="tsugi-lessons-module-discussion">');
+                echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion">');
                 echo('<span style="display: inline-flex; align-items: center;">');
                 self::renderItemIcon(LessonsNormalize::iconKey($item));
                 echo(htmlentities($resource_link_title));
                 echo('</span></li>'."\n");
                 return;
             }
-            echo('<li class="tsugi-lessons-module-discussion">');
+            echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion">');
             echo('<a href="'.htmlspecialchars($launch_path).'" style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($resource_link_title).'</a></li>'."\n");
@@ -3894,7 +3894,7 @@ $(function(){
             $view->target = '_blank';
         }
         $rl_dom_id = LessonsService::domIdForResourceLink($resource_link_id);
-        echo('<li class="'.$ltiClass.'" id="'.htmlspecialchars($rl_dom_id, ENT_QUOTES, 'UTF-8').'">');
+        echo('<li typeof="oer:Assessment" class="'.$ltiClass.'" id="'.htmlspecialchars($rl_dom_id, ENT_QUOTES, 'UTF-8').'">');
         if ( $gclass ) {
             echo('<span style="display:inline-flex;align-items:center;gap:6px;">');
             self::echoClassroomTitle($shown, $launch_path, LessonsNormalize::iconKey($item), false);
@@ -4000,7 +4000,7 @@ $(function(){
         {
             if ( $gclass ) {
                 $ltiurl = $lessons->lessonsLaunchPath($resource_link_id);
-                echo('<li class="'.$ltiClass.'">');
+                echo('<li typeof="oer:Assessment" class="'.$ltiClass.'">');
                 echo('<span style="display:inline-flex;align-items:center;gap:6px;">');
                 self::echoClassroomTitle($resource_link_title.$unpublished_suffix, $ltiurl, LessonsNormalize::iconKey($item), false);
                 if ( $lessons->resourceLinkPublished($resource_link_id) !== false ) {
@@ -4014,7 +4014,7 @@ $(function(){
             $title = (isset($item->title) ? $item->title : "Autograder").$unpublished_suffix;
             
             $rl_dom_id = LessonsService::domIdForResourceLink($resource_link_id);
-            echo('<li class="'.$ltiClass.'" id="'.htmlspecialchars($rl_dom_id, ENT_QUOTES, 'UTF-8').'">');
+            echo('<li typeof="oer:Assessment" class="'.$ltiClass.'" id="'.htmlspecialchars($rl_dom_id, ENT_QUOTES, 'UTF-8').'">');
             if ( $tool_deployment_id > 0 ) {
                 self::renderRegisteredLtiOpen($item, $launch_path, $title);
             } else {
