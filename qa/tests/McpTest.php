@@ -42,6 +42,16 @@ final class McpTest extends ApiTestCase
         $this->assertTrue($byName['files']['annotations']['readOnlyHint'] ?? false);
         $this->assertTrue($byName['outline']['annotations']['readOnlyHint'] ?? false);
         $this->assertTrue($byName['due_dates']['annotations']['readOnlyHint'] ?? false);
+        $outlineDescription = $byName['outline']['description'] ?? '';
+        $this->assertStringContainsString('single authoritative source', $outlineDescription);
+        $this->assertStringContainsString('lessons', $outlineDescription);
+        $this->assertStringContainsString('modules', $outlineDescription);
+        $this->assertStringContainsString('content area', $outlineDescription);
+        $this->assertStringContainsString('table of contents', $outlineDescription);
+        $this->assertStringContainsString('manifest', $outlineDescription);
+        foreach ( ['lessons', 'content', 'modules', 'content_area'] as $alias ) {
+            $this->assertNotContains($alias, $names);
+        }
 
         $call = $this->mcp('tools/call', ['name' => 'ping', 'arguments' => []]);
         $this->assertSame('Welcome to Tsugi!', $call['result']['content'][0]['text'] ?? null);

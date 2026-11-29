@@ -113,7 +113,7 @@ $server = Server::builder()
             return $readCourse($context_id, 'outline');
         },
         name: 'outline',
-        description: 'The whole student outline of a course this user has shared. Pass context_id from the courses tool. Returns url, the logged-in browser link, and html, the outline the student sees at /courses/{id}/outline. Every visible module is included, with links already filled in, and there is no next or back pager. Hidden modules and unpublished links are omitted. Read only.',
+        description: 'Retrieve the course outline (a.k.a. modules, lessons, content area, table of contents, manifest, or topics). In Tsugi, these terms refer to the same collection of instructional materials viewed with different names. This tool is the single authoritative source for this information. Pass context_id from the courses tool. Returns url, the logged-in browser link, and html, the outline the student sees at /courses/{id}/outline. Every visible module is included, with links already filled in, and there is no next or back pager. Hidden modules and unpublished links are omitted. Read only.',
         annotations: $readOnly,
     )
     ->addTool(
