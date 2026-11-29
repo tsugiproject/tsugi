@@ -653,6 +653,59 @@ class LessonsNormalizeTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('http://localhost/app/info.md', $page_html);
     }
 
+    public function testPlainVideoUrlWinsOverYoutubeAndKaltura() {
+        global $CFG;
+        $CFG->setExtension(
+            'kaltura_embed',
+            'https://cdnapisec.kaltura.com/p/1/embedPlaykitJs/uiconf_id/2?entry_id={id}'
+        );
+        $mirror = (object) array(
+            'href' => 'https://www.youtube.com/watch?v=oxJQB4f2MMs',
+            'youtube' => 'oxJQB4f2MMs',
+            'kaltura_id' => '1_rivimz4s',
+        );
+        $this->assertNull(LessonsService::plainVideoUrl($mirror));
+
+        $authored = (object) array(
+            'type' => 'web_link',
+            'subtype' => 'video',
+            'title' => 'AI in Programming',
+            'url' => 'https://video.tsugi.org/embed/DJ4E/DJ_01_02',
+            'youtube' => 'abc123',
+            'kaltura_id' => '1_rivimz4s',
+        );
+        $this->assertSame('https://video.tsugi.org/embed/DJ4E/DJ_01_02', LessonsService::plainVideoUrl($authored));
+
+        $lessons = new class extends LessonsService {
+            public function __construct() {
+            }
+        };
+        $module = (object) array('title' => 'Test Module');
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, $authored, $module);
+        $html = ob_get_clean();
+        $this->assertStringContainsString('href="https://video.tsugi.org/embed/DJ4E/DJ_01_02"', $html);
+        $this->assertStringContainsString('typeof="oer:Video"', $html);
+        $this->assertStringContainsString('tsugi-lessons-module-video', $html);
+        $this->assertStringContainsString('AI in Programming', $html);
+        $this->assertStringNotContainsString('kaltura', $html);
+        $this->assertStringNotContainsString('abc123', $html);
+        $this->assertStringNotContainsString('youtube.com', $html);
+
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) array(
+            'type' => 'web_link',
+            'subtype' => 'video',
+            'title' => 'Welcome',
+            'href' => 'https://www.youtube.com/watch?v=oxJQB4f2MMs',
+            'youtube' => 'oxJQB4f2MMs',
+            'kaltura_id' => '1_rivimz4s',
+        ), $module);
+        $kaltura_html = ob_get_clean();
+        $this->assertStringContainsString('tsugi-kaltura-video', $kaltura_html);
+        $this->assertStringNotContainsString('typeof="oer:Video"', $kaltura_html);
+    }
+
     public function testGenericLinkRejectsNonHttpSchemes() {
         $lessons = new class extends LessonsService {
             public function __construct() {
