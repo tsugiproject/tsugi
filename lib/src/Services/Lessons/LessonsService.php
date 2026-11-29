@@ -1531,6 +1531,43 @@ class LessonsService {
     }
 
     /**
+     * Author-supplied video URL on a web link.
+     *
+     * Normalize copies a YouTube id into href as a watch URL. That copy is
+     * not an author URL, so Kaltura and YouTube still apply. Any other href
+     * or url wins over those ids.
+     *
+     * @param object|array<string,mixed> $item
+     * @return string|null
+     */
+    public static function plainVideoUrl($item) {
+        if ( is_array($item) ) {
+            $item = (object) $item;
+        }
+        if ( ! is_object($item) ) {
+            return null;
+        }
+        $href = '';
+        if ( isset($item->href) && is_string($item->href) ) {
+            $href = trim($item->href);
+        }
+        if ( $href === '' && isset($item->url) && is_string($item->url) ) {
+            $href = trim($item->url);
+        }
+        if ( $href === '' ) {
+            return null;
+        }
+        $youtube = isset($item->youtube) && is_string($item->youtube) ? trim($item->youtube) : '';
+        if ( $youtube !== '' ) {
+            $watch = 'https://www.youtube.com/watch?v='.$youtube;
+            if ( $href === $watch || $href === U::youtubeWatchUrl($youtube) ) {
+                return null;
+            }
+        }
+        return $href;
+    }
+
+    /**
      * Preferred public URL for a lesson video item.
      * Prefers Kaltura embed when kaltura_embed + kaltura_id are available.
      *

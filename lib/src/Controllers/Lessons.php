@@ -3342,8 +3342,24 @@ $(function(){
         $media_base = $CFG->getExtension('media_base', null);
         $media_file = isset($item->media) ? $item->media : null;
         $kaltura_url = LessonsService::kalturaEmbedUrl($item);
+        $plain = LessonsService::plainVideoUrl($item);
+        $plain = is_string($plain) && $plain !== '' ? LessonsService::expandLink($plain) : '';
+        $safe_plain = $plain !== '' ? self::safeWebHref($plain) : '';
         
         echo('<li typeof="oer:SupportingMaterial" class="tsugi-lessons-module-video">');
+
+        if ( $safe_plain !== '' ) {
+            $videoTitle = isset($item->title) ? $item->title : '';
+            if ( $gclass ) {
+                self::classroomLink($videoTitle, $plain, LessonsNormalize::iconKey($item));
+            } else {
+                echo('<a href="'.$safe_plain.'" target="_blank" rel="noopener noreferrer" class="tsugi-lessons-link" typeof="oer:Video" style="display: inline-flex; align-items: center;">');
+                self::renderItemIcon(LessonsNormalize::iconKey($item));
+                echo(htmlentities($videoTitle).'</a>');
+            }
+            echo("</li>\n");
+            return;
+        }
 
         if ( $gclass ) {
             $shareUrl = '';
