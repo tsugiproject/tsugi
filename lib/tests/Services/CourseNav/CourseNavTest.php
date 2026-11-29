@@ -470,6 +470,7 @@ class CourseNavTest extends \PHPUnit\Framework\TestCase
                 'grades',
                 'badges',
                 'quiz1',
+                'mcp',
                 'calendar_widget',
                 'calendar',
                 'map',

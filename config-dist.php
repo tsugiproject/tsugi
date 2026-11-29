@@ -474,6 +474,10 @@ if ( $CFG->DEVELOPER && ! isset($CFG->dataroot) ) {
 $CFG->cookiesecret = 'warning:please-change-cookie-secret-a289b543';
 $CFG->cookiepad = '390b246ea9';
 
+// HMAC secret for student MCP tokens. Dedicated key: do not reuse cookiesecret.
+// Shorter than 32 characters, or a value that starts with "warning:", is refused.
+$CFG->mcp_secret = 'warning:please-change-mcp-secret';
+
 // Where the bulk mail comes from - should be a real address with a wildcard box you check
 $CFG->maildomain = false; // 'mail.example.com';
 $CFG->mailsecret = 'warning:please-change-mailsecret-92ds29';
