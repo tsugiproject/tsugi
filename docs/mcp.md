@@ -1,32 +1,54 @@
-# MCP hello-world
+# MCP
 
-`/mcp` is a public, stateless [Model Context Protocol](https://modelcontextprotocol.io) server. It advertises one tool, `ping`, which returns the text `Welcome to Tsugi!`.
+`/mcp` is a public [Model Context Protocol](https://modelcontextprotocol.io) server. It speaks Streamable HTTP and does not start a PHP session.
 
-It does not authenticate, read the database, start a PHP session, or expose any other Tsugi feature. `mcp.php` is a real file so Apache serves it directly. A request that fell through to `tsugi.php` would boot the application and might start a session.
+Two tools are advertised:
 
-## Dependencies
+| Tool | Auth | What it returns |
+|------|------|-----------------|
+| `ping` | none | the text `Welcome to Tsugi!` |
+| `whoami` | bearer token | the launch user and course named by that token |
 
-[`mcp/sdk`](https://packagist.org/packages/mcp/sdk) `0.10.0` (PHP `^8.2`) is compatible with Tsugi's `php: >=8.4` constraint. Adding it locked 15 new packages and did not upgrade anything already in `composer.lock`.
+`ping` does not load `config.php`. A request with an `Authorization: Bearer` header loads Tsugi so the token can be checked and the user and course read from the database. The header is not written to logs, error text, or the tool result.
 
-`symfony/uid` is pinned to `8.0.9`. The SDK also allows `8.1`, and Tsugi stays on the Symfony 7.4 and 8.0 lines already in the tree.
+`mcp.php` is a real file, and `.htaccess` maps `/mcp` to it, so a directory named `mcp` cannot 301 a POST. When rewrite is off, `tsugi.php` hands `/mcp` to `mcp.php` before `config.php` and `session_start`.
 
-`phpdocumentor/reflection-docblock` pulls in `phpstan/phpdoc-parser`. That library is a production dependency, so `.gitignore` ignores `vendor/phpstan/phpstan/` (the dev tool) and leaves `vendor/phpstan/phpdoc-parser/` tracked.
+## Student token
 
-PSR-17 response factories come from `guzzlehttp/psr7`, which was already vendored. The tool is registered by hand, so this endpoint does not need `symfony/finder`. The response is written with `header()` and `echo`, so it does not need `laminas/laminas-httphandlerrunner`.
+An instructor adds the **MCP** tool to a course. A student opens that tool from the course. The page shows the launch identity and course, then a button that signs a token.
 
-The transport is Streamable HTTP, with no MCP session store. `initialize`, `tools/list`, and `tools/call` each stand alone.
+The token is an HS256 JWT from [firebase/php-jwt](https://github.com/firebase/php-jwt), the library Tsugi already uses for OIDC state. The signing key is `$CFG->mcp_secret`. It is not `cookiesecret`. A missing secret, a secret shorter than 32 characters, a secret that starts with `warning:`, or a secret equal to `cookiesecret` is refused.
 
-## Try it with MCP Inspector
+The signed claims are:
 
-Install Node if you want the Inspector, then point it at your Tsugi `wwwroot`:
+| Claim | Meaning |
+|-------|---------|
+| `jti` | random id, unused for lookup today |
+| `idt` | `google`, `plus`, or `lti`, from `ReqScope::sessionType()` |
+| `uid` | `lti_user.user_id` of that launch |
+| `ctx` | `lti_context.context_id` of that launch |
+| `kid` | `lti_key.key_id`, the tenant |
+| `dep` | `lti_key.deploy_key`, or an empty string |
+| `iss` | `$CFG->wwwroot` |
+| `aud` | `$CFG->wwwroot/mcp` |
+| `iat`, `nbf`, `exp` | issued now, expires seven days later |
+| `scope` | `mcp:read` |
 
-```bash
-npx @modelcontextprotocol/inspector --transport http --server-url https://local.dj4e.com/tsugi/mcp
+Google login, a Plus launch, and an LTI launch stay separate. The token records whichever one opened the tool. An LTI student does not need a Google account. The ids come from the launch session and are checked against `lti_user`, `lti_context`, `lti_key`, and `lti_membership`. Posted user, course, or tenant ids are ignored.
+
+On every authenticated call the server checks the signature, the `HS256` algorithm, issuer, audience, scope, and expiration, then loads that user and course again. The user must still belong to the course, the user and course must still share `kid`, and `dep` must still match the key. A Google token must belong to the `google.com` key. An LTI token must not. Anything that fails leaves the request anonymous. It does not fall back to another user or to a PHP session.
+
+The client sends the token only as `Authorization: Bearer`. Query parameters and tool arguments are not credentials.
+
+`whoami` takes no arguments. It returns `session_type`, `user_id`, `displayname`, `context_id`, `title`, `key_id`, and `expires_at`. It does not return email. An authenticated caller cannot reach any other tool. `ping` still works without a token, including when the bearer token is bad.
+
+Set the secret in `config.php`:
+
+```php
+$CFG->mcp_secret = 'a long random string that is not cookiesecret';
 ```
 
-Replace `https://local.dj4e.com/tsugi` with `$CFG->wwwroot` and keep `/mcp`. Open the URL the Inspector prints, choose the `ping` tool, and run it with no arguments. The result is `Welcome to Tsugi!`.
-
-`curl` talks to the same endpoint:
+## Try ping
 
 ```bash
 curl -sS https://local.dj4e.com/tsugi/mcp \
@@ -35,20 +57,47 @@ curl -sS https://local.dj4e.com/tsugi/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1.0.0"}}}'
 ```
 
-## Try it from Cursor
+Replace the host with `$CFG->wwwroot`. MCP Inspector:
 
-Cursor speaks Streamable HTTP when an MCP server entry has a `url`. Add this to `.cursor/mcp.json` in a project, or to `~/.cursor/mcp.json` for every project. The URL is `$CFG->wwwroot` with `/mcp` on the end.
+```bash
+npx @modelcontextprotocol/inspector --transport http --server-url https://local.dj4e.com/tsugi/mcp
+```
+
+`whoami` in the Inspector needs the bearer token. The Inspector can send a header; do not put the token in the tool arguments.
+
+## Cursor
+
+Put the token in the environment, not in the JSON file and not in the chat:
+
+```bash
+export TSUGI_MCP_TOKEN='paste-the-token-here'
+```
+
+`.cursor/mcp.json` in a project, or `~/.cursor/mcp.json` for every project:
 
 ```json
 {
   "mcpServers": {
     "tsugi": {
-      "url": "https://local.dj4e.com/tsugi/mcp"
+      "url": "https://local.dj4e.com/tsugi/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:TSUGI_MCP_TOKEN}"
+      }
     }
   }
 }
 ```
 
-Reload MCP servers from Cursor's Customize page (or restart the agent window). Ask the agent to call the Tsugi `ping` tool. The tool result is `Welcome to Tsugi!`.
+The URL is `$CFG->wwwroot` with `/mcp` on the end. Reload MCP servers, then ask: "Who am I in Tsugi?" The agent should call `whoami`.
 
-There is no `headers` entry. The endpoint does not check authorization.
+The token is a password for that student in that course. Do not share it, commit it, or paste it into an AI conversation.
+
+## Later: grants, revoke, and renewal
+
+Not built yet. The pieces above are the hooks.
+
+A signed `exp` cannot be moved later. Extending access means a new token, and only the student can do that, by opening the MCP tool again from the course. The MCP client does not get a refresh token.
+
+`jti` is the id a future `lti_mcp_grant` row would use. That row would store the same user, course, key, and session type, plus a revoked flag and a shorter window inside the token's absolute `exp`. Verification would still require the signature and `exp`, and would also require a live grant. Revoking the row would kill the token before `exp`. Replacing the row's window would not change `exp`; the student would still need a new token after seven days.
+
+The same row can hold a short activity note (tool name and time, not the token and not the prompt). The student could see that list. An instructor switch on the course, or removing the tool, would make `whoami` fail for every grant in that course. None of that storage exists in this phase.

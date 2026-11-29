@@ -1,7 +1,7 @@
 <?php
 
-// Public, stateless MCP hello-world. Do not load config.php and do not send
-// this URL through tsugi.php: either one boots Tsugi and may start a session.
+// Public MCP endpoint. ping does not load Tsugi. A bearer token loads
+// config.php and the database, and this file never starts a session.
 // Apache maps /mcp and /mcp/ here. See docs/mcp.md.
 
 require_once __DIR__ . '/vendor/autoload.php';
@@ -9,10 +9,19 @@ require_once __DIR__ . '/vendor/autoload.php';
 use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\ServerRequest;
 use Mcp\Schema\ServerCapabilities;
+use Mcp\Server\Exception\ToolCallException;
 use Mcp\Server\Server;
 use Mcp\Server\Transport\Http\Middleware\DnsRebindingProtectionMiddleware;
 use Mcp\Server\Transport\StreamableHttpTransport;
 use Psr\Http\Message\ResponseInterface;
+use Tsugi\Mcp\Identity;
+
+$authorization = Identity::authorizationHeader();
+if ( preg_match('/^Bearer\s+\S/i', $authorization) ) {
+    require_once __DIR__ . '/config.php';
+    ini_set('display_errors', '0');
+    Identity::authenticate($authorization);
+}
 
 $factory = new HttpFactory();
 
@@ -29,6 +38,17 @@ $server = Server::builder()
         static fn (): string => 'Welcome to Tsugi!',
         name: 'ping',
         description: 'Ping the Tsugi MCP server.',
+    )
+    ->addTool(
+        static function (): array {
+            $described = Identity::describe();
+            if ( $described === null ) {
+                throw new ToolCallException('Authentication required.');
+            }
+            return $described;
+        },
+        name: 'whoami',
+        description: 'Return the Tsugi user and course for the bearer token. Takes no arguments.',
     )
     ->build();
 

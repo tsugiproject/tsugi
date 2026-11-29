@@ -357,6 +357,14 @@ class ConfigInfo {
     public $cookiepad = '390b246ea9';
 
     /**
+     * HMAC secret for student MCP tokens. Not cookiesecret.
+     *
+     * The placeholder and any secret shorter than 32 characters are refused.
+     * Students never see this value.
+     */
+    public $mcp_secret = 'warning:please-change-mcp-secret';
+
+    /**
      * Configure mail sending.
      *
      * If you leave maildomain false, mail will not be sent.  If you set

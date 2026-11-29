@@ -136,6 +136,47 @@ final class ApiFixtures
         return self::dockerConfigString('cookiepad');
     }
 
+    public static function dockerConfigValue(string $property): string
+    {
+        return self::dockerConfigString($property);
+    }
+
+    /**
+     * Signed store Try It launch. $query is appended to the test page URL.
+     * Developer mode honors context_id, context_title, and resource_link_id.
+     *
+     * @param array<string, scalar> $query
+     * @return array{http: ApiHttp, html: string, sessionId: string, url: string}
+     */
+    public static function storeLaunch(ApiTestCase $test, string $tool, array $query = []): array
+    {
+        $http = new ApiHttp(ApiTestCase::siteBase());
+        $path = 'store/test/' . $tool;
+        if ( $query !== [] ) {
+            $path .= '?' . http_build_query($query);
+        }
+        $page = $http->request('GET', $path);
+        $test->assertHttpStatus($page, 200, 'GET ' . $path);
+        $test->assertStringNotContainsString('Developer mode not properly configured', $page->body, $page->excerpt());
+        $test->assertStringNotContainsString('Tool registration', $page->body, $page->excerpt());
+        $form = self::oauthForm($page->body);
+        $test->assertNotNull($form, 'Store test page has no signed launch form. ' . $page->excerpt());
+
+        $launched = $http->request('POST', $form['action'], [
+            'form' => $form['fields'],
+        ]);
+        $test->assertPageHasNoPhpError($launched->body, 'launch ' . $tool . ' ' . $launched->effectiveUrl);
+        $sessionId = self::ltiSessionId($launched->effectiveUrl . "\n" . $launched->body);
+        $test->assertNotSame('', $sessionId, 'Launch did not include an LTI session id. ' . $launched->effectiveUrl);
+
+        return array(
+            'http' => $http,
+            'html' => $launched->body,
+            'sessionId' => $sessionId,
+            'url' => $launched->effectiveUrl,
+        );
+    }
+
     /**
      * @return array<string,mixed>
      */

@@ -342,6 +342,9 @@ if ( $CFG->DEVELOPER && ! isset($CFG->dataroot) ) {
 $CFG->cookiesecret = 'warning:please-change-cookie-secret-a289b543';
 $CFG->cookiepad = '390b246ea9';
 
+// Docker QA only. Production sets a different secret in config.php.
+$CFG->mcp_secret = 'docker-mcp-dev-secret-not-for-production';
+
 // Where the bulk mail comes from - should be a real address with a wildcard box you check
 $CFG->maildomain = false; // 'mail.example.com';
 $CFG->mailsecret = 'warning:please-change-mailsecret-92ds29';

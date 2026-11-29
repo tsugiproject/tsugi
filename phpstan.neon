@@ -27,9 +27,11 @@ parameters:
         - tool
         - store
         - util
+        - lib/src/Mcp
         - index.php
         - top.php
         - tsugi.php
+        - mcp.php
         - about.php
     excludePaths:
         - vendor/*
