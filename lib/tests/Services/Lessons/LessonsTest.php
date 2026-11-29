@@ -1185,7 +1185,45 @@ class LessonsTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('allow="fullscreen *"', $output);
         $this->assertStringContainsString('allowfullscreen', $output);
         $this->assertStringContainsString('tsugiOpenLinkModal', $output);
+        $this->assertStringContainsString(
+            '<a href="http://example.com/modal" typeof="oer:MediaObject" class="tsugi-lessons-link tsugi-video-play-btn"',
+            $output
+        );
+        $this->assertStringContainsString('return false;', $output);
         $this->assertStringNotContainsString('target="_blank" rel="noopener noreferrer" class="tsugi-lessons-link"', $output);
+    }
+
+    public function testLegacyYoutubePlayButtonCarriesTheWatchUrl() {
+        global $CFG, $_SESSION, $_SERVER;
+        $_SESSION = [];
+        $_SERVER['REQUEST_URI'] = '/lessons/test';
+        $previous = $CFG->youtube_use_labnol ?? null;
+        $CFG->youtube_use_labnol = true;
+        $json = json_encode(array(
+            'title' => 'File course',
+            'steps' => false,
+            'modules' => array(array(
+                'title' => 'Week',
+                'anchor' => 'week',
+                'videos' => array(array(
+                    'title' => 'Old lecture',
+                    'youtube' => 'abc123',
+                )),
+            )),
+        ));
+        try {
+            $lessons = \Tsugi\Services\Lessons\LessonsService::fromJson($json, 'week');
+            $lessons->toolHome = '/lessons';
+            $html = \Tsugi\Controllers\Lessons::renderSingle($lessons, true);
+            $this->assertStringContainsString(
+                'href="https://www.youtube.com/watch?v=abc123" typeof="oer:MediaObject" class="tsugi-video-play-btn"',
+                $html
+            );
+            $this->assertStringContainsString('return false;', $html);
+            $this->assertStringContainsString('Old lecture', $html);
+        } finally {
+            $CFG->youtube_use_labnol = $previous;
+        }
     }
 
     public function testRenderWebLinkEmbeddedInline() {
@@ -1660,7 +1698,7 @@ class LessonsTest extends \PHPUnit\Framework\TestCase
         $this->assertStringNotContainsString('module-videos tsugi-step', $html);
         $this->assertStringNotContainsString('module-ltis tsugi-step', $html);
 
-        $unregistered = '<li typeof="oer:assessment" class="tsugi-lessons-module-lti tsugi-lessons-lti-unregistered"><span style="display: inline-flex; align-items: center;"><span class="tsugi-item-type-icon tsugi-item-type-lti"></span>Autograder (not provisioned)</span></li>';
+        $unregistered = '<li typeof="oer:Assessment" class="tsugi-lessons-module-lti tsugi-lessons-lti-unregistered"><span style="display: inline-flex; align-items: center;"><span class="tsugi-item-type-icon tsugi-item-type-lti"></span>Autograder (not provisioned)</span></li>';
         $marked = \Tsugi\Controllers\Lessons::applyStepCheckboxes($unregistered);
         $this->assertStringContainsString('class="tsugi-lessons-module-lti tsugi-lessons-lti-unregistered tsugi-step"', $marked);
         $this->assertStringContainsString('</span><input type="checkbox" class="tsugi-step-box"', $marked);
