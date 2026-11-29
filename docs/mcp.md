@@ -15,7 +15,9 @@ Two tools are advertised:
 
 ## Student token
 
-An instructor adds the **MCP** tool to a course. A student opens that tool from the course. The page shows the launch identity and course, then a button that signs a token.
+There are two doors onto the same page. An LTI launch, including the store Try It and a tool placed in Canvas, opens `tool/mcp`. A Google login or a Plus launch opens `/courses/{id}/mcp` for that course. `/mcp-token` forwards a logged-in course session to that course URL. Manifest courses and file-based `$CFG->lessons` courses use the same door: the token is the user and the course, not the outline. `/mcp` stays the protocol endpoint.
+
+The page shows the identity and course, then a button that signs a token.
 
 The token is an HS256 JWT from [firebase/php-jwt](https://github.com/firebase/php-jwt), the library Tsugi already uses for OIDC state. The signing key is `$CFG->mcp_secret`. It is not `cookiesecret`. A missing secret, a secret shorter than 32 characters, a secret that starts with `warning:`, or a secret equal to `cookiesecret` is refused.
 

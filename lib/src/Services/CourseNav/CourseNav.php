@@ -4,6 +4,7 @@ namespace Tsugi\Services\CourseNav;
 
 use \Tsugi\Controllers\Courses;
 use \Tsugi\Controllers\Catalog;
+use \Tsugi\Controllers\McpToken;
 use \Tsugi\Services\Catalog\CatalogRepository;
 use \Tsugi\Services\Site\Site;
 use \Tsugi\Controllers\Login;
@@ -222,6 +223,7 @@ class CourseNav {
             array('id' => 'grades', 'kind' => 'link', 'label' => 'Grades', 'route' => '/grades', 'site' => false),
             array('id' => 'badges', 'kind' => 'link', 'label' => 'Badges', 'route' => '/badges', 'site' => false),
             array('id' => 'quiz1', 'kind' => 'link', 'label' => 'Quizzes', 'route' => '/quiz1', 'site' => false),
+            array('id' => 'mcp', 'kind' => 'link', 'label' => 'MCP', 'route' => McpToken::ROUTE, 'site' => false),
             array('id' => 'calendar_widget', 'kind' => 'widget', 'label' => 'Calendar widget', 'route' => '/calendar', 'site' => false),
             array('id' => 'calendar', 'kind' => 'link', 'label' => 'Calendar', 'route' => '/calendar', 'site' => false),
             array('id' => 'map', 'kind' => 'link', 'label' => 'Map', 'route' => '/map', 'site' => false),

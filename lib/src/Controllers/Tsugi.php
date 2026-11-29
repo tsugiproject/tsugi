@@ -49,6 +49,7 @@ class Tsugi extends \Tsugi\Lumos\Application {
             \Tsugi\Controllers\GoogleClassroom::routes($this);
             \Tsugi\Controllers\Logout::routes($this);
             \Tsugi\Controllers\Map::routes($this);
+            \Tsugi\Controllers\McpToken::routes($this);
             \Tsugi\Controllers\Pages::routes($this);
             \Tsugi\Controllers\Profile::routes($this);
             \Tsugi\Controllers\Roster::routes($this);

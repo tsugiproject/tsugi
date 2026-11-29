@@ -789,6 +789,7 @@ abstract class Tool {
             Map::ROUTE,
             Pages::ROUTE,
             Quiz1::ROUTE,
+            McpToken::ROUTE,
             StaticFiles::ROUTE,
             Topics::ROUTE,
             '/lessons_launch',
