@@ -4,8 +4,6 @@ require_once __DIR__ . '/Support/ApiTestCase.php';
 require_once __DIR__ . '/Support/ApiFixtures.php';
 
 use Firebase\JWT\JWT;
-use Tsugi\Config\ConfigInfo;
-use Tsugi\Core\ReqScope;
 use Tsugi\Mcp\Token;
 
 /**
@@ -50,14 +48,6 @@ final class McpTest extends ApiTestCase
         $ping = $this->mcp('tools/call', ['name' => 'ping', 'arguments' => []], 'not-a-token');
         $this->assertSame('Welcome to Tsugi!', $ping['result']['content'][0]['text'] ?? null);
 
-        $query = $this->mcp(
-            'tools/call',
-            ['name' => 'whoami', 'arguments' => []],
-            null,
-            '?access_token=' . rawurlencode($this->forge())
-        );
-        $this->assertTrue($query['result']['isError'] ?? false);
-
         $courses = $this->mcp('tools/call', ['name' => 'courses', 'arguments' => []]);
         $this->assertTrue($courses['result']['isError'] ?? false);
         $this->assertSame('Authentication required.', $courses['result']['content'][0]['text'] ?? null);
@@ -80,6 +70,8 @@ final class McpTest extends ApiTestCase
         $this->assertStringNotContainsString('@', json_encode($sue['who']));
         $this->assertStringNotContainsString($sue['token'], json_encode($sue['who']));
 
+        $this->share($sue, false);
+        $this->share($ed, false);
         $before = $this->courses($sue['token']);
         $this->assertSame([], $before);
 
@@ -134,40 +126,51 @@ final class McpTest extends ApiTestCase
     public function testRejectedTokensDoNotAuthenticate(): void
     {
         $sue = $this->studentToken('learner1', 'mcp-course-a', 'MCP Course A', 'mcp-link-a');
+        $claims = $this->claims($sue['token']);
+        $this->assertArrayNotHasKey('ctx', $claims);
+        $this->assertSame($sue['who']['user_id'], $claims['uid']);
+
         $parts = explode('.', $sue['token']);
-        $body = json_decode($this->b64($parts[1]), true);
-        $this->assertIsArray($body);
-        $this->assertArrayNotHasKey('ctx', $body);
-        $body['uid'] = $body['uid'] + 1;
-        $parts[1] = $this->b64encode((string) json_encode($body));
+        $tamperedClaims = $claims;
+        $tamperedClaims['uid'] = $claims['uid'] + 1;
+        $parts[1] = $this->b64encode((string) json_encode($tamperedClaims));
         $tampered = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], implode('.', $parts));
         $this->assertTrue($tampered['result']['isError'] ?? false);
 
-        $expired = $this->mcp('tools/call', [
-            'name' => 'whoami',
-            'arguments' => [],
-        ], $this->forge(time() - Token::TTL - 60));
+        $query = $this->mcp(
+            'tools/call',
+            ['name' => 'whoami', 'arguments' => []],
+            null,
+            '?access_token=' . rawurlencode($sue['token'])
+        );
+        $this->assertTrue($query['result']['isError'] ?? false);
+
+        $past = time() - Token::TTL - 60;
+        $expiredClaims = $claims;
+        $expiredClaims['iat'] = $past;
+        $expiredClaims['nbf'] = $past;
+        $expiredClaims['exp'] = $past + Token::TTL;
+        $expired = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $this->resign($expiredClaims));
         $this->assertTrue($expired['result']['isError'] ?? false);
 
-        $foreign = $this->mcp('tools/call', [
-            'name' => 'whoami',
-            'arguments' => [],
-        ], $this->forge(time(), 'https://other.example/tsugi'));
+        $foreignClaims = $claims;
+        $foreignClaims['iss'] = 'https://other.example/tsugi';
+        $foreign = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $this->resign($foreignClaims));
         $this->assertTrue($foreign['result']['isError'] ?? false);
 
-        $missing = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $this->forge());
+        $missingClaims = $claims;
+        $missingClaims['uid'] = 999999991;
+        $missing = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $this->resign($missingClaims));
         $this->assertTrue($missing['result']['isError'] ?? false);
 
-        $widened = $this->mcp('tools/call', [
-            'name' => 'whoami',
-            'arguments' => [],
-        ], $this->forgeScope('mcp:admin'));
+        $widenedClaims = $claims;
+        $widenedClaims['scope'] = 'mcp:admin';
+        $widened = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $this->resign($widenedClaims));
         $this->assertTrue($widened['result']['isError'] ?? false);
 
-        $courseScoped = $this->mcp('tools/call', [
-            'name' => 'whoami',
-            'arguments' => [],
-        ], $this->forgeScope(Token::SCOPE, true));
+        $courseClaims = $claims;
+        $courseClaims['ctx'] = 35;
+        $courseScoped = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $this->resign($courseClaims));
         $this->assertTrue($courseScoped['result']['isError'] ?? false);
     }
 
@@ -308,43 +311,25 @@ final class McpTest extends ApiTestCase
         return array_values($courses);
     }
 
-    private function forge(?int $now = null, ?string $issuer = null): string
+    /**
+     * @return array<string, mixed>
+     */
+    private function claims(string $token): array
     {
-        global $CFG;
-        $saved = $CFG ?? null;
-        $base = $issuer ?? rtrim(self::siteBase(), '/');
-        $CFG = new ConfigInfo(dirname(__DIR__, 2), $base);
-        $CFG->mcp_secret = ApiFixtures::dockerConfigValue('mcp_secret');
-        $CFG->cookiesecret = 'different-cookie-secret-value-32ch';
-        $now = $now ?? time();
-        $token = Token::issue(ReqScope::SESSION_LTI, 999999991, 999999993, '', $now);
-        $CFG = $saved;
-        $this->assertIsString($token);
-        return $token;
+        $parts = explode('.', $token);
+        $body = json_decode($this->b64($parts[1]), true);
+        $this->assertIsArray($body);
+        return $body;
     }
 
-    private function forgeScope(string $scope, bool $course = false): string
+    /**
+     * Re-sign one changed copy of a token this server already accepted.
+     *
+     * @param array<string, mixed> $claims
+     */
+    private function resign(array $claims): string
     {
-        $now = time();
-        $secret = ApiFixtures::dockerConfigValue('mcp_secret');
-        $issuer = rtrim(self::siteBase(), '/');
-        $claims = [
-            'jti' => bin2hex(random_bytes(16)),
-            'idt' => ReqScope::SESSION_LTI,
-            'uid' => 999999991,
-            'kid' => 999999993,
-            'dep' => '',
-            'iss' => $issuer,
-            'aud' => $issuer . '/mcp',
-            'iat' => $now,
-            'nbf' => $now,
-            'exp' => $now + Token::TTL,
-            'scope' => $scope,
-        ];
-        if ( $course ) {
-            $claims['ctx'] = 999999992;
-        }
-        return JWT::encode($claims, $secret, Token::ALG);
+        return JWT::encode($claims, ApiFixtures::dockerConfigValue('mcp_secret'), Token::ALG);
     }
 
     private function b64(string $segment): string

@@ -7,7 +7,7 @@ use Tsugi\Mcp\Token;
 
 class TokenTest extends \PHPUnit\Framework\TestCase
 {
-    private string $secret = 'unit-test-mcp-secret-not-a-cookie-secret';
+    private string $secret = 'unit-test-mcp-secret-not-a-cookie-secret-48bytes';
 
     protected function setUp(): void
     {
