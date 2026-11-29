@@ -1545,32 +1545,8 @@ class Lessons extends Tool {
 // http://bxslider.com/examples/video
 ?>
 <script>
-$(document).ready(function() {
-    $('.w3schools-overlay').on('click', function(event) {
-        if ( event.target.id == event.currentTarget.id ) {
-            // Stop our embedded YouTube Players
-            if (typeof labnolStopPlayers === 'function') labnolStopPlayers();
-            // https://stackoverflow.com/questions/4071872/html5-video-force-abort-of-buffering
-            // https://stackoverflow.com/a/34058996
-            $('.w3schools-overlay audio, video').each(function (i,e) {
-                    var tmp_src = this.src;
-                    var playtime = this.currentTime;
-                    this.src = '';
-                    this.load();
-                    this.src = tmp_src;
-                    this.currentTime = playtime;
-
-            });
-            // Stop any iframes in this overlay
-            $(event.currentTarget).find('iframe').each(function() {
-                this.src = '';
-            });
-            event.target.style.display = 'none';
-        } else {
-            event.stopPropagation();
-        }
-    })
-});
+// A click on the dimmed margin does not close a lesson overlay. A miss
+// while a video is playing was dismissing it. The close button still works.
 function tsugiOpenLinkModal(id) {
     var overlay = document.getElementById(id);
     if (!overlay) {
