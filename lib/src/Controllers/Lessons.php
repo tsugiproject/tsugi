@@ -2030,7 +2030,7 @@ $(function(){
                         $OUTPUT->embedYouTube($video->youtube, $video->title);
                     } else {
                         $yurl = U::youtubeWatchUrl($video->youtube);
-                        echo('<a href="'.htmlspecialchars($yurl).'" target="_blank">'.htmlentities($video->title).'</a>');
+                        echo('<a href="'.htmlspecialchars($yurl).'" target="_blank" rel="noopener noreferrer" typeof="oer:MediaObject">'.htmlentities($video->title).'</a>');
                     }
                     echo('</li>');
                 }
@@ -2078,7 +2078,7 @@ $(function(){
                         file_exists($media_folder . '/' . $media_file) ) {
                         $media_path = $media_base . '/' . $media_file;
 ?>
-<a href="<?= $media_path ?>" target="_blank" rel="noopener noreferrer"><?= htmlentities($video->title) ?></a>
+<a href="<?= htmlspecialchars($media_path, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" typeof="oer:MediaObject"><?= htmlentities($video->title) ?></a>
 <?php
                     } else {
                         $yurl = U::youtubeWatchUrl($video->youtube);
@@ -2093,10 +2093,10 @@ $(function(){
   <div class="youtube-player" data-id="<?= $video->youtube ?>"></div>
   </div>
 </div>
-<button type="button" class="tsugi-video-play-btn" onclick="document.getElementById('<?= $navid ?>').style.display = 'block';"><?= htmlentities($video->title) ?></button>
+<a href="<?= htmlspecialchars($yurl, ENT_QUOTES, 'UTF-8') ?>" typeof="oer:MediaObject" class="tsugi-video-play-btn" target="_blank" rel="noopener noreferrer" onclick="document.getElementById('<?= $navid ?>').style.display = 'block'; return false;"><?= htmlentities($video->title) ?></a>
 <?php
                         } else {
-                        echo('<a href="'.htmlspecialchars($yurl).'" target="_blank">'.htmlentities($video->title).'</a>');
+                        echo('<a href="'.htmlspecialchars($yurl).'" target="_blank" rel="noopener noreferrer" typeof="oer:MediaObject">'.htmlentities($video->title).'</a>');
                         }
                     }
                     echo("</li>\n");
@@ -2128,40 +2128,40 @@ $(function(){
   <div class="youtube-player" data-id="<?= $lecture->youtube ?>"></div>
   </div>
 </div>
-<button type="button" class="tsugi-video-play-btn" onclick="document.getElementById('<?= $navid ?>').style.display = 'block';"><?= htmlentities($lecture->title) ?></button>
+<a href="<?= htmlspecialchars($yurl, ENT_QUOTES, 'UTF-8') ?>" typeof="oer:MediaObject" class="tsugi-video-play-btn" target="_blank" rel="noopener noreferrer" onclick="document.getElementById('<?= $navid ?>').style.display = 'block'; return false;"><?= htmlentities($lecture->title) ?></a>
 <?php
                         } else {
-                        echo('<a href="'.htmlspecialchars($yurl).'" target="_blank">'.htmlentities($lecture->title).'</a>');
+                        echo('<a href="'.htmlspecialchars($yurl).'" target="_blank" rel="noopener noreferrer" typeof="oer:MediaObject">'.htmlentities($lecture->title).'</a>');
                         }
                         echo('</li>');
                     } else if ( isset($lecture->audio) ) {
                         echo('<li typeof="oer:SupportingMaterial" class="tsugi-lessons-module-lecture tsugi-lessons-module-lecture-audio">');
                         // self::classroomLink($lecture->title, $lecture->audio);
                         $navid = md5($lecno.$lecture->audio);
+                        $audio_url = htmlspecialchars(LessonsService::expandLink($lecture->audio), ENT_QUOTES, 'UTF-8');
 ?>
 <div id="<?= $navid ?>" class="w3schools-overlay" role="dialog" aria-modal="true" aria-label="Audio: <?= htmlspecialchars($lecture->title, ENT_QUOTES, 'UTF-8') ?>">
   <div class="w3schools-overlay-content" style="background-color: black;">
   <button type="button" class="tsugi-overlay-close" aria-label="Close" onclick="document.getElementById('<?= $navid ?>').style.display='none';">×</button>
 <h2><?= htmlentities($lecture->title) ?></h2>
-  <audio controls preload='none' src="<?= LessonsService::expandLink($lecture->audio) ?>"></audio>
+  <audio controls preload='none' src="<?= $audio_url ?>"></audio>
   </div>
 </div>
-<button type="button" class="tsugi-video-play-btn" onclick="document.getElementById('<?= $navid ?>').style.display = 'block';"><?= htmlentities($lecture->title) ?></button>
+<a href="<?= $audio_url ?>" class="tsugi-video-play-btn" target="_blank" rel="noopener noreferrer" onclick="document.getElementById('<?= $navid ?>').style.display = 'block'; return false;"><?= htmlentities($lecture->title) ?></a>
 <?php
                         echo('</li>');
                     } else if ( isset($lecture->video) ) {
                         echo('<li typeof="oer:SupportingMaterial" class="tsugi-lessons-module-lecture tsugi-lessons-module-lecture-video">');
-                        $yurl = U::youtubeWatchUrl($lecture->video);
-                        // self::classroomLink($lecture->title, $lecture->video);
+                        $video_url = htmlspecialchars(LessonsService::expandLink($lecture->video), ENT_QUOTES, 'UTF-8');
                         $navid = md5($lecno.$lecture->video);
 ?>
 <div id="<?= $navid ?>" class="w3schools-overlay" role="dialog" aria-modal="true" aria-label="Video: <?= htmlspecialchars($lecture->title, ENT_QUOTES, 'UTF-8') ?>">
   <div class="w3schools-overlay-content" style="background-color: black;">
   <button type="button" class="tsugi-overlay-close" aria-label="Close" onclick="document.getElementById('<?= $navid ?>').style.display='none';">×</button>
-  <video controls style="width:95%;" preload="none" src="<?= LessonsService::expandLink($lecture->video) ?>"></video>
+  <video controls style="width:95%;" preload="none" src="<?= $video_url ?>"></video>
   </div>
 </div>
-<button type="button" class="tsugi-video-play-btn" onclick="document.getElementById('<?= $navid ?>').style.display = 'block';"><?= htmlentities($lecture->title) ?></button>
+<a href="<?= $video_url ?>" typeof="oer:MediaObject" class="tsugi-video-play-btn" target="_blank" rel="noopener noreferrer" onclick="document.getElementById('<?= $navid ?>').style.display = 'block'; return false;"><?= htmlentities($lecture->title) ?></a>
 <?php
                         echo('</li>');
                     }
@@ -2202,20 +2202,20 @@ $(function(){
             }
             if ( isset($module->assignment) ) {
                 if ( $gclass ) {
-                    echo('<li typeof="oer:assessment">');
+                    echo('<li typeof="oer:Assessment">');
                     self::classroomLink(__('Assignment Specification'), $module->assignment);
                     echo('</li>'."\n");
                 } else {
-                    echo('<li typeof="oer:assessment"><a href="'.$module->assignment.'" target="_blank" rel="noopener noreferrer">'.__('Assignment Specification').'</a></li>'."\n");
+                    echo('<li typeof="oer:Assessment"><a href="'.$module->assignment.'" target="_blank" rel="noopener noreferrer">'.__('Assignment Specification').'</a></li>'."\n");
                 }
             }
             if ( isset($module->solution) ) {
                 if ( $gclass ) {
-                    echo('<li typeof="oer:assessment" class="tsugi-lessons-module-solution">');
+                    echo('<li typeof="oer:Assessment" class="tsugi-lessons-module-solution">');
                     self::classroomLink(__('Assignment Solution'), $module->solution);
                     echo('</li>'."\n");
                 } else {
-                    echo('<li typeof="oer:assessment" class="tsugi-lessons-module-solution"><a href="'.$module->solution.'" target="_blank" rel="noopener noreferrer">'.__('Assignment Solution').'</a></li>'."\n");
+                    echo('<li typeof="oer:Assessment" class="tsugi-lessons-module-solution"><a href="'.$module->solution.'" target="_blank" rel="noopener noreferrer">'.__('Assignment Solution').'</a></li>'."\n");
                 }
             }
 
@@ -2246,12 +2246,12 @@ $(function(){
             // DISCUSSIONs not logged in
             if ( isset($module->discussions) && self::showLaunchLoginRequired() ) {
                 $discussions = $module->discussions;
-                echo('<li typeof="oer:discussion" class="tsugi-lessons-module-discussions">');
+                echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussions">');
                 echo(__('Discussions:'));
                 echo('<ul class="tsugi-lessons-module-discussions-ul"> <!-- start of discussions -->'."\n");
                 foreach($discussions as $discussion ) {
                     $resource_link_title = isset($discussion->title) ? $discussion->title : $module->title;
-                    echo('<li typeof="oer:discussion" class="tsugi-lessons-module-discussion">'.htmlentities($resource_link_title).' ('.__('Login Required').') <br/>'."\n");
+                    echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion">'.htmlentities($resource_link_title).' ('.__('Login Required').') <br/>'."\n");
                     echo("\n</li>\n");
                 }
                 echo("</li></ul><!-- end of discussions -->\n");
@@ -2261,7 +2261,7 @@ $(function(){
             if ( isset($module->discussions) && self::launchSessionReady() )
             {
                 $discussions = $module->discussions;
-                echo('<li typeof="oer:discussion" class="tsugi-lessons-module-discussions">');
+                echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussions">');
                 echo(__('Discussions:'));
                 echo('<ul class="tsugi-lessons-module-discussions-ul"> <!-- start of discussions -->'."\n");
                 $count = 0;
@@ -2271,7 +2271,7 @@ $(function(){
                     if ( $gclass ) {
                         $discussionId = $discussion->resource_link_id ?? '';
                         $discussionurl = self::discussionHref($lessons, $discussionId);
-                        echo('<li typeof="oer:discussion" class="tsugi-lessons-module-discussion">');
+                        echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion">');
                         self::echoClassroomTitle($resource_link_title, $discussionurl, null, false);
                         if ( $lessons->resourceLinkPublished($discussionId) !== false ) {
                             self::echoClassroomInstall($discussionId);
@@ -2282,7 +2282,7 @@ $(function(){
 
                     $launch_path = self::discussionHref($lessons, $discussion->resource_link_id ?? '');
                     $title = isset($discussion->title) ? $discussion->title : "Discussion";
-                    echo('<li class="tsugi-lessons-module-discussion"><a href="'.$launch_path.'">'.htmlentities($title).'</a></li>'."\n");
+                    echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion"><a href="'.$launch_path.'">'.htmlentities($title).'</a></li>'."\n");
                     echo("\n</li>\n");
                 }
 
@@ -2292,7 +2292,7 @@ $(function(){
             // LTIs not logged in
             if ( isset($module->lti) && self::showLaunchLoginRequired() ) {
                 $ltis = $module->lti;
-                echo('<li typeof="oer:assessment" class="tsugi-lessons-module-ltis">');
+                echo('<li typeof="oer:Assessment" class="tsugi-lessons-module-ltis">');
                 echo(__('Tools:'));
                 echo('<ul class="tsugi-lessons-module-ltis-ul"> <!-- start of ltis -->'."\n");
                 foreach($ltis as $lti ) {
@@ -2305,7 +2305,7 @@ $(function(){
                     if ( self::echoModuleStandIn($ltiClass, $resource_link_title, $module, $legacy_rlid, $lti, $lessons) ) {
                         continue;
                     }
-                    echo('<li typeof="oer:assessment" class="'.$ltiClass.'">'.htmlentities($resource_link_title).' ('.__('Login Required').') <br/>'."\n");
+                    echo('<li typeof="oer:Assessment" class="'.$ltiClass.'">'.htmlentities($resource_link_title).' ('.__('Login Required').') <br/>'."\n");
                     echo("\n</li>\n");
                 }
                 echo("</li></ul><!-- end of ltis -->\n");
@@ -2315,7 +2315,7 @@ $(function(){
             if ( isset($module->lti) && self::launchSessionReady() )
             {
                 $ltis = $module->lti;
-                echo('<li typeof="oer:assessment" class="tsugi-lessons-module-ltis">');
+                echo('<li typeof="oer:Assessment" class="tsugi-lessons-module-ltis">');
                 echo(__('Tools:'));
                 echo('<ul class="tsugi-lessons-module-ltis-ul"> <!-- start of ltis -->'."\n");
                 $count = 0;
@@ -2330,7 +2330,7 @@ $(function(){
                     }
 
                     if ( self::ltiItemIsUnregistered($lti) ) {
-                        echo('<li class="'.self::ltiStepClass($lessons, $lti).' tsugi-lessons-lti-unregistered">');
+                        echo('<li typeof="oer:Assessment" class="'.self::ltiStepClass($lessons, $lti).' tsugi-lessons-lti-unregistered">');
                         echo(htmlentities($resource_link_title).' ('.__('not provisioned').')');
                         echo('</li>'."\n");
                         continue;
@@ -2339,7 +2339,7 @@ $(function(){
                     if ( $gclass ) {
                         $ltiurl = $lessons->lessonsLaunchPath($lti->resource_link_id);
                         $ltiClass = self::ltiStepClass($lessons, $lti);
-                        echo('<li typeof="oer:assessment" class="'.$ltiClass.'">');
+                        echo('<li typeof="oer:Assessment" class="'.$ltiClass.'">');
                         self::echoClassroomTitle($resource_link_title, $ltiurl, null, false);
                         if ( $lessons->resourceLinkPublished($legacy_rlid) !== false ) {
                             self::echoClassroomInstall($lti->resource_link_id ?? '');
@@ -2356,7 +2356,7 @@ $(function(){
                     $target = isset($lti->target) ? $lti->target : false;
 
                     $ltiClass = self::ltiStepClass($lessons, $lti);
-                    echo('<li class="'.$ltiClass.'"><a');
+                    echo('<li typeof="oer:Assessment" class="'.$ltiClass.'"><a');
                     if ( $target == "_blank" ) echo(' target="_blank" rel="noopener noreferrer" onclick="alert(\'Link will open in a new browser tab...\');" ');
                     echo(' href="'.$launch_path.'">'.htmlentities($title).'</a>');
                     $rlid = isset($lti->resource_link_id) ? $lti->resource_link_id : '';
@@ -3234,14 +3234,20 @@ $(function(){
     /**
      * In-page iframe overlay for target=modal web links.
      *
+     * The visible control is the real URL, so an agent can follow it without
+     * opening the overlay. A click still opens the modal. Web links are
+     * oer:MediaObject. A tool launch uses the same control and is not.
+     *
      * @param string $safe_href Already HTML-encoded href
+     * @param bool $as_video
      */
-    private static function renderWebLinkModal($item, $safe_href, $title, $icon_key, $css_class) {
+    private static function renderWebLinkModal($item, $safe_href, $title, $icon_key, $css_class, $as_video=true) {
         static $n = 0;
         $n++;
         $id = 'tsugi-link-modal-'.md5($n.'|'.$safe_href);
         $title_esc = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
         $open_lbl = htmlspecialchars(__('Open in a new window'), ENT_QUOTES, 'UTF-8');
+        $typeof = $as_video ? ' typeof="oer:MediaObject"' : '';
 ?>
 <div id="<?= $id ?>" class="w3schools-overlay tsugi-link-modal" role="dialog" aria-modal="true" aria-label="<?= $title_esc ?>">
   <div class="w3schools-overlay-content tsugi-link-modal-content">
@@ -3253,13 +3259,13 @@ $(function(){
     <iframe class="tsugi-link-modal-frame lti_frameClose" title="<?= $title_esc ?>" data-src="<?= $safe_href ?>" src="about:blank" allow="fullscreen *" allowfullscreen></iframe>
   </div>
 </div>
-<button type="button" class="<?= htmlspecialchars($css_class, ENT_QUOTES, 'UTF-8') ?> tsugi-video-play-btn" style="display: inline-flex; align-items: center;" onclick="tsugiOpenLinkModal('<?= $id ?>');">
+<a href="<?= $safe_href ?>"<?= $typeof ?> class="<?= htmlspecialchars($css_class, ENT_QUOTES, 'UTF-8') ?> tsugi-video-play-btn" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center;" onclick="tsugiOpenLinkModal('<?= $id ?>'); return false;">
 <?php
         if ( $icon_key !== null && $icon_key !== false ) {
             self::renderItemIcon($icon_key, $safe_href);
         }
         echo(htmlentities($title));
-        echo("</button>");
+        echo("</a>");
     }
 
     /**
@@ -3318,6 +3324,7 @@ $(function(){
         $show_icon = $with_icon ? ' show-icon' : '';
 ?>
 <tsugi-kaltura-video
+    typeof="oer:MediaObject"
     title="<?= $safe_title ?>"
     embed-url="<?= $safe_embed ?>"
     tab-url="<?= $safe_tab ?>"
@@ -3347,7 +3354,7 @@ $(function(){
             if ( $gclass ) {
                 self::classroomLink($videoTitle, $plain, LessonsNormalize::iconKey($item));
             } else {
-                echo('<a href="'.$safe_plain.'" target="_blank" rel="noopener noreferrer" class="tsugi-lessons-link" typeof="oer:Video" style="display: inline-flex; align-items: center;">');
+                echo('<a href="'.$safe_plain.'" target="_blank" rel="noopener noreferrer" class="tsugi-lessons-link" typeof="oer:MediaObject" style="display: inline-flex; align-items: center;">');
                 self::renderItemIcon(LessonsNormalize::iconKey($item));
                 echo(htmlentities($videoTitle).'</a>');
             }
@@ -3385,7 +3392,7 @@ $(function(){
         } else if ( is_string($media_file) && is_string($media_base) && is_string($media_folder) &&
             file_exists($media_folder . '/' . $media_file) ) {
             $media_path = $media_base . '/' . $media_file;
-            echo('<a href="'.$media_path.'" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center;">');
+            echo('<a href="'.htmlspecialchars($media_path).'" target="_blank" rel="noopener noreferrer" typeof="oer:MediaObject" style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($item->title).'</a>');
         } else {
@@ -3403,10 +3410,10 @@ $(function(){
   <div class="youtube-player" data-id="<?= $youtube ?>"></div>
   </div>
 </div>
-<button type="button" class="tsugi-video-play-btn" onclick="document.getElementById('<?= $navid ?>').style.display = 'block';"><?php self::renderItemIcon(LessonsNormalize::iconKey($item)); ?><?= htmlentities($item->title) ?></button>
+<a href="<?= htmlspecialchars($yurl, ENT_QUOTES, 'UTF-8') ?>" typeof="oer:MediaObject" class="tsugi-video-play-btn" target="_blank" rel="noopener noreferrer" onclick="document.getElementById('<?= $navid ?>').style.display = 'block'; return false;"><?php self::renderItemIcon(LessonsNormalize::iconKey($item)); ?><?= htmlentities($item->title) ?></a>
 <?php
                 } else {
-                echo('<a href="'.htmlspecialchars($yurl).'" target="_blank" style="display: inline-flex; align-items: center;">');
+                echo('<a href="'.htmlspecialchars($yurl).'" target="_blank" rel="noopener noreferrer" typeof="oer:MediaObject" style="display: inline-flex; align-items: center;">');
                 self::renderItemIcon(LessonsNormalize::iconKey($item));
                 echo(htmlentities($item->title).'</a>');
                 }
@@ -3578,7 +3585,7 @@ $(function(){
         if ( $href === '' ) {
             return false;
         }
-        echo('<li typeof="oer:assessment" class="'.$class.'">');
+        echo('<li typeof="oer:Assessment" class="'.$class.'">');
         echo('<a href="'.htmlspecialchars($href, ENT_QUOTES, 'UTF-8').'" style="display: inline-flex; align-items: center;">');
         self::renderItemIcon(LessonsNormalize::iconKey($item));
         echo(htmlentities((string) $title).'</a>');
@@ -3634,7 +3641,7 @@ $(function(){
         
         // Not logged in, or an anonymous reader of this course
         if ( self::showLaunchLoginRequired() ) {
-            echo('<li typeof="oer:discussion" class="tsugi-lessons-module-discussion">');
+            echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($resource_link_title).' ('.__('Login Required').') <br/>'."\n");
             echo("\n</li>\n");
@@ -3646,7 +3653,7 @@ $(function(){
         {
             if ( $gclass ) {
                 $launch_path = self::discussionHref($lessons, $resource_link_id);
-                echo('<li class="tsugi-lessons-module-discussion">');
+                echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion">');
                 echo('<span style="display:inline-flex;align-items:center;gap:6px;">');
                 if ( $launch_path !== '' ) {
                     self::echoClassroomTitle($resource_link_title, $launch_path, LessonsNormalize::iconKey($item), false);
@@ -3664,14 +3671,14 @@ $(function(){
 
             $launch_path = self::discussionHref($lessons, $resource_link_id);
             if ( $launch_path === '' ) {
-                echo('<li class="tsugi-lessons-module-discussion">');
+                echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion">');
                 echo('<span style="display: inline-flex; align-items: center;">');
                 self::renderItemIcon(LessonsNormalize::iconKey($item));
                 echo(htmlentities($resource_link_title));
                 echo('</span></li>'."\n");
                 return;
             }
-            echo('<li class="tsugi-lessons-module-discussion">');
+            echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion">');
             echo('<a href="'.htmlspecialchars($launch_path).'" style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($resource_link_title).'</a></li>'."\n");
@@ -3774,7 +3781,7 @@ $(function(){
         if ( $mode === 'modal' ) {
             $safe = self::safeWebHref($launch_path);
             if ( $safe !== '' ) {
-                self::renderWebLinkModal($item, $safe, $title, $icon_key, 'tsugi-lessons-link');
+                self::renderWebLinkModal($item, $safe, $title, $icon_key, 'tsugi-lessons-link', false);
                 return;
             }
         }
@@ -3828,7 +3835,7 @@ $(function(){
             if ( ! $instructor ) {
                 return;
             }
-            echo('<li typeof="oer:assessment" class="'.self::ltiStepClass($lessons, $item).' tsugi-lessons-lti-missing">');
+            echo('<li typeof="oer:Assessment" class="'.self::ltiStepClass($lessons, $item).' tsugi-lessons-lti-missing">');
             echo('<span style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($title).' ('.__('Tool not found').')');
@@ -3845,7 +3852,7 @@ $(function(){
             if ( ! $instructor ) {
                 return;
             }
-            echo('<li typeof="oer:assessment" class="'.self::ltiStepClass($lessons, $item).' tsugi-lessons-lti-missing">');
+            echo('<li typeof="oer:Assessment" class="'.self::ltiStepClass($lessons, $item).' tsugi-lessons-lti-missing">');
             echo('<span style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($title.$unpublished_suffix).' ('.__('Tool not found').')');
@@ -3864,7 +3871,7 @@ $(function(){
             return;
         }
         if ( self::showLaunchLoginRequired() ) {
-            echo('<li typeof="oer:assessment" class="'.$ltiClass.'">');
+            echo('<li typeof="oer:Assessment" class="'.$ltiClass.'">');
             echo('<span style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($title).' ('.__('Login Required').')');
@@ -3887,7 +3894,7 @@ $(function(){
             $view->target = '_blank';
         }
         $rl_dom_id = LessonsService::domIdForResourceLink($resource_link_id);
-        echo('<li class="'.$ltiClass.'" id="'.htmlspecialchars($rl_dom_id, ENT_QUOTES, 'UTF-8').'">');
+        echo('<li typeof="oer:Assessment" class="'.$ltiClass.'" id="'.htmlspecialchars($rl_dom_id, ENT_QUOTES, 'UTF-8').'">');
         if ( $gclass ) {
             echo('<span style="display:inline-flex;align-items:center;gap:6px;">');
             self::echoClassroomTitle($shown, $launch_path, LessonsNormalize::iconKey($item), false);
@@ -3954,7 +3961,7 @@ $(function(){
             ? ' ('.__('unpublished').')'
             : '';
         if ( self::ltiItemIsUnregistered($item) ) {
-            echo('<li typeof="oer:assessment" class="'.self::ltiStepClass($lessons, $item).' tsugi-lessons-lti-unregistered">');
+            echo('<li typeof="oer:Assessment" class="'.self::ltiStepClass($lessons, $item).' tsugi-lessons-lti-unregistered">');
             echo('<span style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($resource_link_title.$unpublished_suffix).' ('.__('not provisioned').')');
@@ -3965,7 +3972,7 @@ $(function(){
             if ( ! $lessons->lessonsViewerIsInstructor() ) {
                 return;
             }
-            echo('<li typeof="oer:assessment" class="'.self::ltiStepClass($lessons, $item).' tsugi-lessons-lti-missing">');
+            echo('<li typeof="oer:Assessment" class="'.self::ltiStepClass($lessons, $item).' tsugi-lessons-lti-missing">');
             echo('<span style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($resource_link_title.$unpublished_suffix).' ('.__('Tool not found').')');
@@ -3979,7 +3986,7 @@ $(function(){
         }
         // Not logged in, or an anonymous reader of this course
         if ( self::showLaunchLoginRequired() ) {
-            echo('<li typeof="oer:assessment" class="'.$ltiClass.'">');
+            echo('<li typeof="oer:Assessment" class="'.$ltiClass.'">');
             echo('<span style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($resource_link_title).' ('.__('Login Required').')');
@@ -3993,7 +4000,7 @@ $(function(){
         {
             if ( $gclass ) {
                 $ltiurl = $lessons->lessonsLaunchPath($resource_link_id);
-                echo('<li class="'.$ltiClass.'">');
+                echo('<li typeof="oer:Assessment" class="'.$ltiClass.'">');
                 echo('<span style="display:inline-flex;align-items:center;gap:6px;">');
                 self::echoClassroomTitle($resource_link_title.$unpublished_suffix, $ltiurl, LessonsNormalize::iconKey($item), false);
                 if ( $lessons->resourceLinkPublished($resource_link_id) !== false ) {
@@ -4007,7 +4014,7 @@ $(function(){
             $title = (isset($item->title) ? $item->title : "Autograder").$unpublished_suffix;
             
             $rl_dom_id = LessonsService::domIdForResourceLink($resource_link_id);
-            echo('<li class="'.$ltiClass.'" id="'.htmlspecialchars($rl_dom_id, ENT_QUOTES, 'UTF-8').'">');
+            echo('<li typeof="oer:Assessment" class="'.$ltiClass.'" id="'.htmlspecialchars($rl_dom_id, ENT_QUOTES, 'UTF-8').'">');
             if ( $tool_deployment_id > 0 ) {
                 self::renderRegisteredLtiOpen($item, $launch_path, $title);
             } else {
@@ -4041,7 +4048,7 @@ $(function(){
             if ( ! $instructor ) {
                 return;
             }
-            echo('<li typeof="oer:assessment" class="tsugi-lessons-module-quiz1 tsugi-lessons-quiz-missing">');
+            echo('<li typeof="oer:Assessment" class="tsugi-lessons-module-quiz1 tsugi-lessons-quiz-missing">');
             echo('<span style="display: inline-flex; align-items: center;">');
             self::renderItemIcon(LessonsNormalize::iconKey($item));
             echo(htmlentities($title).' ('.__('Quiz not found').')');
@@ -4084,7 +4091,7 @@ $(function(){
             $suffix = ' ('.__('Login Required').')';
         }
 
-        echo('<li typeof="oer:assessment" class="tsugi-lessons-module-quiz1">');
+        echo('<li typeof="oer:Assessment" class="tsugi-lessons-module-quiz1">');
         $quizLinkKey = Quiz1Repository::resourceLinkId($quiz_id, ReqScope::currentContextIdLegacy());
         if ( $gclass ) {
             echo('<span style="display:inline-flex;align-items:center;gap:6px;">');
@@ -4127,7 +4134,7 @@ $(function(){
         // Process {apphome} and other macros in the URL
         $url = LessonsService::expandLink($url);
         
-        echo('<li typeof="oer:assessment" class="tsugi-lessons-module-assignment">');
+        echo('<li typeof="oer:Assessment" class="tsugi-lessons-module-assignment">');
         echo('<span style="display:inline-flex;align-items:center;gap:6px;">');
         self::renderWebLinkOpenControl($item, $url, $title, LessonsNormalize::iconKey($item));
         if ( $gclass ) {
@@ -4144,7 +4151,7 @@ $(function(){
         // Process {apphome} and other macros in the URL
         $url = LessonsService::expandLink($url);
         
-        echo('<li typeof="oer:assessment" class="tsugi-lessons-module-solution">');
+        echo('<li typeof="oer:Assessment" class="tsugi-lessons-module-solution">');
         echo('<span style="display:inline-flex;align-items:center;gap:6px;">');
         self::renderWebLinkOpenControl($item, $url, __('Assignment Solution'), LessonsNormalize::iconKey($item));
         if ( $gclass ) {
@@ -4182,7 +4189,7 @@ $(function(){
                 $OUTPUT->embedYouTube($video->youtube, $video->title);
             } else {
                 $yurl = U::youtubeWatchUrl($video->youtube);
-                echo('<a href="'.htmlspecialchars($yurl).'" target="_blank">'.htmlentities($video->title).'</a>');
+                echo('<a href="'.htmlspecialchars($yurl).'" target="_blank" rel="noopener noreferrer" typeof="oer:MediaObject">'.htmlentities($video->title).'</a>');
             }
             echo('</li>');
         }

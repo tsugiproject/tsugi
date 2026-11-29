@@ -2016,7 +2016,7 @@ Bound parameters
                     ' <time class="timeago" datetime="'.$row['modified_at'].'">'.$row['modified_at'].'</time>';
             }
 
-            echo('<li typeof="oer:discussion" class="tsugi-lessons-module-discussion" data-resource-link-id="'.htmlspecialchars($discussion->resource_link_id).'">'."\n");
+            echo('<li typeof="oer:Discussing" class="tsugi-lessons-module-discussion" data-resource-link-id="'.htmlspecialchars($discussion->resource_link_id).'">'."\n");
             if ( $can_open ) {
                 echo('<a href="'.htmlspecialchars($launch_path).'">'.htmlentities($discussion->title).$bell_html.'</a>');
             } else {

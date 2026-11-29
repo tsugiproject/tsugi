@@ -685,7 +685,7 @@ class LessonsNormalizeTest extends \PHPUnit\Framework\TestCase
         \Tsugi\Controllers\Lessons::renderItem($lessons, $authored, $module);
         $html = ob_get_clean();
         $this->assertStringContainsString('href="https://video.tsugi.org/embed/DJ4E/DJ_01_02"', $html);
-        $this->assertStringContainsString('typeof="oer:Video"', $html);
+        $this->assertStringContainsString('typeof="oer:MediaObject"', $html);
         $this->assertStringContainsString('tsugi-lessons-module-video', $html);
         $this->assertStringContainsString('AI in Programming', $html);
         $this->assertStringNotContainsString('kaltura', $html);
@@ -702,8 +702,9 @@ class LessonsNormalizeTest extends \PHPUnit\Framework\TestCase
             'kaltura_id' => '1_rivimz4s',
         ), $module);
         $kaltura_html = ob_get_clean();
-        $this->assertStringContainsString('tsugi-kaltura-video', $kaltura_html);
-        $this->assertStringNotContainsString('typeof="oer:Video"', $kaltura_html);
+        $this->assertStringContainsString('<tsugi-kaltura-video', $kaltura_html);
+        $this->assertStringContainsString('typeof="oer:MediaObject"', $kaltura_html);
+        $this->assertStringNotContainsString('href="https://www.youtube.com/watch?v=oxJQB4f2MMs"', $kaltura_html);
     }
 
     public function testGenericLinkRejectsNonHttpSchemes() {
