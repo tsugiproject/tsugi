@@ -251,18 +251,21 @@ class CourseMaterial {
             return false;
         }
         try {
-            $prefix = FileRepository::readBytePrefix($sha, $contextId, self::MAX_TEXT_BYTES);
+            // Three extra bytes so a character split by the 256KB cut can be finished
+            // and then trimmed back to a character boundary.
+            $prefix = FileRepository::readBytePrefix($sha, $contextId, self::MAX_TEXT_BYTES + 3);
         } catch ( \Throwable ) {
             return false;
         }
         if ( ! is_string($prefix) ) {
             return false;
         }
+        $prefix = self::utf8Prefix($prefix, self::MAX_TEXT_BYTES);
         if ( self::knownBinary($name, $storedType) || ! self::isText($prefix) ) {
             return null;
         }
         return array(
-            'content' => self::clip($prefix),
+            'content' => $prefix,
             'truncated' => true,
             'bytes' => $length,
         );
@@ -321,10 +324,61 @@ class CourseMaterial {
     }
 
     private static function clip(string $bytes) {
-        if ( function_exists('mb_strcut') ) {
-            return mb_strcut($bytes, 0, self::MAX_TEXT_BYTES, 'UTF-8');
+        return self::utf8Prefix($bytes, self::MAX_TEXT_BYTES);
+    }
+
+    /**
+     * At most $max bytes, ending on a UTF-8 character boundary.
+     *
+     * A longer input may end in the middle of a character because the read
+     * stopped there. That trailing fragment is dropped. Invalid bytes earlier
+     * in the prefix are left in place so the text check still rejects them.
+     */
+    private static function utf8Prefix(string $bytes, int $max) {
+        if ( $max < 1 ) {
+            return '';
         }
-        return substr($bytes, 0, self::MAX_TEXT_BYTES);
+        if ( strlen($bytes) > $max ) {
+            $bytes = self::dropIncompleteUtf8Tail($bytes);
+        }
+        if ( function_exists('mb_strcut') ) {
+            return mb_strcut($bytes, 0, $max, 'UTF-8');
+        }
+        return substr($bytes, 0, $max);
+    }
+
+    /**
+     * Drop a UTF-8 character that was cut off at the end of $bytes.
+     */
+    private static function dropIncompleteUtf8Tail(string $bytes) {
+        $len = strlen($bytes);
+        if ( $len === 0 ) {
+            return $bytes;
+        }
+        $i = $len - 1;
+        $cont = 0;
+        while ( $i >= 0 && $cont < 3 && (ord($bytes[$i]) & 0xC0) === 0x80 ) {
+            $cont++;
+            $i--;
+        }
+        if ( $i < 0 ) {
+            return $bytes;
+        }
+        $lead = ord($bytes[$i]);
+        $need = 0;
+        if ( ($lead & 0xE0) === 0xC0 ) {
+            $need = 2;
+        } else if ( ($lead & 0xF0) === 0xE0 ) {
+            $need = 3;
+        } else if ( ($lead & 0xF8) === 0xF0 ) {
+            $need = 4;
+        } else {
+            return $bytes;
+        }
+        if ( ($cont + 1) < $need ) {
+            return substr($bytes, 0, $i);
+        }
+        return $bytes;
     }
 
     /**

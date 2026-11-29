@@ -1276,7 +1276,14 @@ class FileRepository {
             return null;
         }
         $p = $CFG->dbprefix;
-        $stmt = $PDOX->prepare("SELECT content FROM {$p}blob_blob WHERE blob_sha256 = :SHA LIMIT 1");
+        // A positive limit is applied in SQL so a buffered driver does not
+        // transfer the whole LONGBLOB. Zero still reads the column for export.
+        if ( $maxBytes > 0 ) {
+            $sql = "SELECT SUBSTRING(content, 1, {$maxBytes}) FROM {$p}blob_blob WHERE blob_sha256 = :SHA LIMIT 1";
+        } else {
+            $sql = "SELECT content FROM {$p}blob_blob WHERE blob_sha256 = :SHA LIMIT 1";
+        }
+        $stmt = $PDOX->prepare($sql);
         $stmt->execute(array(':SHA' => $sha));
         $stmt->bindColumn(1, $lob, \PDO::PARAM_LOB);
         if ( ! $stmt->fetch(\PDO::FETCH_BOUND) ) {
