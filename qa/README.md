@@ -42,7 +42,7 @@ A single file, if you want the path:
 
 Other classes in `qa/tests/` include `SmokeTest`, `StoreTest`, `ToolLaunchTest`, `ToolHappyPathTest`, `DemoCourseTest`, `CourseControllersTest`, `OrgAdminTest`, and `KeysetTest`. `KeysetTest` fetches `/lti/keyset.php` and checks the JWKS JSON. It does not open Chrome.
 
-`ApiGuardTest`, `ApiCookieTest`, and `ApiLaunchTest` call `/api/` over HTTP and do not open Chrome. Guards need no session. Cookie tests log in through `/login/simulate`. Launch tests POST the store Try It form for Gift and reuse that LTI session id. `McpTest` POSTs to `/mcp` and launches the MCP tool from the store. `ping` stays public. `whoami`, `courses`, `pages`, `files`, and `outline` require the student token. `pages`, `files`, and `outline` need a shared course. It does not open Chrome either.
+`ApiGuardTest`, `ApiCookieTest`, and `ApiLaunchTest` call `/api/` over HTTP and do not open Chrome. Guards need no session. Cookie tests log in through `/login/simulate`. Launch tests POST the store Try It form for Gift and reuse that LTI session id. `McpTest` POSTs to `/mcp` and launches the MCP tool from the store. `ping` stays public. `whoami`, `courses`, `pages`, `files`, `outline`, and `due_dates` require the student token. `pages`, `files`, `outline`, and `due_dates` need a shared course. It does not open Chrome either.
 
 ## Watch Chrome
 

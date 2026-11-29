@@ -33,6 +33,8 @@ $readCourse = static function (int $context_id, string $kind): array {
         $listed = Identity::files($context_id);
     } else if ( $kind === 'outline' ) {
         $listed = Identity::outline($context_id);
+    } else if ( $kind === 'due_dates' ) {
+        $listed = Identity::dueDates($context_id);
     } else {
         $listed = Identity::pages($context_id);
     }
@@ -112,6 +114,17 @@ $server = Server::builder()
         },
         name: 'outline',
         description: 'The whole student outline of a course this user has shared. Pass context_id from the courses tool. Returns url, the logged-in browser link, and html, the outline the student sees at /courses/{id}/outline. Every visible module is included, with links already filled in, and there is no next or back pager. Hidden modules and unpublished links are omitted. Read only.',
+        annotations: $readOnly,
+    )
+    ->addTool(
+        /**
+         * @param int $context_id Course id from the courses tool
+         */
+        static function (int $context_id) use ($readCourse): array {
+            return $readCourse($context_id, 'due_dates');
+        },
+        name: 'due_dates',
+        description: 'Every assignment due date a student sees on the calendar list for a course this user has shared. Pass context_id from the courses tool. Returns url, the logged-in link to /courses/{id}/calendar?view=list, and html, that View all list. Late, Up next, Upcoming, and Completed follow this user\'s scores. Each link opens the module in the course\'s default view. Read only.',
         annotations: $readOnly,
     )
     ->build();

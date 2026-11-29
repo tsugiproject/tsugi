@@ -3,6 +3,7 @@
 namespace Tsugi\Mcp;
 
 use Tsugi\Blob\BlobUtil;
+use Tsugi\Controllers\Calendar;
 use Tsugi\Controllers\Lessons;
 use Tsugi\Controllers\Outline;
 use Tsugi\Controllers\Tool;
@@ -156,6 +157,21 @@ class CourseMaterial {
     }
 
     /**
+     * The calendar due-date list for one course. This is View all, not the month grid.
+     *
+     * Late, Up next, Upcoming, and Completed follow this user's scores.
+     * Each link opens the module in the course's default reading view.
+     *
+     * @return array{url: string|null, html: string}
+     */
+    public static function dueDates(int $contextId, int $userId) {
+        return array(
+            'url' => self::courseUrl($contextId, '/calendar?view=list'),
+            'html' => self::dueDatesHtml($contextId, $userId),
+        );
+    }
+
+    /**
      * Logged-in browser URL for a course path such as /pages/week-one.
      *
      * The student must already be logged in. This does not add a session id.
@@ -299,7 +315,7 @@ class CourseMaterial {
             return '';
         }
         $savedUri = $_SERVER['REQUEST_URI'] ?? null;
-        $_SERVER['REQUEST_URI'] = self::outlineRequestPath($contextId);
+        $_SERVER['REQUEST_URI'] = self::courseRequestPath($contextId, '/outline');
         ReqScope::beginAnonymousLessonView($contextId);
         Lessons::setModuleLinkBase(self::moduleLinkBase($contextId));
         try {
@@ -353,6 +369,36 @@ class CourseMaterial {
     }
 
     /**
+     * The View all due list, rendered for this user without a session.
+     */
+    private static function dueDatesHtml(int $contextId, int $userId) {
+        if ( $contextId < 1 ) {
+            return '';
+        }
+        $savedUri = $_SERVER['REQUEST_URI'] ?? null;
+        $_SERVER['REQUEST_URI'] = self::courseRequestPath($contextId, '/calendar');
+        ReqScope::beginAnonymousLessonView($contextId);
+        Calendar::setModuleLinkBase(self::moduleLinkBase($contextId));
+        try {
+            if ( $userId > 0 ) {
+                ReqScope::provision($userId, $contextId);
+            }
+            $lessons = self::loadOutlineLessons($userId);
+            $calendar = new Calendar();
+            $html = $calendar->listHtmlFor($lessons, false);
+            return is_string($html) ? $html : '';
+        } finally {
+            Calendar::setModuleLinkBase('');
+            ReqScope::endAnonymousLessonView();
+            if ( is_string($savedUri) ) {
+                $_SERVER['REQUEST_URI'] = $savedUri;
+            } else {
+                unset($_SERVER['REQUEST_URI']);
+            }
+        }
+    }
+
+    /**
      * Absolute URL for this course's default reading view. Module rows append /{anchor}.
      */
     private static function moduleLinkBase(int $contextId) {
@@ -365,9 +411,9 @@ class CourseMaterial {
     }
 
     /**
-     * Same install prefix as this /mcp request, pointed at the course outline.
+     * Same install prefix as this /mcp request, pointed at a course path.
      */
-    private static function outlineRequestPath(int $contextId) {
+    private static function courseRequestPath(int $contextId, string $tail) {
         $uri = isset($_SERVER['REQUEST_URI']) && is_string($_SERVER['REQUEST_URI'])
             ? $_SERVER['REQUEST_URI'] : '';
         $query = strpos($uri, '?');
@@ -383,6 +429,6 @@ class CourseMaterial {
             $parts = parse_url($root);
             $prefix = (is_array($parts) && isset($parts['path'])) ? rtrim((string) $parts['path'], '/') : '';
         }
-        return $prefix.'/courses/'.$contextId.'/outline';
+        return $prefix.'/courses/'.$contextId.$tail;
     }
 }

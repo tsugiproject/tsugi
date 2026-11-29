@@ -186,6 +186,28 @@ class Identity {
     }
 
     /**
+     * Calendar due-date list for one shared course.
+     *
+     * Null when the request is anonymous. False when that course is not shared.
+     *
+     * @return array{context_id: int, title: string, url: string|null, html: string}|false|null
+     */
+    public static function dueDates(int $contextId) {
+        $identity = self::$current;
+        $course = self::sharedCourse($contextId);
+        if ( ! is_array($course) || ! $identity instanceof self ) {
+            return $course;
+        }
+        $due = CourseMaterial::dueDates($course['context_id'], $identity->userId);
+        return array(
+            'context_id' => $course['context_id'],
+            'title' => $course['title'],
+            'url' => $due['url'],
+            'html' => $due['html'],
+        );
+    }
+
+    /**
      * The student standing in this course, and that course.
      *
      * Posted ids are ignored. Null when this launch cannot share or mint a token.

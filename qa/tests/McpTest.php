@@ -26,7 +26,7 @@ final class McpTest extends ApiTestCase
         $this->assertIsArray($tools);
         $names = array_column($tools, 'name');
         sort($names);
-        $this->assertSame(['courses', 'files', 'outline', 'pages', 'ping', 'whoami'], $names);
+        $this->assertSame(['courses', 'due_dates', 'files', 'outline', 'pages', 'ping', 'whoami'], $names);
         $byName = [];
         foreach ( $tools as $tool ) {
             $byName[$tool['name']] = $tool;
@@ -37,9 +37,11 @@ final class McpTest extends ApiTestCase
         $this->assertSame(['context_id'], $byName['pages']['inputSchema']['required'] ?? null);
         $this->assertSame(['context_id'], $byName['files']['inputSchema']['required'] ?? null);
         $this->assertSame(['context_id'], $byName['outline']['inputSchema']['required'] ?? null);
+        $this->assertSame(['context_id'], $byName['due_dates']['inputSchema']['required'] ?? null);
         $this->assertTrue($byName['pages']['annotations']['readOnlyHint'] ?? false);
         $this->assertTrue($byName['files']['annotations']['readOnlyHint'] ?? false);
         $this->assertTrue($byName['outline']['annotations']['readOnlyHint'] ?? false);
+        $this->assertTrue($byName['due_dates']['annotations']['readOnlyHint'] ?? false);
 
         $call = $this->mcp('tools/call', ['name' => 'ping', 'arguments' => []]);
         $this->assertSame('Welcome to Tsugi!', $call['result']['content'][0]['text'] ?? null);
@@ -73,6 +75,10 @@ final class McpTest extends ApiTestCase
         $outline = $this->mcp('tools/call', ['name' => 'outline', 'arguments' => ['context_id' => 1]]);
         $this->assertTrue($outline['result']['isError'] ?? false);
         $this->assertSame('Authentication required.', $outline['result']['content'][0]['text'] ?? null);
+
+        $dueDates = $this->mcp('tools/call', ['name' => 'due_dates', 'arguments' => ['context_id' => 1]]);
+        $this->assertTrue($dueDates['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $dueDates['result']['content'][0]['text'] ?? null);
     }
 
     public function testStudentsStayInTheirOwnCourses(): void
@@ -323,6 +329,43 @@ final class McpTest extends ApiTestCase
         $this->assertStringNotContainsString('/content/hidden', $outlineHtml);
         $this->assertStringNotContainsString('/outline/week', $outlineHtml);
         $this->assertStringNotContainsString('PHPSESSID', $outlineHtml);
+
+        $dueDates = $this->mcp('tools/call', [
+            'name' => 'due_dates',
+            'arguments' => [
+                'context_id' => $contextId,
+                'user_id' => $ed['who']['user_id'],
+            ],
+        ], $sue['token']);
+        $this->assertFalse($dueDates['result']['isError'] ?? true);
+        $dueBody = $dueDates['result']['structuredContent'] ?? null;
+        $this->assertIsArray($dueBody);
+        $this->assertSame($course.'/calendar?view=list', $dueBody['url'] ?? null);
+        $dueHtml = $dueBody['html'] ?? '';
+        $this->assertIsString($dueHtml);
+        $this->assertStringContainsString('LATE-QUIZ-'.$secret, $dueHtml);
+        $this->assertStringContainsString('Late', $dueHtml);
+        $this->assertStringContainsString('Jan 1, 2000', $dueHtml);
+        $this->assertStringContainsString('SCORED-QUIZ-'.$secret, $dueHtml);
+        $this->assertStringContainsString('tsugi-assignments-due-recorded', $dueHtml);
+        $this->assertStringContainsString('href="'.$moduleUrl.'"', $dueHtml);
+        $this->assertStringNotContainsString('PHPSESSID', $dueHtml);
+        $scoredDue = '';
+        if ( preg_match_all('/<li\b.*?<\/li>/s', $dueHtml, $dueRows) ) {
+            foreach ( $dueRows[0] as $row ) {
+                if ( str_contains($row, 'SCORED-QUIZ-'.$secret) ) {
+                    $scoredDue = $row;
+                }
+            }
+        }
+        $this->assertStringNotContainsString('Late', $scoredDue);
+
+        $stolenDue = $this->mcp('tools/call', [
+            'name' => 'due_dates',
+            'arguments' => ['context_id' => $contextId],
+        ], $ed['token']);
+        $this->assertToolError($stolenDue, 'That course is not shared with MCP.');
+        $this->assertStringNotContainsString('LATE-QUIZ-'.$secret, json_encode($stolenDue));
 
         $stolenOutline = $this->mcp('tools/call', [
             'name' => 'outline',
