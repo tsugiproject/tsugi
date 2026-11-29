@@ -26,7 +26,7 @@ final class McpTest extends ApiTestCase
         $this->assertIsArray($tools);
         $names = array_column($tools, 'name');
         sort($names);
-        $this->assertSame(['courses', 'files', 'pages', 'ping', 'whoami'], $names);
+        $this->assertSame(['courses', 'files', 'outline', 'pages', 'ping', 'whoami'], $names);
         $byName = [];
         foreach ( $tools as $tool ) {
             $byName[$tool['name']] = $tool;
@@ -36,8 +36,10 @@ final class McpTest extends ApiTestCase
         $this->assertSame([], $byName['courses']['inputSchema']['required'] ?? []);
         $this->assertSame(['context_id'], $byName['pages']['inputSchema']['required'] ?? null);
         $this->assertSame(['context_id'], $byName['files']['inputSchema']['required'] ?? null);
+        $this->assertSame(['context_id'], $byName['outline']['inputSchema']['required'] ?? null);
         $this->assertTrue($byName['pages']['annotations']['readOnlyHint'] ?? false);
         $this->assertTrue($byName['files']['annotations']['readOnlyHint'] ?? false);
+        $this->assertTrue($byName['outline']['annotations']['readOnlyHint'] ?? false);
 
         $call = $this->mcp('tools/call', ['name' => 'ping', 'arguments' => []]);
         $this->assertSame('Welcome to Tsugi!', $call['result']['content'][0]['text'] ?? null);
@@ -67,6 +69,10 @@ final class McpTest extends ApiTestCase
         $files = $this->mcp('tools/call', ['name' => 'files', 'arguments' => ['context_id' => 1]], 'not-a-token');
         $this->assertTrue($files['result']['isError'] ?? false);
         $this->assertSame('Authentication required.', $files['result']['content'][0]['text'] ?? null);
+
+        $outline = $this->mcp('tools/call', ['name' => 'outline', 'arguments' => ['context_id' => 1]]);
+        $this->assertTrue($outline['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $outline['result']['content'][0]['text'] ?? null);
     }
 
     public function testStudentsStayInTheirOwnCourses(): void
@@ -199,6 +205,7 @@ final class McpTest extends ApiTestCase
         $secret = bin2hex(random_bytes(8));
         $contextId = $this->contextIdFor((int) $sue['who']['user_id'], 'MCP Course A');
         $this->seedCourseMaterial($contextId, (int) $sue['who']['user_id'], $secret);
+        $this->seedOutline($contextId, (int) $sue['who']['user_id'], $secret);
 
         $hidden = $this->mcp('tools/call', [
             'name' => 'pages',
@@ -207,6 +214,13 @@ final class McpTest extends ApiTestCase
         $this->assertToolError($hidden, 'That course is not shared with MCP.');
         $this->assertStringNotContainsString('PUBLISHED-PAGE-'.$secret, json_encode($hidden));
         $this->assertStringNotContainsString('INSTRUCTOR-ONLY-'.$secret, json_encode($hidden));
+
+        $hiddenOutline = $this->mcp('tools/call', [
+            'name' => 'outline',
+            'arguments' => ['context_id' => $contextId],
+        ], $sue['token']);
+        $this->assertToolError($hiddenOutline, 'That course is not shared with MCP.');
+        $this->assertStringNotContainsString('OUTLINE-TITLE-'.$secret, json_encode($hiddenOutline));
 
         $this->share($sue, true);
 
@@ -264,6 +278,32 @@ final class McpTest extends ApiTestCase
         ], $ed['token']);
         $this->assertToolError($stolen, 'That course is not shared with MCP.');
         $this->assertStringNotContainsString('STUDENT-NOTES-'.$secret, json_encode($stolen));
+
+        $outline = $this->mcp('tools/call', [
+            'name' => 'outline',
+            'arguments' => [
+                'context_id' => $contextId,
+                'user_id' => $ed['who']['user_id'],
+            ],
+        ], $sue['token']);
+        $this->assertFalse($outline['result']['isError'] ?? true);
+        $outlineBody = $outline['result']['structuredContent'] ?? null;
+        $this->assertIsArray($outlineBody);
+        $this->assertSame($course.'/outline', $outlineBody['url'] ?? null);
+        $outlineHtml = $outlineBody['html'] ?? '';
+        $this->assertIsString($outlineHtml);
+        $this->assertStringContainsString('OUTLINE-TITLE-'.$secret, $outlineHtml);
+        $this->assertStringContainsString('LOGIN-MODULE-'.$secret, $outlineHtml);
+        $this->assertStringContainsString('/courses/'.$contextId.'/pages/week-one-'.$secret, $outlineHtml);
+        $this->assertStringNotContainsString('HIDDEN-MODULE-'.$secret, $outlineHtml);
+        $this->assertStringNotContainsString('PHPSESSID', $outlineHtml);
+
+        $stolenOutline = $this->mcp('tools/call', [
+            'name' => 'outline',
+            'arguments' => ['context_id' => $contextId],
+        ], $ed['token']);
+        $this->assertToolError($stolenOutline, 'That course is not shared with MCP.');
+        $this->assertStringNotContainsString('OUTLINE-TITLE-'.$secret, json_encode($stolenOutline));
 
         $missing = $this->mcp('tools/call', ['name' => 'pages', 'arguments' => []], $sue['token']);
         $this->assertArrayHasKey('error', $missing);
@@ -480,6 +520,68 @@ final class McpTest extends ApiTestCase
         $id = $stmt->fetchColumn();
         $this->assertNotFalse($id, 'No course row for '.$title);
         return (int) $id;
+    }
+
+    private function seedOutline(int $contextId, int $userId, string $secret): void
+    {
+        $pdo = ApiFixtures::pdo();
+        $pdo->prepare('UPDATE lti_context SET manifest_id = NULL WHERE context_id = :cid')
+            ->execute([':cid' => $contextId]);
+        $pdo->prepare('DELETE FROM manifest WHERE context_id = :cid')
+            ->execute([':cid' => $contextId]);
+        $json = json_encode([
+            'title' => 'OUTLINE-TITLE-'.$secret,
+            'description' => 'OUTLINE-DESC-'.$secret,
+            'modules' => [
+                [
+                    'title' => 'Visible week',
+                    'anchor' => 'week',
+                    'items' => [
+                        [
+                            'type' => 'html_page',
+                            'title' => 'Syllabus',
+                            'href' => '/pages/week-one-'.$secret,
+                        ],
+                    ],
+                ],
+                [
+                    'title' => 'HIDDEN-MODULE-'.$secret,
+                    'anchor' => 'hidden',
+                    'hidden' => true,
+                    'items' => [
+                        [
+                            'type' => 'html_page',
+                            'title' => 'Secret page',
+                            'href' => '/pages/secret-'.$secret,
+                        ],
+                    ],
+                ],
+                [
+                    'title' => 'LOGIN-MODULE-'.$secret,
+                    'anchor' => 'members',
+                    'login' => true,
+                    'items' => [
+                        [
+                            'type' => 'html_page',
+                            'title' => 'Members page',
+                            'href' => '/pages/members-'.$secret,
+                        ],
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $insert = $pdo->prepare(
+            'INSERT INTO manifest (context_id, version, title, manifest, user_id)
+             VALUES (:cid, 1, :title, :json, :uid)'
+        );
+        $insert->execute([
+            ':cid' => $contextId,
+            ':title' => 'OUTLINE-TITLE-'.$secret,
+            ':json' => $json,
+            ':uid' => $userId,
+        ]);
+        $pdo->prepare('UPDATE lti_context SET manifest_id = :mid WHERE context_id = :cid')
+            ->execute([':mid' => (int) $pdo->lastInsertId(), ':cid' => $contextId]);
     }
 
     private function seedCourseMaterial(int $contextId, int $userId, string $secret): void

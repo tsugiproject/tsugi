@@ -164,6 +164,28 @@ class Identity {
     }
 
     /**
+     * Student outline for one shared course.
+     *
+     * Null when the request is anonymous. False when that course is not shared.
+     *
+     * @return array{context_id: int, title: string, url: string|null, html: string}|false|null
+     */
+    public static function outline(int $contextId) {
+        $identity = self::$current;
+        $course = self::sharedCourse($contextId);
+        if ( ! is_array($course) || ! $identity instanceof self ) {
+            return $course;
+        }
+        $outline = CourseMaterial::outline($course['context_id'], $identity->userId);
+        return array(
+            'context_id' => $course['context_id'],
+            'title' => $course['title'],
+            'url' => $outline['url'],
+            'html' => $outline['html'],
+        );
+    }
+
+    /**
      * The student standing in this course, and that course.
      *
      * Posted ids are ignored. Null when this launch cannot share or mint a token.

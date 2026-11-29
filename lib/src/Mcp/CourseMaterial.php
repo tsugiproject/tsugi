@@ -3,8 +3,13 @@
 namespace Tsugi\Mcp;
 
 use Tsugi\Blob\BlobUtil;
+use Tsugi\Controllers\Outline;
+use Tsugi\Controllers\Tool;
 use Tsugi\Core\LTIX;
+use Tsugi\Core\Manifest;
+use Tsugi\Core\ReqScope;
 use Tsugi\Services\Files\FileRepository;
+use Tsugi\Services\Lessons\LessonsService;
 use Tsugi\Services\Pages\PageRepository;
 use Tsugi\Util\CCFileBase;
 
@@ -129,6 +134,23 @@ class CourseMaterial {
             return strcasecmp((string) $a['path'], (string) $b['path']);
         });
         return $files;
+    }
+
+    /**
+     * The student outline for one course.
+     *
+     * html is the outline tree, every visible module and the links the page
+     * builds. The site header and footer are not part of it. Hidden modules
+     * stay out. Login-only modules stay in, because this user is logged in.
+     * Unpublished links stay out. This does not start a session.
+     *
+     * @return array{url: string|null, html: string}
+     */
+    public static function outline(int $contextId, int $userId) {
+        return array(
+            'url' => self::courseUrl($contextId, '/outline'),
+            'html' => self::outlineHtml($contextId, $userId),
+        );
     }
 
     /**
@@ -261,5 +283,90 @@ class CourseMaterial {
             return mb_strcut($bytes, 0, self::MAX_TEXT_BYTES, 'UTF-8');
         }
         return substr($bytes, 0, self::MAX_TEXT_BYTES);
+    }
+
+    /**
+     * Render the outline while this request looks like /courses/{id}/outline.
+     *
+     * The lesson loader keeps login-only modules only when the legacy user id
+     * is set. That id is set for the load and cleared before render, so the
+     * instructor check never loads a membership into the session.
+     */
+    private static function outlineHtml(int $contextId, int $userId) {
+        if ( $contextId < 1 ) {
+            return '';
+        }
+        $savedUri = $_SERVER['REQUEST_URI'] ?? null;
+        $_SERVER['REQUEST_URI'] = self::outlineRequestPath($contextId);
+        ReqScope::beginAnonymousLessonView($contextId);
+        try {
+            if ( $userId > 0 ) {
+                ReqScope::provision($userId, $contextId);
+            }
+            $lessons = self::loadOutlineLessons($userId);
+            if ( ! $lessons instanceof LessonsService ) {
+                return '<p>This course has no outline.</p>';
+            }
+            $lessons->toolHome = Tool::determineToolHome(Outline::ROUTE);
+            Outline::setCornerHtml('');
+            $html = Outline::render($lessons, true);
+            return is_string($html) ? $html : '';
+        } finally {
+            ReqScope::endAnonymousLessonView();
+            if ( is_string($savedUri) ) {
+                $_SERVER['REQUEST_URI'] = $savedUri;
+            } else {
+                unset($_SERVER['REQUEST_URI']);
+            }
+        }
+    }
+
+    /**
+     * @return LessonsService|false
+     */
+    private static function loadOutlineLessons(int $userId) {
+        global $USER;
+        $savedUser = $USER ?? null;
+        $hadUser = isset($USER);
+        if ( $userId > 0 ) {
+            $standIn = new \stdClass();
+            $standIn->id = $userId;
+            $USER = $standIn;
+            ReqScope::resetIdentity();
+        }
+        try {
+            return Manifest::currentLessons(null);
+        } finally {
+            if ( $userId > 0 ) {
+                if ( $hadUser ) {
+                    $USER = $savedUser;
+                } else {
+                    $USER = null;
+                }
+                ReqScope::resetIdentity();
+            }
+        }
+    }
+
+    /**
+     * Same install prefix as this /mcp request, pointed at the course outline.
+     */
+    private static function outlineRequestPath(int $contextId) {
+        $uri = isset($_SERVER['REQUEST_URI']) && is_string($_SERVER['REQUEST_URI'])
+            ? $_SERVER['REQUEST_URI'] : '';
+        $query = strpos($uri, '?');
+        if ( $query !== false ) {
+            $uri = substr($uri, 0, $query);
+        }
+        $prefix = $uri;
+        if ( preg_match('#^(.*?)/mcp/?$#', $uri, $match) ) {
+            $prefix = $match[1];
+        } else {
+            global $CFG;
+            $root = (isset($CFG->wwwroot) && is_string($CFG->wwwroot)) ? $CFG->wwwroot : '';
+            $parts = parse_url($root);
+            $prefix = (is_array($parts) && isset($parts['path'])) ? rtrim((string) $parts['path'], '/') : '';
+        }
+        return $prefix.'/courses/'.$contextId.'/outline';
     }
 }

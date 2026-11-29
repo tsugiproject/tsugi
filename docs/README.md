@@ -6,7 +6,7 @@ their code (for example `tool/`, `admin/`).
 | Guide | Topic |
 |-------|--------|
 | [composer.md](composer.md) | Composer updates, committed `vendor/`, pre-commit checks |
-| [mcp.md](mcp.md) | MCP server at `/mcp`: public `ping`, user bearer token, `whoami`, shared `courses`, student `pages` and `files` |
+| [mcp.md](mcp.md) | MCP server at `/mcp`: public `ping`, user bearer token, `whoami`, shared `courses`, student `pages`, `files`, and `outline` |
 | [mailpit.md](mailpit.md) | Catch local dev mail with Mailpit on macOS and Linux |
 | [vapid.md](vapid.md) | Web push notification VAPID keys |
 | [stripe.md](stripe.md) | Stripe Checkout supporter payments |

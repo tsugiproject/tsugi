@@ -2,7 +2,7 @@
 
 `/mcp` is a public [Model Context Protocol](https://modelcontextprotocol.io) server. It speaks Streamable HTTP and does not start a PHP session.
 
-Five tools are advertised. `pages` and `files` are read only.
+Six tools are advertised. `pages`, `files`, and `outline` are read only.
 
 | Tool | Auth | What it returns |
 |------|------|-----------------|
@@ -11,6 +11,7 @@ Five tools are advertised. `pages` and `files` are read only.
 | `courses` | bearer token | the courses that user has shared |
 | `pages` | bearer token | published pages in one shared course, including HTML |
 | `files` | bearer token | files a student can open in one shared course, including text |
+| `outline` | bearer token | the student outline of one shared course, as HTML |
 
 `ping` does not load `config.php`. A request with an `Authorization: Bearer` header loads Tsugi so the token can be checked and the user read from the database. The header is not written to logs, error text, or the tool result.
 
@@ -50,11 +51,13 @@ The client sends the token only as `Authorization: Bearer`. Query parameters and
 
 `courses` takes no arguments. It returns `context_id` and `title` for each shared course the user still belongs to, on the token's tenant. An empty title is returned as `Context {id}`. Arguments cannot add a course.
 
-`pages` and `files` take `context_id` from that list. A course the user has not shared, or no longer belongs to, is refused. Arguments cannot name a different user.
+`pages`, `files`, and `outline` take `context_id` from that list. A course the user has not shared, or no longer belongs to, is refused. Arguments cannot name a different user.
 
 `pages` returns published pages only: `page_id`, `title`, `logical_key`, `href`, `url`, `is_main`, and `body`. `href` is the course path, `/pages/{logical_key}`. `url` is that path on the logged-in course, `$CFG->wwwroot/courses/{context_id}/pages/{logical_key}`. The body is the stored HTML with course-file links rewritten to `/files/...` and `/pages/...`. Unpublished pages are omitted.
 
 `files` returns files a student can open. That is the Student folder, the Public folder, and any other file that is not under Private. Private is instructor-only and is omitted. Each file has `path`, `name`, `href`, `url`, `content_type`, and `byte_length`. `href` is `/files/{path}`. `url` is `$CFG->wwwroot/courses/{context_id}/files/{path}`. A browser has to be logged in as someone who can open that course. Text files also have `content`. A text file longer than 256KB is cut off and marked `truncated`. Binary files (images, PDF, Office, archives, audio, video) are marked `binary` and do not include bytes.
+
+`outline` returns `url` and `html` for the same course. `url` is `$CFG->wwwroot/courses/{context_id}/outline`. `html` is the outline tree that page renders: every module a logged-in student can see, with the links already filled in, and no next or back pager. The site header, menu, and footer are not included. Hidden modules and unpublished links are omitted. Login-only modules are included.
 
 `ping` still works without a token, including when the bearer token is bad.
 
@@ -104,7 +107,7 @@ export TSUGI_MCP_TOKEN='paste-the-token-here'
 }
 ```
 
-The URL is `$CFG->wwwroot` with `/mcp` on the end. Reload MCP servers, then ask who you are and which courses you have shared. The agent should call `whoami` and `courses`. A question about a course's pages or files should call `pages` or `files` with that course's `context_id`.
+The URL is `$CFG->wwwroot` with `/mcp` on the end. Reload MCP servers, then ask who you are and which courses you have shared. The agent should call `whoami` and `courses`. A question about a course's pages, files, or outline should call `pages`, `files`, or `outline` with that course's `context_id`.
 
 The token is a password for that user. It can see only the courses they have shared. Do not share it, commit it, or paste it into an AI conversation. A token created before this change, one that names a course, no longer works. Generate a new one and check the course.
 

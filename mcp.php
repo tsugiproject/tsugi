@@ -29,7 +29,13 @@ $factory = new HttpFactory();
 $readOnly = new ToolAnnotations(readOnlyHint: true, destructiveHint: false, openWorldHint: false);
 
 $readCourse = static function (int $context_id, string $kind): array {
-    $listed = $kind === 'files' ? Identity::files($context_id) : Identity::pages($context_id);
+    if ( $kind === 'files' ) {
+        $listed = Identity::files($context_id);
+    } else if ( $kind === 'outline' ) {
+        $listed = Identity::outline($context_id);
+    } else {
+        $listed = Identity::pages($context_id);
+    }
     if ( $listed === null ) {
         throw new ToolCallException('Authentication required.');
     }
@@ -95,6 +101,17 @@ $server = Server::builder()
         },
         name: 'files',
         description: 'Files a student can open in a course this user has shared. Pass context_id from the courses tool. Each file has url, the logged-in browser link. Private files are omitted. Text files include their contents. Binary files include name, path, type, and size. Read only.',
+        annotations: $readOnly,
+    )
+    ->addTool(
+        /**
+         * @param int $context_id Course id from the courses tool
+         */
+        static function (int $context_id) use ($readCourse): array {
+            return $readCourse($context_id, 'outline');
+        },
+        name: 'outline',
+        description: 'The whole student outline of a course this user has shared. Pass context_id from the courses tool. Returns url, the logged-in browser link, and html, the outline the student sees at /courses/{id}/outline. Every visible module is included, with links already filled in, and there is no next or back pager. Hidden modules and unpublished links are omitted. Read only.',
         annotations: $readOnly,
     )
     ->build();
