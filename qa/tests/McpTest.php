@@ -28,7 +28,7 @@ final class McpTest extends ApiTestCase
         $this->assertIsArray($tools);
         $names = array_column($tools, 'name');
         sort($names);
-        $this->assertSame(['ping', 'whoami'], $names);
+        $this->assertSame(['courses', 'ping', 'whoami'], $names);
         foreach ( $tools as $tool ) {
             $this->assertSame([], $tool['inputSchema']['required'] ?? []);
         }
@@ -57,6 +57,10 @@ final class McpTest extends ApiTestCase
             '?access_token=' . rawurlencode($this->forge())
         );
         $this->assertTrue($query['result']['isError'] ?? false);
+
+        $courses = $this->mcp('tools/call', ['name' => 'courses', 'arguments' => []]);
+        $this->assertTrue($courses['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $courses['result']['content'][0]['text'] ?? null);
     }
 
     public function testStudentsStayInTheirOwnCourses(): void
@@ -69,27 +73,52 @@ final class McpTest extends ApiTestCase
         $this->assertSame('Ed Student', $ed['who']['displayname']);
         $this->assertSame('lti', $sue['who']['session_type']);
         $this->assertSame('lti', $ed['who']['session_type']);
-        $this->assertSame('MCP Course A', $sue['who']['title']);
-        $this->assertSame('MCP Course B', $ed['who']['title']);
+        $this->assertArrayNotHasKey('context_id', $sue['who']);
+        $this->assertArrayNotHasKey('title', $sue['who']);
         $this->assertNotSame($sue['who']['user_id'], $ed['who']['user_id']);
-        $this->assertNotSame($sue['who']['context_id'], $ed['who']['context_id']);
         $this->assertSame($sue['who']['key_id'], $ed['who']['key_id']);
         $this->assertStringNotContainsString('@', json_encode($sue['who']));
         $this->assertStringNotContainsString($sue['token'], json_encode($sue['who']));
 
+        $before = $this->courses($sue['token']);
+        $this->assertSame([], $before);
+
+        $this->share($sue, true);
+        $sueCourses = $this->courses($sue['token']);
+        $this->assertCount(1, $sueCourses);
+        $this->assertSame('MCP Course A', $sueCourses[0]['title']);
+
+        $this->share($ed, true);
+        $edCourses = $this->courses($ed['token']);
+        $this->assertCount(1, $edCourses);
+        $this->assertSame('MCP Course B', $edCourses[0]['title']);
+        $this->assertNotSame($sueCourses[0]['context_id'], $edCourses[0]['context_id']);
+        $stillSue = $this->courses($sue['token']);
+        $this->assertSame($sueCourses, $stillSue);
+
         $override = $this->mcp('tools/call', [
-            'name' => 'whoami',
+            'name' => 'courses',
             'arguments' => [
                 'user_id' => $ed['who']['user_id'],
-                'context_id' => $ed['who']['context_id'],
+                'context_id' => $edCourses[0]['context_id'],
                 'key_id' => $ed['who']['key_id'],
                 'token' => $ed['token'],
             ],
         ], $sue['token']);
-        $who = $override['result']['structuredContent'] ?? null;
+        $listed = $override['result']['structuredContent']['courses'] ?? null;
+        $this->assertSame($sueCourses, $listed);
+
+        $whoCall = $this->mcp('tools/call', [
+            'name' => 'whoami',
+            'arguments' => [
+                'user_id' => $ed['who']['user_id'],
+                'context_id' => $edCourses[0]['context_id'],
+            ],
+        ], $sue['token']);
+        $who = $whoCall['result']['structuredContent'] ?? null;
         $this->assertIsArray($who);
         $this->assertSame($sue['who']['user_id'], $who['user_id']);
-        $this->assertSame($sue['who']['context_id'], $who['context_id']);
+        $this->assertArrayNotHasKey('context_id', $who);
         $this->assertSame('Sue Student', $who['displayname']);
 
         $admin = $this->mcp('tools/call', [
@@ -108,6 +137,7 @@ final class McpTest extends ApiTestCase
         $parts = explode('.', $sue['token']);
         $body = json_decode($this->b64($parts[1]), true);
         $this->assertIsArray($body);
+        $this->assertArrayNotHasKey('ctx', $body);
         $body['uid'] = $body['uid'] + 1;
         $parts[1] = $this->b64encode((string) json_encode($body));
         $tampered = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], implode('.', $parts));
@@ -133,6 +163,12 @@ final class McpTest extends ApiTestCase
             'arguments' => [],
         ], $this->forgeScope('mcp:admin'));
         $this->assertTrue($widened['result']['isError'] ?? false);
+
+        $courseScoped = $this->mcp('tools/call', [
+            'name' => 'whoami',
+            'arguments' => [],
+        ], $this->forgeScope(Token::SCOPE, true));
+        $this->assertTrue($courseScoped['result']['isError'] ?? false);
     }
 
     public function testInstructorPageDoesNotIssueAToken(): void
@@ -140,6 +176,7 @@ final class McpTest extends ApiTestCase
         $launch = ApiFixtures::storeLaunch($this, 'mcp', ['identity' => 'instructor']);
         $this->assertStringContainsString('Instructors do not create tokens here.', $launch['html']);
         $this->assertStringNotContainsString('name="issue"', $launch['html']);
+        $this->assertStringNotContainsString('name="save_share"', $launch['html']);
         $this->assertStringNotContainsString('id="mcp-token"', $launch['html']);
     }
 
@@ -185,7 +222,7 @@ final class McpTest extends ApiTestCase
     }
 
     /**
-     * @return array{token: string, who: array<string, mixed>}
+     * @return array{token: string, who: array<string, mixed>, http: mixed, action: string, html: string}
      */
     private function studentToken(string $identity, string $contextId, string $title, string $linkId): array
     {
@@ -228,7 +265,47 @@ final class McpTest extends ApiTestCase
         $structured = $who['result']['structuredContent'] ?? null;
         $this->assertIsArray($structured);
         $this->assertFalse($who['result']['isError'] ?? true);
-        return ['token' => $token, 'who' => $structured];
+        return [
+            'token' => $token,
+            'who' => $structured,
+            'http' => $launch['http'],
+            'action' => $action,
+            'html' => $issued->body,
+        ];
+    }
+
+    /**
+     * @param array{http: mixed, action: string, html: string} $student
+     */
+    private function share(array $student, bool $on): void
+    {
+        $csrf = '';
+        if ( preg_match('/name="CSRF_TOKEN" value="([^"]+)"/', $student['html'], $match) ) {
+            $csrf = $match[1];
+        }
+        $this->assertNotSame('', $csrf);
+        $saved = $student['http']->request('POST', $student['action'], [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'save_share' => '1',
+                'share' => $on ? '1' : '0',
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($saved->body, 'share course');
+        $needle = $on ? 'This course is shared with MCP.' : 'This course is no longer shared with MCP.';
+        $this->assertStringContainsString($needle, $saved->body, $saved->excerpt());
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function courses(string $token): array
+    {
+        $call = $this->mcp('tools/call', ['name' => 'courses', 'arguments' => []], $token);
+        $this->assertFalse($call['result']['isError'] ?? true);
+        $courses = $call['result']['structuredContent']['courses'] ?? null;
+        $this->assertIsArray($courses);
+        return array_values($courses);
     }
 
     private function forge(?int $now = null, ?string $issuer = null): string
@@ -240,22 +317,21 @@ final class McpTest extends ApiTestCase
         $CFG->mcp_secret = ApiFixtures::dockerConfigValue('mcp_secret');
         $CFG->cookiesecret = 'different-cookie-secret-value-32ch';
         $now = $now ?? time();
-        $token = Token::issue(ReqScope::SESSION_LTI, 999999991, 999999992, 999999993, '', $now);
+        $token = Token::issue(ReqScope::SESSION_LTI, 999999991, 999999993, '', $now);
         $CFG = $saved;
         $this->assertIsString($token);
         return $token;
     }
 
-    private function forgeScope(string $scope): string
+    private function forgeScope(string $scope, bool $course = false): string
     {
         $now = time();
         $secret = ApiFixtures::dockerConfigValue('mcp_secret');
         $issuer = rtrim(self::siteBase(), '/');
-        $token = JWT::encode([
+        $claims = [
             'jti' => bin2hex(random_bytes(16)),
             'idt' => ReqScope::SESSION_LTI,
             'uid' => 999999991,
-            'ctx' => 999999992,
             'kid' => 999999993,
             'dep' => '',
             'iss' => $issuer,
@@ -264,8 +340,11 @@ final class McpTest extends ApiTestCase
             'nbf' => $now,
             'exp' => $now + Token::TTL,
             'scope' => $scope,
-        ], $secret, Token::ALG);
-        return $token;
+        ];
+        if ( $course ) {
+            $claims['ctx'] = 999999992;
+        }
+        return JWT::encode($claims, $secret, Token::ALG);
     }
 
     private function b64(string $segment): string

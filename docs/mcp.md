@@ -2,22 +2,25 @@
 
 `/mcp` is a public [Model Context Protocol](https://modelcontextprotocol.io) server. It speaks Streamable HTTP and does not start a PHP session.
 
-Two tools are advertised:
+Three tools are advertised:
 
 | Tool | Auth | What it returns |
 |------|------|-----------------|
 | `ping` | none | the text `Welcome to Tsugi!` |
-| `whoami` | bearer token | the launch user and course named by that token |
+| `whoami` | bearer token | the user named by that token |
+| `courses` | bearer token | the courses that user has shared |
 
-`ping` does not load `config.php`. A request with an `Authorization: Bearer` header loads Tsugi so the token can be checked and the user and course read from the database. The header is not written to logs, error text, or the tool result.
+`ping` does not load `config.php`. A request with an `Authorization: Bearer` header loads Tsugi so the token can be checked and the user read from the database. The header is not written to logs, error text, or the tool result.
 
 `mcp.php` is a real file, and `.htaccess` maps `/mcp` to it, so a directory named `mcp` cannot 301 a POST. When rewrite is off, `tsugi.php` hands `/mcp` to `mcp.php` before `config.php` and `session_start`.
 
 ## Student token
 
-There are two doors onto the same page. An LTI launch, including the store Try It and a tool placed in Canvas, opens `tool/mcp`. A Google login or a Plus launch opens `/courses/{id}/mcp` for that course. `/mcp-token` forwards a logged-in course session to that course URL. Manifest courses and file-based `$CFG->lessons` courses use the same door: the token is the user and the course, not the outline. `/mcp` stays the protocol endpoint.
+There are two doors onto the same page. An LTI launch, including the store Try It and a tool placed in Canvas, opens `tool/mcp`. A Google login or a Plus launch opens `/courses/{id}/mcp` for that course. `/mcp-token` forwards a logged-in course session to that course URL. Manifest courses and file-based `$CFG->lessons` courses use the same door. `/mcp` stays the protocol endpoint.
 
-The page shows the identity and course, then a button that signs a token.
+The page shows the user and the course they are standing in. A button signs a token for that user. A checkbox, Share this course with MCP, writes or deletes a row in `lti_mcp_access`. Checking the box does not sign a new token. A token the student already has starts seeing that course on the next call. Unchecking deletes the row.
+
+The token is the user. It does not name a course. An assistant can see a course only when that user has a row for it, still belongs to it, and the course still belongs to the same tenant as the token. Google login and an LTI login stay separate users, so they stay separate tokens. A Plus visit for the Google user signs the same kind of token as a Google login. A Plus visit for any other key signs an LTI token. A token that still carries a course id is rejected.
 
 The token is an HS256 JWT from [firebase/php-jwt](https://github.com/firebase/php-jwt), the library Tsugi already uses for OIDC state. The signing key is `$CFG->mcp_secret`. It is not `cookiesecret`. A missing secret, a secret shorter than 32 characters, a secret that starts with `warning:`, or a secret equal to `cookiesecret` is refused.
 
@@ -26,9 +29,8 @@ The signed claims are:
 | Claim | Meaning |
 |-------|---------|
 | `jti` | random id, unused for lookup today |
-| `idt` | `google`, `plus`, or `lti`, from `ReqScope::sessionType()` |
-| `uid` | `lti_user.user_id` of that launch |
-| `ctx` | `lti_context.context_id` of that launch |
+| `idt` | `google` or `lti` |
+| `uid` | `lti_user.user_id` |
 | `kid` | `lti_key.key_id`, the tenant |
 | `dep` | `lti_key.deploy_key`, or an empty string |
 | `iss` | `$CFG->wwwroot` |
@@ -36,13 +38,17 @@ The signed claims are:
 | `iat`, `nbf`, `exp` | issued now, expires seven days later |
 | `scope` | `mcp:read` |
 
-Google login, a Plus launch, and an LTI launch stay separate. The token records whichever one opened the tool. An LTI student does not need a Google account. The ids come from the launch session and are checked against `lti_user`, `lti_context`, `lti_key`, and `lti_membership`. Posted user, course, or tenant ids are ignored.
+The user id and tenant come from the session that opened the page, then are checked against `lti_user` and `lti_key`. Posted user, course, or tenant ids are ignored. The student must belong to the course they are standing in before a token is signed or a share row is written. Instructors do not get a token or a checkbox on this page.
 
-On every authenticated call the server checks the signature, the `HS256` algorithm, issuer, audience, scope, and expiration, then loads that user and course again. The user must still belong to the course, the user and course must still share `kid`, and `dep` must still match the key. A Google token must belong to the `google.com` key. An LTI token must not. Anything that fails leaves the request anonymous. It does not fall back to another user or to a PHP session.
+On every authenticated call the server checks the signature, the `HS256` algorithm, issuer, audience, scope, and expiration, then loads that user again. `dep` must still match the key. A Google token must belong to the `google.com` key. An LTI token must not. A token with a `ctx` claim is rejected. Anything that fails leaves the request anonymous. It does not fall back to another user or to a PHP session.
 
 The client sends the token only as `Authorization: Bearer`. Query parameters and tool arguments are not credentials.
 
-`whoami` takes no arguments. It returns `session_type`, `user_id`, `displayname`, `context_id`, `title`, `key_id`, and `expires_at`. It does not return email. An authenticated caller cannot reach any other tool. `ping` still works without a token, including when the bearer token is bad.
+`whoami` takes no arguments. It returns `session_type`, `user_id`, `displayname`, `key_id`, and `expires_at`. It does not return email or a course.
+
+`courses` takes no arguments. It returns `context_id` and `title` for each shared course the user still belongs to, on the token's tenant. An empty title is returned as `Context {id}`. Arguments cannot add a course.
+
+`ping` still works without a token, including when the bearer token is bad.
 
 Set the secret in `config.php`:
 
@@ -90,9 +96,9 @@ export TSUGI_MCP_TOKEN='paste-the-token-here'
 }
 ```
 
-The URL is `$CFG->wwwroot` with `/mcp` on the end. Reload MCP servers, then ask: "Who am I in Tsugi?" The agent should call `whoami`.
+The URL is `$CFG->wwwroot` with `/mcp` on the end. Reload MCP servers, then ask who you are and which courses you have shared. The agent should call `whoami` and `courses`.
 
-The token is a password for that student in that course. Do not share it, commit it, or paste it into an AI conversation.
+The token is a password for that user. It can see only the courses they have shared. Do not share it, commit it, or paste it into an AI conversation. A token created before this change, one that names a course, no longer works. Generate a new one and check the course.
 
 ## Later: grants, revoke, and renewal
 
@@ -100,6 +106,6 @@ Not built yet. The pieces above are the hooks.
 
 A signed `exp` cannot be moved later. Extending access means a new token, and only the student can do that, by opening the MCP tool again from the course. The MCP client does not get a refresh token.
 
-`jti` is the id a future `lti_mcp_grant` row would use. That row would store the same user, course, key, and session type, plus a revoked flag and a shorter window inside the token's absolute `exp`. Verification would still require the signature and `exp`, and would also require a live grant. Revoking the row would kill the token before `exp`. Replacing the row's window would not change `exp`; the student would still need a new token after seven days.
+`jti` is the id a future revoke row would use. That row would store the user and a revoked flag inside the token's absolute `exp`. Course permission is already `lti_mcp_access`, not a claim and not that future row. Revoking a token would kill it before `exp`. The student would still need a new token after seven days.
 
-The same row can hold a short activity note (tool name and time, not the token and not the prompt). The student could see that list. An instructor switch on the course, or removing the tool, would make `whoami` fail for every grant in that course. None of that storage exists in this phase.
+A later activity note (tool name and time, not the token and not the prompt) is not stored yet.

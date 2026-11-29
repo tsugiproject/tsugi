@@ -13,8 +13,8 @@ use Tsugi\Core\ReqScope;
  * The key is $CFG->mcp_secret, not cookiesecret. The payload is readable
  * by the holder, so it carries ids only.
  *
- * jti is random and unused for now. A later grant row can key on it.
- * See docs/mcp.md.
+ * The token names a user. It does not name a course. Which courses
+ * that user has shared live in lti_mcp_access. jti is unused for now.
  */
 class Token {
 
@@ -67,16 +67,16 @@ class Token {
     }
 
     /**
-     * Sign a token for a launch this server already checked.
+     * Sign a token for a user this server already checked.
      *
-     * $sessionType is ReqScope::SESSION_GOOGLE, SESSION_PLUS, or SESSION_LTI.
+     * $sessionType is ReqScope::SESSION_GOOGLE or SESSION_LTI.
+     * A Plus visit uses SESSION_GOOGLE when the user is the Google login.
      *
      * @return non-empty-string|null
      */
     public static function issue(
         string $sessionType,
         int $userId,
-        int $contextId,
         int $keyId,
         string $deployment,
         ?int $now = null
@@ -87,7 +87,7 @@ class Token {
         if ( $secret === null || $issuer === '' || $audience === '' ) {
             return null;
         }
-        if ( ! self::sessionTypeOk($sessionType) || $userId < 1 || $contextId < 1 || $keyId < 1 ) {
+        if ( ! self::sessionTypeOk($sessionType) || $userId < 1 || $keyId < 1 ) {
             return null;
         }
         $now = $now ?? time();
@@ -103,7 +103,6 @@ class Token {
             'jti' => $jti,
             'idt' => $sessionType,
             'uid' => $userId,
-            'ctx' => $contextId,
             'kid' => $keyId,
             'dep' => $deployment,
             'iss' => $issuer,
@@ -125,11 +124,12 @@ class Token {
      *
      * Returns null on every failure. Does not look up the user.
      *
+     * A token that still carries a course id is rejected.
+     *
      * @return array{
      *   jti: string,
      *   session_type: string,
      *   user_id: int,
-     *   context_id: int,
      *   key_id: int,
      *   deployment: string,
      *   expires_at: int
@@ -187,7 +187,10 @@ class Token {
         if ( ! is_string($dep) ) {
             return null;
         }
-        if ( ! isset($payload->iat, $payload->exp, $payload->uid, $payload->ctx, $payload->kid) ) {
+        if ( isset($payload->ctx) ) {
+            return null;
+        }
+        if ( ! isset($payload->iat, $payload->exp, $payload->uid, $payload->kid) ) {
             return null;
         }
         if ( ! is_numeric($payload->iat) || ! is_numeric($payload->exp) ) {
@@ -199,16 +202,14 @@ class Token {
             return null;
         }
         $userId = self::positiveInt($payload->uid);
-        $contextId = self::positiveInt($payload->ctx);
         $keyId = self::positiveInt($payload->kid);
-        if ( $userId === null || $contextId === null || $keyId === null ) {
+        if ( $userId === null || $keyId === null ) {
             return null;
         }
         return array(
             'jti' => $jti,
             'session_type' => $sessionType,
             'user_id' => $userId,
-            'context_id' => $contextId,
             'key_id' => $keyId,
             'deployment' => $dep,
             'expires_at' => $exp,
@@ -234,7 +235,6 @@ class Token {
 
     private static function sessionTypeOk(string $sessionType) {
         return $sessionType === ReqScope::SESSION_GOOGLE
-            || $sessionType === ReqScope::SESSION_PLUS
             || $sessionType === ReqScope::SESSION_LTI;
     }
 }

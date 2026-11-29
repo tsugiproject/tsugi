@@ -27,6 +27,7 @@ $DATABASE_UNINSTALL = array(
 "drop table if exists {$CFG->dbprefix}lti_context_plus_log",
 "drop table if exists {$CFG->dbprefix}lti_result",
 "drop table if exists {$CFG->dbprefix}lti_service",
+"drop table if exists {$CFG->dbprefix}lti_mcp_access",
 "drop table if exists {$CFG->dbprefix}lti_membership",
 "drop table if exists {$CFG->dbprefix}lti_link",
 "drop table if exists {$CFG->dbprefix}lti_category",
@@ -860,6 +861,22 @@ array( "{$CFG->dbprefix}lti_membership",
 
     CONSTRAINT `{$CFG->dbprefix}lti_membership_const_1` UNIQUE(context_id, user_id),
     CONSTRAINT `{$CFG->dbprefix}lti_membership_const_pk` PRIMARY KEY (membership_id)
+) ENGINE = InnoDB DEFAULT CHARSET=utf8"),
+
+// Courses a student has explicitly shared with MCP.
+// The bearer token names the user. This table is the permission.
+// Membership is checked when the row is written and when it is read.
+array( "{$CFG->dbprefix}lti_mcp_access",
+"create table {$CFG->dbprefix}lti_mcp_access (
+    mcp_access_id       INTEGER NOT NULL AUTO_INCREMENT,
+    user_id             INTEGER NOT NULL,
+    context_id          INTEGER NOT NULL,
+    created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT `{$CFG->dbprefix}lti_mcp_access_const_pk` PRIMARY KEY (mcp_access_id),
+    CONSTRAINT `{$CFG->dbprefix}lti_mcp_access_const_1` UNIQUE (user_id, context_id),
+
+    INDEX `{$CFG->dbprefix}lti_mcp_access_indx_1` (user_id)
 ) ENGINE = InnoDB DEFAULT CHARSET=utf8"),
 
 array( "{$CFG->dbprefix}lti_link_user_activity",

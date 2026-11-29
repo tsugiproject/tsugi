@@ -48,7 +48,18 @@ $server = Server::builder()
             return $described;
         },
         name: 'whoami',
-        description: 'Return the Tsugi user and course for the bearer token. Takes no arguments.',
+        description: 'Return the Tsugi user for the bearer token. Takes no arguments.',
+    )
+    ->addTool(
+        static function (): array {
+            $courses = Identity::courses();
+            if ( $courses === null ) {
+                throw new ToolCallException('Authentication required.');
+            }
+            return array('courses' => $courses);
+        },
+        name: 'courses',
+        description: 'List the courses this user has shared with MCP. Takes no arguments.',
     )
     ->build();
 

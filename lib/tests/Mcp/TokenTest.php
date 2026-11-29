@@ -26,27 +26,29 @@ class TokenTest extends \PHPUnit\Framework\TestCase
     public function testRoundTripKeepsTheSignedIdentity(): void
     {
         $now = 1_700_000_000;
-        $token = Token::issue(ReqScope::SESSION_LTI, 42, 7, 3, 'deploy-1', $now);
+        $token = Token::issue(ReqScope::SESSION_LTI, 42, 3, 'deploy-1', $now);
         $this->assertIsString($token);
 
         $claims = Token::verify($token, $now + 10);
         $this->assertIsArray($claims);
         $this->assertSame(ReqScope::SESSION_LTI, $claims['session_type']);
         $this->assertSame(42, $claims['user_id']);
-        $this->assertSame(7, $claims['context_id']);
+        $this->assertArrayNotHasKey('context_id', $claims);
         $this->assertSame(3, $claims['key_id']);
         $this->assertSame('deploy-1', $claims['deployment']);
         $this->assertSame($now + Token::TTL, $claims['expires_at']);
-        $this->assertSame('https://mcp.example/tsugi', $this->payload($token)['iss']);
-        $this->assertSame('https://mcp.example/tsugi/mcp', $this->payload($token)['aud']);
-        $this->assertSame(Token::SCOPE, $this->payload($token)['scope']);
+        $payload = $this->payload($token);
+        $this->assertArrayNotHasKey('ctx', $payload);
+        $this->assertSame('https://mcp.example/tsugi', $payload['iss']);
+        $this->assertSame('https://mcp.example/tsugi/mcp', $payload['aud']);
+        $this->assertSame(Token::SCOPE, $payload['scope']);
     }
 
     public function testPlaceholderAndSharedCookieSecretAreRefused(): void
     {
         global $CFG;
         $CFG->mcp_secret = Token::PLACEHOLDER;
-        $this->assertNull(Token::issue(ReqScope::SESSION_LTI, 1, 1, 1, ''));
+        $this->assertNull(Token::issue(ReqScope::SESSION_LTI, 1, 1, ''));
 
         $CFG->mcp_secret = 'short';
         $this->assertNull(Token::secret());
@@ -57,7 +59,7 @@ class TokenTest extends \PHPUnit\Framework\TestCase
 
     public function testModifiedPayloadIsRejected(): void
     {
-        $token = Token::issue(ReqScope::SESSION_LTI, 42, 7, 3, '', 1_700_000_000);
+        $token = Token::issue(ReqScope::SESSION_LTI, 42, 3, '', 1_700_000_000);
         $this->assertIsString($token);
         $parts = explode('.', $token);
         $body = $this->payload($token);
@@ -71,7 +73,7 @@ class TokenTest extends \PHPUnit\Framework\TestCase
     public function testExpiredTokenIsRejected(): void
     {
         $now = 1_700_000_000;
-        $token = Token::issue(ReqScope::SESSION_GOOGLE, 5, 6, 8, '', $now);
+        $token = Token::issue(ReqScope::SESSION_GOOGLE, 5, 8, '', $now);
         $this->assertIsString($token);
         $this->assertIsArray(Token::verify($token, $now + Token::TTL - 5));
         $this->assertNull(Token::verify($token, $now + Token::TTL));
@@ -80,7 +82,7 @@ class TokenTest extends \PHPUnit\Framework\TestCase
     public function testOtherInstallationIsRejected(): void
     {
         global $CFG;
-        $token = Token::issue(ReqScope::SESSION_LTI, 5, 6, 8, '', 1_700_000_000);
+        $token = Token::issue(ReqScope::SESSION_LTI, 5, 8, '', 1_700_000_000);
         $this->assertIsString($token);
         $CFG->wwwroot = 'https://other.example/tsugi';
         $this->assertNull(Token::verify($token, 1_700_000_010));
@@ -93,7 +95,6 @@ class TokenTest extends \PHPUnit\Framework\TestCase
             'jti' => bin2hex(random_bytes(16)),
             'idt' => ReqScope::SESSION_LTI,
             'uid' => 5,
-            'ctx' => 6,
             'kid' => 8,
             'dep' => '',
             'iss' => 'https://mcp.example/tsugi',
@@ -116,7 +117,24 @@ class TokenTest extends \PHPUnit\Framework\TestCase
 
     public function testUnknownSessionTypeIsRejected(): void
     {
-        $this->assertNull(Token::issue('admin', 5, 6, 8, ''));
+        $this->assertNull(Token::issue('admin', 5, 8, ''));
+        $this->assertNull(Token::issue(ReqScope::SESSION_PLUS, 5, 8, ''));
+        $withCourse = array(
+            'jti' => bin2hex(random_bytes(16)),
+            'idt' => ReqScope::SESSION_LTI,
+            'uid' => 5,
+            'ctx' => 6,
+            'kid' => 8,
+            'dep' => '',
+            'iss' => 'https://mcp.example/tsugi',
+            'aud' => 'https://mcp.example/tsugi/mcp',
+            'iat' => 1_700_000_000,
+            'nbf' => 1_700_000_000,
+            'exp' => 1_700_000_000 + Token::TTL,
+            'scope' => Token::SCOPE,
+        );
+        $courseToken = JWT::encode($withCourse, $this->secret, Token::ALG);
+        $this->assertNull(Token::verify($courseToken, 1_700_000_010));
     }
 
     /**
