@@ -146,6 +146,9 @@ if ( isCli() ) {
     foreach ( $file_scan['paths'] as $path ) {
         echo('  '.$path."\n");
     }
+    foreach ( $file_scan['link_urls'] as $url ) {
+        echo('  link '.$url."\n");
+    }
     $gift_scan = LessonsLegacyGift::summarize($l, $anchors);
     echo('gift_qti='.($convert_qti ? 'qti' : 'lti').' gift='.$gift_scan['gift'].' found='.$gift_scan['found'].' lti='.$gift_scan['lti'].' scanned='.$gift_scan['scanned']."\n");
     foreach ( $gift_scan['paths'] as $path ) {

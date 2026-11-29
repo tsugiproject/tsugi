@@ -76,10 +76,11 @@ class LessonsLegacyFiles {
      *
      * @param object $l Lessons
      * @param array|false $anchors
-     * @return array{scanned:int,files:int,listings:int,links:int,paths:list<string>,by_module:array<string,array{scanned:int,files:int,links:int}>}
+     * @return array{scanned:int,files:int,listings:int,links:int,paths:list<string>,link_urls:list<string>,by_module:array<string,array{scanned:int,files:int,links:int}>}
      */
     public static function summarize($l, $anchors = false) {
         $files = array();
+        $link_urls = array();
         $scanned = 0;
         $links = 0;
         $listings = 0;
@@ -103,6 +104,7 @@ class LessonsLegacyFiles {
                 if ( $mapped === null ) {
                     $links++;
                     $mod_links++;
+                    $link_urls[$url] = true;
                     continue;
                 }
                 $key = $mapped['realpath'];
@@ -129,12 +131,15 @@ class LessonsLegacyFiles {
         }
         $paths = array_values($files);
         sort($paths);
+        $urls = array_keys($link_urls);
+        sort($urls);
         return array(
             'scanned' => $scanned,
             'files' => count($files),
             'listings' => $listings,
             'links' => $links,
             'paths' => $paths,
+            'link_urls' => $urls,
             'by_module' => $by_module,
         );
     }
@@ -248,7 +253,7 @@ class LessonsLegacyFiles {
     }
 
     /**
-     * @return array{scanned:int,files:int,listings:int,links:int,paths:list<string>,by_module:array<string,array{scanned:int,files:int,links:int}>}
+     * @return array{scanned:int,files:int,listings:int,links:int,paths:list<string>,link_urls:list<string>,by_module:array<string,array{scanned:int,files:int,links:int}>}
      */
     private static function emptySummary() {
         return array(
@@ -257,6 +262,7 @@ class LessonsLegacyFiles {
             'listings' => 0,
             'links' => 0,
             'paths' => array(),
+            'link_urls' => array(),
             'by_module' => array(),
         );
     }

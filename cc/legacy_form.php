@@ -8,7 +8,7 @@ class CcExportForm {
     /**
      * Print the pre-export file scan on the legacy cartridge form.
      *
-     * @param array{scanned:int,files:int,listings:int,links:int,paths:list<string>} $summary
+     * @param array{scanned:int,files:int,listings:int,links:int,paths:list<string>,link_urls?:list<string>} $summary
      */
     public static function echoFilesPreview(array $summary) {
         echo('<p>Slide, reference, assignment, and solution links scanned: '.(int) $summary['scanned']."</p>\n");
@@ -16,11 +16,18 @@ class CcExportForm {
         if ( isset($summary['listings']) && (int) $summary['listings'] > 0 ) {
             echo('<p>Additional listings of those same files: '.(int) $summary['listings']."</p>\n");
         }
-        echo('<p>Will remain as web links even in a thick cartridge: '.(int) $summary['links']."</p>\n");
         if ( isset($summary['paths']) && is_array($summary['paths']) && count($summary['paths']) > 0 ) {
             echo("<p>Files a thick cartridge would include:</p>\n<ul>\n");
             foreach ( $summary['paths'] as $path ) {
                 echo('<li>'.htmlentities((string) $path)."</li>\n");
+            }
+            echo("</ul>\n");
+        }
+        echo('<p>Will remain as web links even in a thick cartridge: '.(int) $summary['links']."</p>\n");
+        if ( isset($summary['link_urls']) && is_array($summary['link_urls']) && count($summary['link_urls']) > 0 ) {
+            echo("<p>Links that will remain as web links:</p>\n<ul>\n");
+            foreach ( $summary['link_urls'] as $url ) {
+                echo('<li>'.htmlentities((string) $url)."</li>\n");
             }
             echo("</ul>\n");
         }
