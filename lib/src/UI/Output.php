@@ -1680,7 +1680,7 @@ $( function() {
             $ret .= '<link href="'.htmlspecialchars($theme["font-url"]).'" rel="stylesheet">'."\n";
         }
         $ret .= self::getThemeCss($theme);
-        $ret .= '<link href="'.$s.'/css/tsugi2.css?v=2026112802" rel="stylesheet">'."\n";
+        $ret .= '<link href="'.$s.'/css/tsugi2.css?v=2026112901" rel="stylesheet">'."\n";
         $ret .= self::navbarAlignCss();
         $ret .= \Tsugi\Services\StudentView\StudentView::css();
         if ( isset($CFG->extra_css) ) {

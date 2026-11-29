@@ -1438,9 +1438,7 @@ function tsugiNavTrapTab(container, event) {
     var overlay = document.getElementById("tsugi-nav-link-modal");
     if (!overlay || overlay.getAttribute("data-bound") === "1") return;
     overlay.setAttribute("data-bound", "1");
-    overlay.addEventListener("click", function (e) {
-        if (e.target === overlay) tsugiNavCloseModal();
-    });
+    // A click on the dimmed margin does not close this modal.
     var closeBtn = overlay.querySelector(".tsugi-link-modal-close");
     if (closeBtn) closeBtn.addEventListener("click", function () { tsugiNavCloseModal(); });
     document.addEventListener("keydown", function (e) {
