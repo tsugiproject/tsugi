@@ -260,8 +260,11 @@ class CourseMaterial {
         if ( ! is_string($prefix) ) {
             return false;
         }
-        $prefix = self::utf8Prefix($prefix, self::MAX_TEXT_BYTES);
-        if ( self::knownBinary($name, $storedType) || ! self::isText($prefix) ) {
+        if ( self::knownBinary($name, $storedType) ) {
+            return null;
+        }
+        $prefix = self::acceptedPrefix($prefix, self::MAX_TEXT_BYTES);
+        if ( $prefix === null ) {
             return null;
         }
         return array(
@@ -328,11 +331,72 @@ class CourseMaterial {
     }
 
     /**
+     * A text prefix of at most $max bytes, or null when those bytes are not text.
+     *
+     * The check runs before the cut. mb_strcut() walks backward over a run of
+     * continuation bytes, so clipping first can turn a bad prefix into ASCII
+     * that then looks like text.
+     *
+     * @return string|null
+     */
+    private static function acceptedPrefix(string $bytes, int $max) {
+        if ( $max < 1 ) {
+            return null;
+        }
+        if ( strlen($bytes) > $max ) {
+            $bytes = self::dropIncompleteUtf8Tail($bytes);
+        }
+        if ( strlen($bytes) <= $max ) {
+            return self::isText($bytes) ? $bytes : null;
+        }
+        $head = substr($bytes, 0, $max);
+        if ( self::isText($head) ) {
+            return $head;
+        }
+        $trimmed = self::dropIncompleteUtf8Tail($head);
+        if ( ! self::isText($trimmed) ) {
+            return null;
+        }
+        $leadAt = strlen($trimmed);
+        $need = self::utf8CharLengthAt($bytes, $leadAt);
+        if ( $need < 2 || ! self::isText($trimmed.substr($bytes, $leadAt, $need)) ) {
+            return null;
+        }
+        return $trimmed;
+    }
+
+    /**
+     * Byte length of the UTF-8 character starting at $offset, or 0.
+     */
+    private static function utf8CharLengthAt(string $bytes, int $offset) {
+        $len = strlen($bytes);
+        if ( $offset < 0 || $offset >= $len ) {
+            return 0;
+        }
+        $lead = ord($bytes[$offset]);
+        $need = 0;
+        if ( ($lead & 0xE0) === 0xC0 ) {
+            $need = 2;
+        } else if ( ($lead & 0xF0) === 0xE0 ) {
+            $need = 3;
+        } else if ( ($lead & 0xF8) === 0xF0 ) {
+            $need = 4;
+        }
+        if ( $need < 2 || ($offset + $need) > $len ) {
+            return 0;
+        }
+        for ( $j = 1; $j < $need; $j++ ) {
+            if ( (ord($bytes[$offset + $j]) & 0xC0) !== 0x80 ) {
+                return 0;
+            }
+        }
+        return $need;
+    }
+
+    /**
      * At most $max bytes, ending on a UTF-8 character boundary.
      *
-     * A longer input may end in the middle of a character because the read
-     * stopped there. That trailing fragment is dropped. Invalid bytes earlier
-     * in the prefix are left in place so the text check still rejects them.
+     * Used after the bytes are already known to be valid text.
      */
     private static function utf8Prefix(string $bytes, int $max) {
         if ( $max < 1 ) {
