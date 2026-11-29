@@ -126,6 +126,88 @@ class Identity {
     }
 
     /**
+     * Published pages in one shared course.
+     *
+     * Null when the request is anonymous. False when that course is not shared.
+     *
+     * @return array{context_id: int, title: string, pages: list<array<string, mixed>>}|false|null
+     */
+    public static function pages(int $contextId) {
+        $course = self::sharedCourse($contextId);
+        if ( ! is_array($course) ) {
+            return $course;
+        }
+        return array(
+            'context_id' => $course['context_id'],
+            'title' => $course['title'],
+            'pages' => CourseMaterial::pages($course['context_id']),
+        );
+    }
+
+    /**
+     * Files a student can open in one shared course, with text contents.
+     *
+     * Null when the request is anonymous. False when that course is not shared.
+     *
+     * @return array{context_id: int, title: string, files: list<array<string, mixed>>}|false|null
+     */
+    public static function files(int $contextId) {
+        $course = self::sharedCourse($contextId);
+        if ( ! is_array($course) ) {
+            return $course;
+        }
+        return array(
+            'context_id' => $course['context_id'],
+            'title' => $course['title'],
+            'files' => CourseMaterial::files($course['context_id']),
+        );
+    }
+
+    /**
+     * Student outline for one shared course.
+     *
+     * Null when the request is anonymous. False when that course is not shared.
+     *
+     * @return array{context_id: int, title: string, url: string|null, html: string}|false|null
+     */
+    public static function outline(int $contextId) {
+        $identity = self::$current;
+        $course = self::sharedCourse($contextId);
+        if ( ! is_array($course) || ! $identity instanceof self ) {
+            return $course;
+        }
+        $outline = CourseMaterial::outline($course['context_id'], $identity->userId);
+        return array(
+            'context_id' => $course['context_id'],
+            'title' => $course['title'],
+            'url' => $outline['url'],
+            'html' => $outline['html'],
+        );
+    }
+
+    /**
+     * Calendar due-date list for one shared course.
+     *
+     * Null when the request is anonymous. False when that course is not shared.
+     *
+     * @return array{context_id: int, title: string, url: string|null, html: string}|false|null
+     */
+    public static function dueDates(int $contextId) {
+        $identity = self::$current;
+        $course = self::sharedCourse($contextId);
+        if ( ! is_array($course) || ! $identity instanceof self ) {
+            return $course;
+        }
+        $due = CourseMaterial::dueDates($course['context_id'], $identity->userId);
+        return array(
+            'context_id' => $course['context_id'],
+            'title' => $course['title'],
+            'url' => $due['url'],
+            'html' => $due['html'],
+        );
+    }
+
+    /**
      * The student standing in this course, and that course.
      *
      * Posted ids are ignored. Null when this launch cannot share or mint a token.
@@ -188,6 +270,23 @@ class Identity {
             'token' => $token,
             'expires_at' => $now + Token::TTL,
         );
+    }
+
+    /**
+     * The shared course for this token, or null when anonymous, or false when not shared.
+     *
+     * @return array{context_id: int, title: string}|false|null
+     */
+    private static function sharedCourse(int $contextId) {
+        $identity = self::$current;
+        if ( ! $identity instanceof self ) {
+            return null;
+        }
+        $course = Access::sharedCourse($identity->userId, $identity->keyId, $contextId);
+        if ( $course === null ) {
+            return false;
+        }
+        return $course;
     }
 
     /**

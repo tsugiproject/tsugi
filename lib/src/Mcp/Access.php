@@ -55,6 +55,31 @@ class Access {
     }
 
     /**
+     * One shared course this user still belongs to, or null.
+     *
+     * @return array{context_id: int, title: string}|null
+     */
+    public static function sharedCourse(int $userId, int $keyId, int $contextId) {
+        if ( $userId < 1 || $keyId < 1 || $contextId < 1 ) {
+            return null;
+        }
+        global $CFG, $PDOX;
+        $PDOX = LTIX::getConnection();
+        $p = $CFG->dbprefix;
+        $row = $PDOX->rowDie(
+            "SELECT c.context_id, c.title
+             FROM {$p}lti_mcp_access AS a
+             JOIN {$p}lti_context AS c
+               ON c.context_id = a.context_id AND c.deleted = 0 AND c.key_id = :KID
+             JOIN {$p}lti_membership AS m
+               ON m.user_id = a.user_id AND m.context_id = c.context_id AND m.deleted = 0
+             WHERE a.user_id = :UID AND c.context_id = :CID",
+            array(':UID' => $userId, ':KID' => $keyId, ':CID' => $contextId)
+        );
+        return self::courseRow($row);
+    }
+
+    /**
      * Courses this user has shared and still belongs to.
      *
      * @return list<array{context_id: int, title: string}>
@@ -85,20 +110,34 @@ class Access {
             if ( ! is_array($row) ) {
                 continue;
             }
-            $contextId = (int) ($row['context_id'] ?? 0);
-            if ( $contextId < 1 ) {
-                continue;
+            $course = self::courseRow($row);
+            if ( $course !== null ) {
+                $courses[] = $course;
             }
-            $title = is_string($row['title'] ?? null) ? trim($row['title']) : '';
-            if ( $title === '' ) {
-                $title = 'Context ' . $contextId;
-            }
-            $courses[] = array(
-                'context_id' => $contextId,
-                'title' => $title,
-            );
         }
         return $courses;
+    }
+
+    /**
+     * @param mixed $row
+     * @return array{context_id: int, title: string}|null
+     */
+    private static function courseRow($row) {
+        if ( ! is_array($row) ) {
+            return null;
+        }
+        $contextId = (int) ($row['context_id'] ?? 0);
+        if ( $contextId < 1 ) {
+            return null;
+        }
+        $title = is_string($row['title'] ?? null) ? trim($row['title']) : '';
+        if ( $title === '' ) {
+            $title = 'Context ' . $contextId;
+        }
+        return array(
+            'context_id' => $contextId,
+            'title' => $title,
+        );
     }
 
     /**

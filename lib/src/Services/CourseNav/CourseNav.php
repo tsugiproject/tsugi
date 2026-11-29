@@ -473,6 +473,27 @@ class CourseNav {
     }
 
     /**
+     * The reading view marked default in this course's navigation.
+     *
+     * Card View, then Content, then Outline. A course with no navigation
+     * uses Card View. This is the course setting, not a student's saved pick.
+     *
+     * @param int $contextId
+     * @return string lessons, content, or outline
+     */
+    public static function defaultContentView($contextId) {
+        $doc = Manifest::navigationDocumentForContext((int) $contextId);
+        if ( ! is_array($doc) ) {
+            $doc = self::defaultDocument();
+        }
+        $view = self::navContentView($doc, '');
+        if ( ! in_array($view, self::contentViewIds(), true) ) {
+            return 'lessons';
+        }
+        return $view;
+    }
+
+    /**
      * Views a student may choose. Instructor-only rows are left out.
      * A view is included when it is marked default or available. Older rows
      * with neither key count as both.

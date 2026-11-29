@@ -375,6 +375,23 @@ class PageRepository {
     }
 
     /**
+     * Published pages a student can open, including the stored HTML.
+     *
+     * @param int $context_id
+     * @return list<array<string, mixed>>
+     */
+    public static function listPublished($context_id) {
+        global $CFG, $PDOX;
+        return $PDOX->allRowsDie(
+            "SELECT page_id, title, logical_key, body, is_main
+             FROM {$CFG->dbprefix}pages
+             WHERE context_id = :CID AND published = 1
+             ORDER BY title ASC, page_id ASC",
+            array(':CID' => (int) $context_id)
+        );
+    }
+
+    /**
      * @param int $context_id
      * @param bool $published_only
      * @return list<array<string, mixed>>

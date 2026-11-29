@@ -1703,6 +1703,12 @@ $(function(){
             }
             /* single-module title at 0%: fall through — show Upcoming + due date */
         }
+        if ( $rollup['modifier'] === 'tsugi-assignments-due-recorded' && ! $show_rollup_due_date ) {
+            if ( $percent > 0 ) {
+                echo('<span class="tsugi-progress-badge tsugi-progress-badge-percent" title="Progress: '.$percent.'%">'.$percent.'%</span>');
+            }
+            return;
+        }
         $stateText = self::assignmentsDueStateVisibleLabel($rollup['modifier']);
         $a11yExtras = '';
         if ( ! $show_rollup_due_date ) {
@@ -1712,9 +1718,14 @@ $(function(){
                 htmlspecialchars($label, ENT_QUOTES, 'UTF-8').'"';
         }
         echo('<span class="tsugi-assignments-due tsugi-assignments-due-badge '.$rollup['modifier'].'"'.$a11yExtras.'>');
-        echo('<span class="tsugi-assignments-due-state">'.htmlspecialchars($stateText).'</span>');
+        if ( $stateText !== '' ) {
+            echo('<span class="tsugi-assignments-due-state">'.htmlspecialchars($stateText).'</span>');
+        }
         if ( $show_rollup_due_date ) {
-            echo(' <span class="tsugi-assignments-due-detail"><span class="tsugi-assignments-due-lbl">'.__('Due').'</span> ');
+            if ( $stateText !== '' ) {
+                echo(' ');
+            }
+            echo('<span class="tsugi-assignments-due-detail"><span class="tsugi-assignments-due-lbl">'.__('Due').'</span> ');
             echo(htmlspecialchars($rollup['date_disp']).'</span>');
         }
         echo('</span>');
@@ -2315,6 +2326,9 @@ $(function(){
                         continue;
                     }
                     $ltiClass = self::ltiStepClass($lessons, $lti);
+                    if ( self::echoModuleStandIn($ltiClass, $resource_link_title, $module, $legacy_rlid, $lti, $lessons) ) {
+                        continue;
+                    }
                     echo('<li typeof="oer:assessment" class="'.$ltiClass.'">'.htmlentities($resource_link_title).' ('.__('Login Required').') <br/>'."\n");
                     echo("\n</li>\n");
                 }
@@ -2832,8 +2846,10 @@ $(function(){
         $mod = LessonsService::assignmentsDueBadgeModifier($resource_link_id, $end, $grades_for_mod);
         $stateText = self::assignmentsDueStateVisibleLabel($mod);
         echo('<span class="tsugi-assignments-due tsugi-assignments-due-badge '.$mod.'">');
-        echo('<span class="tsugi-assignments-due-state">'.htmlspecialchars($stateText).'</span>');
-        echo(' <span class="tsugi-assignments-due-detail"><span class="tsugi-assignments-due-lbl">'.__('Due').'</span> ');
+        if ( $stateText !== '' ) {
+            echo('<span class="tsugi-assignments-due-state">'.htmlspecialchars($stateText).'</span> ');
+        }
+        echo('<span class="tsugi-assignments-due-detail"><span class="tsugi-assignments-due-lbl">'.__('Due').'</span> ');
         echo(htmlspecialchars($dateDisp).'</span>');
         echo('</span>');
     }
@@ -2870,6 +2886,8 @@ $(function(){
                 return __('Completed');
             case 'tsugi-assignments-due-past':
                 return __('Late');
+            case 'tsugi-assignments-due-recorded':
+                return '';
             case 'tsugi-assignments-due-soon':
                 return __('Up next');
             case 'tsugi-assignments-due-future':
@@ -3543,6 +3561,62 @@ $(function(){
             && U::get($_SESSION,'user_key') && U::get($_SESSION,'displayname') && U::get($_SESSION,'email'));
     }
 
+    /** @var string Absolute outline URL, no trailing slash. Empty on the course pages. */
+    private static $moduleLinkBase = '';
+
+    /**
+     * MCP sets this so a quiz or an LTI row links to its module instead of launching.
+     *
+     * @param string $base `$CFG->wwwroot/courses/{id}/outline`, or empty to clear
+     */
+    public static function setModuleLinkBase($base) {
+        self::$moduleLinkBase = is_string($base) ? rtrim($base, '/') : '';
+    }
+
+    /**
+     * Absolute outline URL for one module. Empty unless a base was set and the anchor is a path segment.
+     *
+     * @param object|null $module
+     */
+    protected static function moduleDeepLink($module) {
+        if ( self::$moduleLinkBase === '' || ! is_object($module) ) {
+            return '';
+        }
+        $anchor = isset($module->anchor) ? trim((string) $module->anchor) : '';
+        if ( $anchor === '' || strlen($anchor) > 200 || strpbrk($anchor, "/\\?#") !== false || str_contains($anchor, '..') ) {
+            return '';
+        }
+        return self::$moduleLinkBase.'/'.rawurlencode($anchor);
+    }
+
+    /**
+     * One row whose href is the module, not a tool launch.
+     *
+     * @param object $module
+     * @param object $item
+     * @param \Tsugi\Services\Lessons\LessonsService $lessons
+     * @return bool
+     */
+    private static function echoModuleStandIn($class, $title, $module, $resourceLinkId, $item, $lessons) {
+        $href = self::moduleDeepLink($module);
+        if ( $href === '' ) {
+            return false;
+        }
+        echo('<li typeof="oer:assessment" class="'.$class.'">');
+        echo('<a href="'.htmlspecialchars($href, ENT_QUOTES, 'UTF-8').'" style="display: inline-flex; align-items: center;">');
+        self::renderItemIcon(LessonsNormalize::iconKey($item));
+        echo(htmlentities((string) $title).'</a>');
+        self::echoLtiLinkProgressIndicators(
+            $resourceLinkId,
+            $item,
+            $lessons->moduleProgressGrades(),
+            $lessons->moduleProgressDueDates()
+        );
+        self::echoItemDue($item, $resourceLinkId, $lessons->moduleProgressDueDates());
+        echo("</li>\n");
+        return true;
+    }
+
     /**
      * Show the title with Login Required instead of a launch link.
      *
@@ -3809,6 +3883,10 @@ $(function(){
             unset($contentStep->result);
         }
         $ltiClass = self::ltiStepClass($lessons, $contentStep);
+        $resource_link_id = (string) $row['resource_link_id'];
+        if ( self::echoModuleStandIn($ltiClass, $title.$unpublished_suffix, $module, $resource_link_id, $contentStep, $lessons) ) {
+            return;
+        }
         if ( self::showLaunchLoginRequired() ) {
             echo('<li typeof="oer:assessment" class="'.$ltiClass.'">');
             echo('<span style="display: inline-flex; align-items: center;">');
@@ -3817,7 +3895,6 @@ $(function(){
             echo('</span></li>'."\n");
             return;
         }
-        $resource_link_id = (string) $row['resource_link_id'];
         $launch_path = $lessons->lessonsLaunchPath('content-'.$contentId);
         $shown = $title.$unpublished_suffix;
         $view = clone $item;
@@ -3921,6 +3998,9 @@ $(function(){
         }
         
         $ltiClass = self::ltiStepClass($lessons, $item);
+        if ( self::echoModuleStandIn($ltiClass, $resource_link_title.$unpublished_suffix, $module, $resource_link_id, $item, $lessons) ) {
+            return;
+        }
         // Not logged in, or an anonymous reader of this course
         if ( self::showLaunchLoginRequired() ) {
             echo('<li typeof="oer:assessment" class="'.$ltiClass.'">');
@@ -3999,10 +4079,10 @@ $(function(){
             return;
         }
 
-        $href = '';
+        $href = self::moduleDeepLink($module);
         $logged_in = ReqScope::isLoggedIn() && ! ReqScope::isAnonymousLessonView();
         $open = $published || $instructor;
-        if ( $open && $quiz_id > 0 && $logged_in && class_exists('\\Tsugi\\Controllers\\Quiz1') ) {
+        if ( $href === '' && $open && $quiz_id > 0 && $logged_in && class_exists('\\Tsugi\\Controllers\\Quiz1') ) {
             $home = \Tsugi\Controllers\Tool::determineToolHome(\Tsugi\Controllers\Quiz1::ROUTE);
             if ( is_string($home) && $home !== '' ) {
                 $link_id = $published ? (int) $lessons->quiz1LinkId($quiz_id) : 0;

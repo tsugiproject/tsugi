@@ -1136,7 +1136,7 @@ class FileRepository {
             ? $row['contenttype']
             : '';
         $storedPath = isset($row['path']) && is_string($row['path']) ? $row['path'] : '';
-        $bytes = self::readBlobBytesBySha256($sha, $storedPath);
+        $bytes = self::readBlobBytesBySha256($sha, $storedPath, 0);
         if ( ! is_string($bytes) ) {
             return null;
         }
@@ -1150,6 +1150,26 @@ class FileRepository {
             $out['path'] = $coursePath;
         }
         return $out;
+    }
+
+    /**
+     * At most $maxBytes from the start of a blob. Null when it cannot be read.
+     *
+     * @param mixed $sha256
+     * @param int $context_id
+     * @return string|null
+     */
+    public static function readBytePrefix($sha256, $context_id, $maxBytes) {
+        $maxBytes = (int) $maxBytes;
+        if ( $maxBytes < 1 || ! self::isSha256($sha256) ) {
+            return null;
+        }
+        $row = self::exportRowForSha256($sha256, $context_id);
+        if ( ! is_array($row) ) {
+            return null;
+        }
+        $storedPath = isset($row['path']) && is_string($row['path']) ? $row['path'] : '';
+        return self::readBlobBytesBySha256(strtolower((string) $sha256), $storedPath, $maxBytes);
     }
 
     /**
@@ -1219,14 +1239,24 @@ class FileRepository {
     /**
      * @param string $sha
      * @param string $storedPath
+     * @param int $maxBytes 0 reads the whole blob
      * @return string|null
      */
-    private static function readBlobBytesBySha256($sha, $storedPath) {
+    private static function readBlobBytesBySha256($sha, $storedPath, $maxBytes = 0) {
         global $CFG, $PDOX;
+        $maxBytes = (int) $maxBytes;
+        $readPath = function ($path) use ($maxBytes) {
+            if ( $maxBytes > 0 ) {
+                $bytes = @file_get_contents($path, false, null, 0, $maxBytes);
+            } else {
+                $bytes = @file_get_contents($path);
+            }
+            return is_string($bytes) ? $bytes : null;
+        };
         if ( is_string($storedPath) && $storedPath !== '' ) {
             $disk = BlobUtil::resolveDiskBlobPath($storedPath);
             if ( $disk !== false ) {
-                $bytes = @file_get_contents($disk);
+                $bytes = $readPath($disk);
                 if ( is_string($bytes) ) {
                     return $bytes;
                 }
@@ -1236,7 +1266,7 @@ class FileRepository {
         if ( is_string($folder) && $folder !== '' ) {
             $disk = $folder . '/' . $sha;
             if ( is_file($disk) ) {
-                $bytes = @file_get_contents($disk);
+                $bytes = $readPath($disk);
                 if ( is_string($bytes) ) {
                     return $bytes;
                 }
@@ -1246,17 +1276,27 @@ class FileRepository {
             return null;
         }
         $p = $CFG->dbprefix;
-        $stmt = $PDOX->prepare("SELECT content FROM {$p}blob_blob WHERE blob_sha256 = :SHA LIMIT 1");
+        // A positive limit is applied in SQL so a buffered driver does not
+        // transfer the whole LONGBLOB. Zero still reads the column for export.
+        if ( $maxBytes > 0 ) {
+            $sql = "SELECT SUBSTRING(content, 1, {$maxBytes}) FROM {$p}blob_blob WHERE blob_sha256 = :SHA LIMIT 1";
+        } else {
+            $sql = "SELECT content FROM {$p}blob_blob WHERE blob_sha256 = :SHA LIMIT 1";
+        }
+        $stmt = $PDOX->prepare($sql);
         $stmt->execute(array(':SHA' => $sha));
         $stmt->bindColumn(1, $lob, \PDO::PARAM_LOB);
         if ( ! $stmt->fetch(\PDO::FETCH_BOUND) ) {
             return null;
         }
         if ( is_resource($lob) ) {
-            $bytes = stream_get_contents($lob);
+            $bytes = $maxBytes > 0 ? stream_get_contents($lob, $maxBytes) : stream_get_contents($lob);
             return is_string($bytes) ? $bytes : null;
         }
-        return is_string($lob) ? $lob : null;
+        if ( ! is_string($lob) ) {
+            return null;
+        }
+        return $maxBytes > 0 ? substr($lob, 0, $maxBytes) : $lob;
     }
 
     /**

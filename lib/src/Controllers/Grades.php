@@ -470,6 +470,9 @@ class Grades extends Tool {
                 $grades['row'] = $grade;
             }
             $mod = LessonsService::assignmentsDueBadgeModifier('row', $due, $grades);
+            if ( $mod === 'tsugi-assignments-due-recorded' ) {
+                return $this->gradeProgressLabel($grade);
+            }
             if ( $mod !== 'tsugi-assignments-due-neutral' ) {
                 return \Tsugi\Controllers\Lessons::assignmentsDueStateVisibleLabel($mod);
             }

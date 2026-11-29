@@ -169,15 +169,20 @@ class GradeUtil {
      * @return array<int,array<string,mixed>>
      */
     public static function loadGradesCurrentUser() {
-        $uid = ReqScope::loggedInUserIdLegacy();
+        $uid = self::gradeUserId();
         $cid = ReqScope::currentContextIdLegacy();
+        if ( $cid < 1 ) {
+            $cid = ReqScope::currentContextId();
+        }
         if ( $uid < 1 || $cid < 1 ) {
             return array();
         }
 
-        $cached = Cache::getContext(self::GRADES_CURRENT_USER_CACHE_LOC, $cid);
-        if ( is_array($cached) ) {
-            return $cached;
+        if ( self::sessionCacheActive() ) {
+            $cached = Cache::getContext(self::GRADES_CURRENT_USER_CACHE_LOC, $cid);
+            if ( is_array($cached) ) {
+                return $cached;
+            }
         }
 
         LTIX::getConnection();
@@ -187,7 +192,9 @@ class GradeUtil {
             $rows = array();
         }
 
-        Cache::setContext(self::GRADES_CURRENT_USER_CACHE_LOC, $cid, $rows, self::GRADES_CURRENT_USER_CACHE_TTL);
+        if ( self::sessionCacheActive() ) {
+            Cache::setContext(self::GRADES_CURRENT_USER_CACHE_LOC, $cid, $rows, self::GRADES_CURRENT_USER_CACHE_TTL);
+        }
 
         return $rows;
     }
@@ -309,9 +316,11 @@ class GradeUtil {
             return array();
         }
 
-        $cached = Cache::getContext(self::DUE_DATES_CACHE_LOC, $cid);
-        if ( is_array($cached) ) {
-            return $cached;
+        if ( self::sessionCacheActive() ) {
+            $cached = Cache::getContext(self::DUE_DATES_CACHE_LOC, $cid);
+            if ( is_array($cached) ) {
+                return $cached;
+            }
         }
 
         LTIX::getConnection();
@@ -330,7 +339,9 @@ class GradeUtil {
             );
         }
 
-        Cache::setContext(self::DUE_DATES_CACHE_LOC, $cid, $map, self::DUE_DATES_CACHE_TTL);
+        if ( self::sessionCacheActive() ) {
+            Cache::setContext(self::DUE_DATES_CACHE_LOC, $cid, $map, self::DUE_DATES_CACHE_TTL);
+        }
 
         return $map;
     }
@@ -380,16 +391,57 @@ class GradeUtil {
         if ( ! self::dueMapHasScheduledEnd($map) ) {
             return array();
         }
-        $user_id = ReqScope::loggedInUserIdLegacy();
+        $user_id = self::gradeUserId();
         if ( $user_id < 1 ) {
             return array();
         }
-        LTIX::getConnection();
-        $m = Membership::ensureInSession($cid, $user_id);
-        if ( empty($m->viewDueDates) ) {
+        if ( ! self::userMaySeeDueDates($cid, $user_id) ) {
             return array();
         }
         return $map;
+    }
+
+    /**
+     * Session user when a session exists, otherwise the user already on this request.
+     */
+    private static function gradeUserId() {
+        $uid = ReqScope::loggedInUserIdLegacy();
+        if ( $uid > 0 ) {
+            return $uid;
+        }
+        return ReqScope::loggedInUserId();
+    }
+
+    private static function sessionCacheActive() {
+        return session_status() === PHP_SESSION_ACTIVE;
+    }
+
+    /**
+     * Membership.viewDueDates, without writing the session cache.
+     *
+     * A session uses the cached membership. A request with no session reads the row.
+     * An empty column means the student may see due dates.
+     */
+    private static function userMaySeeDueDates(int $contextId, int $userId) {
+        if ( self::sessionCacheActive() ) {
+            $m = Membership::ensureInSession($contextId, $userId);
+            return ! empty($m->viewDueDates);
+        }
+        global $CFG, $PDOX;
+        LTIX::getConnection();
+        $row = $PDOX->rowDie(
+            "SELECT viewDueDates FROM {$CFG->dbprefix}lti_membership
+             WHERE context_id = :CID AND user_id = :UID
+               AND (deleted IS NULL OR deleted = 0)",
+            array(':CID' => $contextId, ':UID' => $userId)
+        );
+        if ( ! is_array($row) || ! array_key_exists('viewDueDates', $row) ) {
+            return true;
+        }
+        if ( $row['viewDueDates'] === null || $row['viewDueDates'] === '' ) {
+            return true;
+        }
+        return ((int) $row['viewDueDates']) !== 0;
     }
 
     /**

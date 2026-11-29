@@ -70,7 +70,7 @@ These launch from the store without a site login. Try It picks an identity and t
 
 These hit `/api/` with HTTP and do not open Chrome. They run in the same Docker stack as the browser tests. To walk the same endpoints yourself in a browser, use [api-browser.md](api-browser.md).
 
-**`McpTest`** POSTs to `/mcp` with no Chrome. `ping` stays public. `whoami` rejects a missing, altered, expired, foreign, or course-scoped token. Two store launches (Sue in MCP Course A, Ed in MCP Course B) get different user tokens. `courses` lists a course only after that student shares it, and tool arguments cannot add the other course. The instructor launch has no token button and no share checkbox.
+**`McpTest`** POSTs to `/mcp` with no Chrome. `ping` stays public. `whoami` rejects a missing, altered, expired, foreign, or course-scoped token. Two store launches (Sue in MCP Course A, Ed in MCP Course B) get different user tokens. `courses` lists a course only after that student shares it, and tool arguments cannot add the other course. `pages` and `files` read that shared course: published page HTML, and student-openable files with text contents. Private files and unpublished pages stay out. `outline` returns the student outline HTML for that course, including a login-only module and omitting a hidden one. `due_dates` returns the calendar list for that course: a past quiz with no score is Late, and a scored quiz is not. Ed's token cannot read Sue's course. The instructor launch has no token button and no share checkbox.
 
 **`ApiGuardTest`** calls each endpoint with no session: missing login, missing LTI session, bad content type, bad sourcedid, unknown path, and RPC tokens that do not open a session.
 

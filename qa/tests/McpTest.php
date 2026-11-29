@@ -26,10 +26,22 @@ final class McpTest extends ApiTestCase
         $this->assertIsArray($tools);
         $names = array_column($tools, 'name');
         sort($names);
-        $this->assertSame(['courses', 'ping', 'whoami'], $names);
+        $this->assertSame(['courses', 'due_dates', 'files', 'outline', 'pages', 'ping', 'whoami'], $names);
+        $byName = [];
         foreach ( $tools as $tool ) {
-            $this->assertSame([], $tool['inputSchema']['required'] ?? []);
+            $byName[$tool['name']] = $tool;
         }
+        $this->assertSame([], $byName['ping']['inputSchema']['required'] ?? []);
+        $this->assertSame([], $byName['whoami']['inputSchema']['required'] ?? []);
+        $this->assertSame([], $byName['courses']['inputSchema']['required'] ?? []);
+        $this->assertSame(['context_id'], $byName['pages']['inputSchema']['required'] ?? null);
+        $this->assertSame(['context_id'], $byName['files']['inputSchema']['required'] ?? null);
+        $this->assertSame(['context_id'], $byName['outline']['inputSchema']['required'] ?? null);
+        $this->assertSame(['context_id'], $byName['due_dates']['inputSchema']['required'] ?? null);
+        $this->assertTrue($byName['pages']['annotations']['readOnlyHint'] ?? false);
+        $this->assertTrue($byName['files']['annotations']['readOnlyHint'] ?? false);
+        $this->assertTrue($byName['outline']['annotations']['readOnlyHint'] ?? false);
+        $this->assertTrue($byName['due_dates']['annotations']['readOnlyHint'] ?? false);
 
         $call = $this->mcp('tools/call', ['name' => 'ping', 'arguments' => []]);
         $this->assertSame('Welcome to Tsugi!', $call['result']['content'][0]['text'] ?? null);
@@ -51,6 +63,22 @@ final class McpTest extends ApiTestCase
         $courses = $this->mcp('tools/call', ['name' => 'courses', 'arguments' => []]);
         $this->assertTrue($courses['result']['isError'] ?? false);
         $this->assertSame('Authentication required.', $courses['result']['content'][0]['text'] ?? null);
+
+        $pages = $this->mcp('tools/call', ['name' => 'pages', 'arguments' => ['context_id' => 1]]);
+        $this->assertTrue($pages['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $pages['result']['content'][0]['text'] ?? null);
+
+        $files = $this->mcp('tools/call', ['name' => 'files', 'arguments' => ['context_id' => 1]], 'not-a-token');
+        $this->assertTrue($files['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $files['result']['content'][0]['text'] ?? null);
+
+        $outline = $this->mcp('tools/call', ['name' => 'outline', 'arguments' => ['context_id' => 1]]);
+        $this->assertTrue($outline['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $outline['result']['content'][0]['text'] ?? null);
+
+        $dueDates = $this->mcp('tools/call', ['name' => 'due_dates', 'arguments' => ['context_id' => 1]]);
+        $this->assertTrue($dueDates['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $dueDates['result']['content'][0]['text'] ?? null);
     }
 
     public function testStudentsStayInTheirOwnCourses(): void
@@ -172,6 +200,196 @@ final class McpTest extends ApiTestCase
         $courseClaims['ctx'] = 35;
         $courseScoped = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $this->resign($courseClaims));
         $this->assertTrue($courseScoped['result']['isError'] ?? false);
+    }
+
+    public function testSharedCourseExposesStudentPagesAndFiles(): void
+    {
+        $sue = $this->studentToken('learner1', 'mcp-course-a', 'MCP Course A', 'mcp-link-a');
+        $ed = $this->studentToken('learner2', 'mcp-course-b', 'MCP Course B', 'mcp-link-b');
+        $this->share($sue, false);
+
+        $secret = bin2hex(random_bytes(8));
+        $contextId = $this->contextIdFor((int) $sue['who']['user_id'], 'MCP Course A');
+        $this->seedCourseMaterial($contextId, (int) $sue['who']['user_id'], $secret);
+        $this->seedOutline($contextId, (int) $sue['who']['user_id'], $secret);
+
+        $hidden = $this->mcp('tools/call', [
+            'name' => 'pages',
+            'arguments' => ['context_id' => $contextId],
+        ], $sue['token']);
+        $this->assertToolError($hidden, 'That course is not shared with MCP.');
+        $this->assertStringNotContainsString('PUBLISHED-PAGE-'.$secret, json_encode($hidden));
+        $this->assertStringNotContainsString('INSTRUCTOR-ONLY-'.$secret, json_encode($hidden));
+
+        $hiddenOutline = $this->mcp('tools/call', [
+            'name' => 'outline',
+            'arguments' => ['context_id' => $contextId],
+        ], $sue['token']);
+        $this->assertToolError($hiddenOutline, 'That course is not shared with MCP.');
+        $this->assertStringNotContainsString('OUTLINE-TITLE-'.$secret, json_encode($hiddenOutline));
+
+        $this->share($sue, true);
+
+        $pages = $this->mcp('tools/call', [
+            'name' => 'pages',
+            'arguments' => [
+                'context_id' => $contextId,
+                'user_id' => $ed['who']['user_id'],
+            ],
+        ], $sue['token']);
+        $this->assertFalse($pages['result']['isError'] ?? true);
+        $pageList = $pages['result']['structuredContent']['pages'] ?? null;
+        $this->assertIsArray($pageList);
+        $this->assertCount(1, $pageList);
+        $this->assertSame('Week one', $pageList[0]['title']);
+        $this->assertTrue($pageList[0]['is_main']);
+        $this->assertStringContainsString('PUBLISHED-PAGE-'.$secret, $pageList[0]['body']);
+        $this->assertStringContainsString('/files/Student/student-notes.txt', $pageList[0]['body']);
+        $course = rtrim(self::siteBase(), '/').'/courses/'.$contextId;
+        $this->assertSame($course.'/pages/week-one-'.$secret, $pageList[0]['url']);
+        $this->assertStringNotContainsString('$IMS-CC-FILEBASE$', $pageList[0]['body']);
+        $this->assertStringNotContainsString('DRAFT-PAGE-'.$secret, json_encode($pages));
+        $encodedPages = json_encode($pages);
+        $this->assertIsString($encodedPages);
+        $this->assertStringNotContainsString('INSTRUCTOR-ONLY-'.$secret, $encodedPages);
+
+        $files = $this->mcp('tools/call', [
+            'name' => 'files',
+            'arguments' => ['context_id' => $contextId],
+        ], $sue['token']);
+        $this->assertFalse($files['result']['isError'] ?? true);
+        $fileList = $files['result']['structuredContent']['files'] ?? null;
+        $this->assertIsArray($fileList);
+        $byPath = [];
+        foreach ( $fileList as $file ) {
+            $byPath[$file['path']] = $file;
+        }
+        $this->assertSame('STUDENT-NOTES-'.$secret, $byPath['Student/student-notes.txt']['content'] ?? null);
+        $this->assertSame($course.'/files/Student/student-notes.txt', $byPath['Student/student-notes.txt']['url']);
+        $this->assertSame('PUBLIC-NOTES-'.$secret, $byPath['Public/public-notes.txt']['content'] ?? null);
+        $this->assertSame($course.'/files/Public/public-notes.txt', $byPath['Public/public-notes.txt']['url']);
+        $this->assertSame('HANDOUT-'.$secret, $byPath['handout.txt']['content'] ?? null);
+        $this->assertSame($course.'/files/handout.txt', $byPath['handout.txt']['url']);
+        $this->assertTrue($byPath['Student/diagram.png']['binary'] ?? false);
+        $this->assertArrayNotHasKey('content', $byPath['Student/diagram.png']);
+        $this->assertArrayNotHasKey('Private/instructor-notes.txt', $byPath);
+        $encodedFiles = json_encode($files);
+        $this->assertIsString($encodedFiles);
+        $this->assertStringNotContainsString('INSTRUCTOR-ONLY-'.$secret, $encodedFiles);
+        $this->assertStringNotContainsString('instructor-notes.txt', $encodedFiles);
+
+        $stolen = $this->mcp('tools/call', [
+            'name' => 'files',
+            'arguments' => ['context_id' => $contextId],
+        ], $ed['token']);
+        $this->assertToolError($stolen, 'That course is not shared with MCP.');
+        $this->assertStringNotContainsString('STUDENT-NOTES-'.$secret, json_encode($stolen));
+
+        $outline = $this->mcp('tools/call', [
+            'name' => 'outline',
+            'arguments' => [
+                'context_id' => $contextId,
+                'user_id' => $ed['who']['user_id'],
+            ],
+        ], $sue['token']);
+        $this->assertFalse($outline['result']['isError'] ?? true);
+        $outlineBody = $outline['result']['structuredContent'] ?? null;
+        $this->assertIsArray($outlineBody);
+        $this->assertSame($course.'/outline', $outlineBody['url'] ?? null);
+        $outlineHtml = $outlineBody['html'] ?? '';
+        $this->assertIsString($outlineHtml);
+        $this->assertStringContainsString('OUTLINE-TITLE-'.$secret, $outlineHtml);
+        $this->assertStringContainsString('LOGIN-MODULE-'.$secret, $outlineHtml);
+        $this->assertStringContainsString('/courses/'.$contextId.'/pages/week-one-'.$secret, $outlineHtml);
+        $this->assertStringNotContainsString('HIDDEN-MODULE-'.$secret, $outlineHtml);
+        $lateRow = null;
+        $scoredRow = null;
+        if ( preg_match_all('/<li\b.*?<\/li>/s', $outlineHtml, $rows) ) {
+            foreach ( $rows[0] as $row ) {
+                if ( str_contains($row, 'LATE-QUIZ-'.$secret) ) {
+                    $lateRow = $row;
+                }
+                if ( str_contains($row, 'SCORED-QUIZ-'.$secret) ) {
+                    $scoredRow = $row;
+                }
+            }
+        }
+        $this->assertIsString($lateRow);
+        $this->assertStringContainsString('Late', $lateRow);
+        $this->assertIsString($scoredRow);
+        $this->assertStringNotContainsString('Late', $scoredRow);
+        $this->assertStringContainsString('Due', $scoredRow);
+        $moduleUrl = $course.'/content/week';
+        $this->assertStringContainsString('href="'.$moduleUrl.'"', $outlineHtml);
+        $this->assertStringContainsString('href="'.$moduleUrl.'"', $lateRow);
+        $this->assertStringContainsString('href="'.$moduleUrl.'"', $scoredRow);
+        $this->assertStringNotContainsString('Login Required', $lateRow);
+        $this->assertStringNotContainsString('quiz1/', $outlineHtml);
+        $this->assertStringContainsString('href="'.$course.'/content/members"', $outlineHtml);
+        $this->assertStringNotContainsString('/content/hidden', $outlineHtml);
+        $this->assertStringNotContainsString('/outline/week', $outlineHtml);
+        $this->assertStringNotContainsString('PHPSESSID', $outlineHtml);
+
+        $dueDates = $this->mcp('tools/call', [
+            'name' => 'due_dates',
+            'arguments' => [
+                'context_id' => $contextId,
+                'user_id' => $ed['who']['user_id'],
+            ],
+        ], $sue['token']);
+        $this->assertFalse($dueDates['result']['isError'] ?? true);
+        $dueBody = $dueDates['result']['structuredContent'] ?? null;
+        $this->assertIsArray($dueBody);
+        $this->assertSame($course.'/calendar?view=list', $dueBody['url'] ?? null);
+        $dueHtml = $dueBody['html'] ?? '';
+        $this->assertIsString($dueHtml);
+        $this->assertStringContainsString('LATE-QUIZ-'.$secret, $dueHtml);
+        $this->assertStringContainsString('Late', $dueHtml);
+        $this->assertStringContainsString('Jan 1, 2000', $dueHtml);
+        $this->assertStringContainsString('SCORED-QUIZ-'.$secret, $dueHtml);
+        $this->assertStringContainsString('tsugi-assignments-due-recorded', $dueHtml);
+        $this->assertStringContainsString('href="'.$moduleUrl.'"', $dueHtml);
+        $this->assertStringNotContainsString('PHPSESSID', $dueHtml);
+        $scoredDue = '';
+        if ( preg_match_all('/<li\b.*?<\/li>/s', $dueHtml, $dueRows) ) {
+            foreach ( $dueRows[0] as $row ) {
+                if ( str_contains($row, 'SCORED-QUIZ-'.$secret) ) {
+                    $scoredDue = $row;
+                }
+            }
+        }
+        $this->assertStringNotContainsString('Late', $scoredDue);
+
+        $stolenDue = $this->mcp('tools/call', [
+            'name' => 'due_dates',
+            'arguments' => ['context_id' => $contextId],
+        ], $ed['token']);
+        $this->assertToolError($stolenDue, 'That course is not shared with MCP.');
+        $this->assertStringNotContainsString('LATE-QUIZ-'.$secret, json_encode($stolenDue));
+
+        $stolenOutline = $this->mcp('tools/call', [
+            'name' => 'outline',
+            'arguments' => ['context_id' => $contextId],
+        ], $ed['token']);
+        $this->assertToolError($stolenOutline, 'That course is not shared with MCP.');
+        $this->assertStringNotContainsString('OUTLINE-TITLE-'.$secret, json_encode($stolenOutline));
+
+        $missing = $this->mcp('tools/call', ['name' => 'pages', 'arguments' => []], $sue['token']);
+        $this->assertArrayHasKey('error', $missing);
+
+        $unknown = $this->mcp('tools/call', [
+            'name' => 'pages',
+            'arguments' => ['context_id' => 999999991],
+        ], $sue['token']);
+        $this->assertToolError($unknown, 'That course is not shared with MCP.');
+
+        $this->share($sue, false);
+        $revoked = $this->mcp('tools/call', [
+            'name' => 'files',
+            'arguments' => ['context_id' => $contextId],
+        ], $sue['token']);
+        $this->assertToolError($revoked, 'That course is not shared with MCP.');
+        $this->assertStringNotContainsString('STUDENT-NOTES-'.$secret, json_encode($revoked));
     }
 
     public function testInstructorPageDoesNotIssueAToken(): void
@@ -347,5 +565,252 @@ final class McpTest extends ApiTestCase
     private function b64encode(string $raw): string
     {
         return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+    }
+
+    /**
+     * @param array<string, mixed> $call
+     */
+    private function assertToolError(array $call, string $text): void
+    {
+        $this->assertTrue($call['result']['isError'] ?? false, json_encode($call) ?: '');
+        $this->assertSame($text, $call['result']['content'][0]['text'] ?? null);
+    }
+
+    private function contextIdFor(int $userId, string $title): int
+    {
+        $stmt = ApiFixtures::pdo()->prepare(
+            'SELECT c.context_id
+             FROM lti_context AS c
+             JOIN lti_membership AS m ON m.context_id = c.context_id
+             WHERE m.user_id = :uid AND c.title = :title AND c.deleted = 0 AND m.deleted = 0
+             ORDER BY c.context_id DESC LIMIT 1'
+        );
+        $stmt->execute([':uid' => $userId, ':title' => $title]);
+        $id = $stmt->fetchColumn();
+        $this->assertNotFalse($id, 'No course row for '.$title);
+        return (int) $id;
+    }
+
+    private function seedOutline(int $contextId, int $userId, string $secret): void
+    {
+        $pdo = ApiFixtures::pdo();
+        $pdo->prepare('UPDATE lti_context SET manifest_id = NULL WHERE context_id = :cid')
+            ->execute([':cid' => $contextId]);
+        $pdo->prepare('DELETE FROM manifest WHERE context_id = :cid')
+            ->execute([':cid' => $contextId]);
+        $json = json_encode([
+            'title' => 'OUTLINE-TITLE-'.$secret,
+            'description' => 'OUTLINE-DESC-'.$secret,
+            'modules' => [
+                [
+                    'title' => 'Visible week',
+                    'anchor' => 'week',
+                    'items' => [
+                        [
+                            'type' => 'html_page',
+                            'title' => 'Syllabus',
+                            'href' => '/pages/week-one-'.$secret,
+                        ],
+                        [
+                            'type' => 'quiz',
+                            'title' => 'LATE-QUIZ-'.$secret,
+                            'quiz_id' => $this->seedQuiz($contextId, $userId, 'LATE-QUIZ-'.$secret, '2000-01-01 23:59:59', null),
+                        ],
+                        [
+                            'type' => 'quiz',
+                            'title' => 'SCORED-QUIZ-'.$secret,
+                            'quiz_id' => $this->seedQuiz($contextId, $userId, 'SCORED-QUIZ-'.$secret, '2000-01-02 23:59:59', 0.4),
+                        ],
+                    ],
+                ],
+                [
+                    'title' => 'HIDDEN-MODULE-'.$secret,
+                    'anchor' => 'hidden',
+                    'hidden' => true,
+                    'items' => [
+                        [
+                            'type' => 'html_page',
+                            'title' => 'Secret page',
+                            'href' => '/pages/secret-'.$secret,
+                        ],
+                    ],
+                ],
+                [
+                    'title' => 'LOGIN-MODULE-'.$secret,
+                    'anchor' => 'members',
+                    'login' => true,
+                    'items' => [
+                        [
+                            'type' => 'html_page',
+                            'title' => 'Members page',
+                            'href' => '/pages/members-'.$secret,
+                        ],
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $insert = $pdo->prepare(
+            'INSERT INTO manifest (context_id, version, title, manifest, user_id)
+             VALUES (:cid, 1, :title, :json, :uid)'
+        );
+        $insert->execute([
+            ':cid' => $contextId,
+            ':title' => 'OUTLINE-TITLE-'.$secret,
+            ':json' => $json,
+            ':uid' => $userId,
+        ]);
+        $manifestId = (int) $pdo->lastInsertId();
+        $pdo->prepare('UPDATE lti_context SET manifest_id = :mid WHERE context_id = :cid')
+            ->execute([':mid' => $manifestId, ':cid' => $contextId]);
+        $navigation = json_encode([
+            'items' => [
+                ['id' => 'lessons', 'left' => true, 'available' => true],
+                ['id' => 'content', 'left' => true, 'default' => true, 'available' => true],
+                ['id' => 'outline', 'left' => true, 'available' => true],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $pdo->prepare('UPDATE manifest SET navigation = :nav WHERE manifest_id = :mid')
+            ->execute([':nav' => $navigation, ':mid' => $manifestId]);
+    }
+
+    private function seedQuiz(
+        int $contextId,
+        int $userId,
+        string $title,
+        string $due,
+        ?float $grade
+    ): int {
+        $pdo = ApiFixtures::pdo();
+        $quiz = $pdo->prepare(
+            'INSERT INTO quiz1_quiz (context_id, user_id, title) VALUES (:cid, :uid, :title)'
+        );
+        $quiz->execute([':cid' => $contextId, ':uid' => $userId, ':title' => $title]);
+        $quizId = (int) $pdo->lastInsertId();
+        $key = 'quiz1:'.$quizId;
+        $link = $pdo->prepare(
+            'INSERT INTO lti_link
+                (link_sha256, link_key, context_id, title, path, published, end_datetime)
+             VALUES (:sha, :key, :cid, :title, :path, 1, :due)'
+        );
+        $link->execute([
+            ':sha' => hash('sha256', $key),
+            ':key' => $key,
+            ':cid' => $contextId,
+            ':title' => $title,
+            ':path' => 'quiz1/'.$quizId,
+            ':due' => $due,
+        ]);
+        $linkId = (int) $pdo->lastInsertId();
+        $pdo->prepare('UPDATE quiz1_quiz SET link_id = :lid WHERE quiz_id = :qid')
+            ->execute([':lid' => $linkId, ':qid' => $quizId]);
+        if ( $grade !== null ) {
+            $pdo->prepare(
+                'INSERT INTO lti_result (link_id, user_id, grade) VALUES (:lid, :uid, :grade)'
+            )->execute([':lid' => $linkId, ':uid' => $userId, ':grade' => $grade]);
+        }
+        return $quizId;
+    }
+
+    private function seedCourseMaterial(int $contextId, int $userId, string $secret): void
+    {
+        $pdo = ApiFixtures::pdo();
+        $pdo->prepare('DELETE FROM pages WHERE context_id = :cid')->execute([':cid' => $contextId]);
+        $pdo->prepare("DELETE FROM blob_file WHERE context_id = :cid AND backref = 'files'")
+            ->execute([':cid' => $contextId]);
+
+        $page = $pdo->prepare(
+            'INSERT INTO pages
+                (context_id, title, logical_key, body, published, is_main, is_front_page, user_id)
+             VALUES
+                (:cid, :title, :key, :body, :published, :main, 0, :uid)'
+        );
+        $page->execute([
+            ':cid' => $contextId,
+            ':title' => 'Week one',
+            ':key' => 'week-one-'.$secret,
+            ':body' => '<p>PUBLISHED-PAGE-'.$secret.'</p><p><a href="$IMS-CC-FILEBASE$files/Student/student-notes.txt">notes</a></p>',
+            ':published' => 1,
+            ':main' => 1,
+            ':uid' => $userId,
+        ]);
+        $page->execute([
+            ':cid' => $contextId,
+            ':title' => 'Draft week',
+            ':key' => 'draft-week-'.$secret,
+            ':body' => '<p>DRAFT-PAGE-'.$secret.'</p>',
+            ':published' => 0,
+            ':main' => 0,
+            ':uid' => $userId,
+        ]);
+
+        $linkId = $this->filesLink($contextId);
+        $this->insertFile($contextId, $linkId, 'Student', 'student-notes.txt', 'STUDENT-NOTES-'.$secret, 'text/plain');
+        $this->insertFile($contextId, $linkId, 'Public', 'public-notes.txt', 'PUBLIC-NOTES-'.$secret, 'text/plain');
+        $this->insertFile($contextId, $linkId, '', 'handout.txt', 'HANDOUT-'.$secret, 'text/plain');
+        $this->insertFile($contextId, $linkId, 'Private', 'instructor-notes.txt', 'INSTRUCTOR-ONLY-'.$secret, 'text/plain');
+        $this->insertFile($contextId, $linkId, 'Student', 'diagram.png', "\x89PNG\r\n\x1a\n".$secret, 'image/png');
+    }
+
+    private function filesLink(int $contextId): int
+    {
+        $pdo = ApiFixtures::pdo();
+        $sha = hash('sha256', 'lms:/files');
+        $select = $pdo->prepare(
+            'SELECT link_id FROM lti_link WHERE context_id = :cid AND link_sha256 = :sha'
+        );
+        $select->execute([':cid' => $contextId, ':sha' => $sha]);
+        $id = $select->fetchColumn();
+        if ( $id !== false ) {
+            return (int) $id;
+        }
+        $insert = $pdo->prepare(
+            'INSERT INTO lti_link (link_sha256, link_key, context_id, title, path)
+             VALUES (:sha, :key, :cid, :title, :path)'
+        );
+        $insert->execute([
+            ':sha' => $sha,
+            ':key' => 'lms:/files',
+            ':cid' => $contextId,
+            ':title' => 'Files',
+            ':path' => '/files',
+        ]);
+        return (int) $pdo->lastInsertId();
+    }
+
+    private function insertFile(
+        int $contextId,
+        int $linkId,
+        string $folder,
+        string $name,
+        string $bytes,
+        string $type
+    ): void {
+        $pdo = ApiFixtures::pdo();
+        $sha = hash('sha256', $bytes);
+        $select = $pdo->prepare('SELECT blob_id FROM blob_blob WHERE blob_sha256 = :sha');
+        $select->execute([':sha' => $sha]);
+        $blobId = $select->fetchColumn();
+        if ( $blobId === false ) {
+            $blob = $pdo->prepare('INSERT INTO blob_blob (blob_sha256, content) VALUES (:sha, :content)');
+            $blob->execute([':sha' => $sha, ':content' => $bytes]);
+            $blobId = $pdo->lastInsertId();
+        }
+        $file = $pdo->prepare(
+            'INSERT INTO blob_file
+                (file_sha256, context_id, link_id, backref, file_name, bytelen, contenttype, json, blob_id)
+             VALUES
+                (:sha, :cid, :lid, :backref, :name, :len, :type, :json, :bid)'
+        );
+        $file->execute([
+            ':sha' => $sha,
+            ':cid' => $contextId,
+            ':lid' => $linkId,
+            ':backref' => 'files',
+            ':name' => $name,
+            ':len' => strlen($bytes),
+            ':type' => $type,
+            ':json' => json_encode(['kind' => 'file', 'folder' => $folder]),
+            ':bid' => $blobId,
+        ]);
     }
 }

@@ -17,6 +17,18 @@ class Calendar extends Tool {
 
     const ROUTE = '/calendar';
 
+    /** @var string Absolute module URL, no trailing slash. Empty on the course page. */
+    private static $moduleLinkBase = '';
+
+    /**
+     * MCP sets this so each due date links to its module instead of a relative lessons path.
+     *
+     * @param string $base `$CFG->wwwroot/courses/{id}/{view}`, or empty to clear
+     */
+    public static function setModuleLinkBase($base) {
+        self::$moduleLinkBase = is_string($base) ? rtrim($base, '/') : '';
+    }
+
     public static function routes(Application $app, $prefix=self::ROUTE) {
         $app->router->get($prefix.'/json', 'Calendar@jsonDue');
         $app->router->get($prefix.'/json/', 'Calendar@jsonDue');
@@ -76,7 +88,14 @@ class Calendar extends Tool {
                 continue;
             }
             $anchor = isset($it['module_anchor']) ? (string) $it['module_anchor'] : '';
-            $href = $parent . $lessonsPath . '/' . urlencode($anchor);
+            if ( self::$moduleLinkBase !== '' && $anchor !== ''
+                    && strlen($anchor) <= 200
+                    && strpbrk($anchor, "/\\?#") === false
+                    && ! str_contains($anchor, '..') ) {
+                $href = self::$moduleLinkBase.'/'.rawurlencode($anchor);
+            } else {
+                $href = $parent . $lessonsPath . '/' . urlencode($anchor);
+            }
             $participates = ! isset($it['participates_in_grades']) || $it['participates_in_grades'];
             $dueMod = \Tsugi\Services\Lessons\LessonsService::assignmentsDueBadgeModifier($lk, $end, self::gradesMapForDueModifier($allgrades, $lk, $participates));
             $rows[] = array(
@@ -196,7 +215,16 @@ class Calendar extends Tool {
      * @param bool $embedded Home block: smaller heading.
      */
     public function listHtml($embedded = false) {
-        $lessons = Manifest::currentLessons();
+        return $this->listHtmlFor(Manifest::currentLessons(), $embedded);
+    }
+
+    /**
+     * The View all list for lessons already loaded. MCP loads them as the student first.
+     *
+     * @param \Tsugi\Services\Lessons\LessonsService|false $lessons
+     * @param bool $embedded
+     */
+    public function listHtmlFor($lessons, $embedded = false) {
         if ( ! $lessons ) {
             return '<p>'.htmlspecialchars(__('No lessons are configured for this course.')).'</p>';
         }
