@@ -231,6 +231,29 @@ class LessonsLegacyFilesTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(2, $summary['by_module']['w1']['files']);
         $this->assertContains('lectures3/Pythonlearn-01-Intro.pptx', $summary['paths']);
         $this->assertContains('lectures3/pdf/Pythonlearn-01-Intro.pdf', $summary['paths']);
+        $this->assertSame(
+            array(
+                'https://www.example.com/html3/01-intro',
+                'https://www.py4e.com/lectures3/Pythonlearn-01-Intro.pptx',
+            ),
+            $summary['link_urls']
+        );
+    }
+
+    public function testEchoFilesPreviewListsRemainingLinks() {
+        ob_start();
+        CcExportForm::echoFilesPreview(array(
+            'scanned' => 2,
+            'files' => 0,
+            'listings' => 0,
+            'links' => 1,
+            'paths' => array(),
+            'link_urls' => array('https://www.example.com/html3/01-intro?q=<script>'),
+        ));
+        $html = ob_get_clean();
+        $this->assertStringContainsString('Links that will remain as web links:', $html);
+        $this->assertStringContainsString('https://www.example.com/html3/01-intro?q=&lt;script&gt;', $html);
+        $this->assertStringNotContainsString('<script>', $html);
     }
 
     private function rmTree($dir) {
