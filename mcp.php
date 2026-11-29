@@ -9,6 +9,7 @@ require_once __DIR__ . '/vendor/autoload.php';
 use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\ServerRequest;
 use Mcp\Schema\ServerCapabilities;
+use Mcp\Schema\ToolAnnotations;
 use Mcp\Server\Exception\ToolCallException;
 use Mcp\Server\Server;
 use Mcp\Server\Transport\Http\Middleware\DnsRebindingProtectionMiddleware;
@@ -24,6 +25,19 @@ if ( preg_match('/^Bearer\s+\S/i', $authorization) ) {
 }
 
 $factory = new HttpFactory();
+
+$readOnly = new ToolAnnotations(readOnlyHint: true, destructiveHint: false, openWorldHint: false);
+
+$readCourse = static function (int $context_id, string $kind): array {
+    $listed = $kind === 'files' ? Identity::files($context_id) : Identity::pages($context_id);
+    if ( $listed === null ) {
+        throw new ToolCallException('Authentication required.');
+    }
+    if ( $listed === false ) {
+        throw new ToolCallException('That course is not shared with MCP.');
+    }
+    return $listed;
+};
 
 $server = Server::builder()
     ->setServerInfo('Tsugi', '0.1.0')
@@ -60,6 +74,28 @@ $server = Server::builder()
         },
         name: 'courses',
         description: 'List the courses this user has shared with MCP. Takes no arguments.',
+    )
+    ->addTool(
+        /**
+         * @param int $context_id Course id from the courses tool
+         */
+        static function (int $context_id) use ($readCourse): array {
+            return $readCourse($context_id, 'pages');
+        },
+        name: 'pages',
+        description: 'Published pages in a course this user has shared, including each page HTML. Pass context_id from the courses tool. Each page has url, the logged-in browser link. Unpublished pages are omitted. Read only.',
+        annotations: $readOnly,
+    )
+    ->addTool(
+        /**
+         * @param int $context_id Course id from the courses tool
+         */
+        static function (int $context_id) use ($readCourse): array {
+            return $readCourse($context_id, 'files');
+        },
+        name: 'files',
+        description: 'Files a student can open in a course this user has shared. Pass context_id from the courses tool. Each file has url, the logged-in browser link. Private files are omitted. Text files include their contents. Binary files include name, path, type, and size. Read only.',
+        annotations: $readOnly,
     )
     ->build();
 

@@ -238,7 +238,7 @@ final class ApiFixtures
         return '';
     }
 
-    private static function pdo(): PDO
+    public static function pdo(): PDO
     {
         $port = getenv('TSUGI_DB_PORT');
         if ($port === false || $port === '') {
