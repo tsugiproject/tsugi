@@ -1703,6 +1703,12 @@ $(function(){
             }
             /* single-module title at 0%: fall through — show Upcoming + due date */
         }
+        if ( $rollup['modifier'] === 'tsugi-assignments-due-recorded' && ! $show_rollup_due_date ) {
+            if ( $percent > 0 ) {
+                echo('<span class="tsugi-progress-badge tsugi-progress-badge-percent" title="Progress: '.$percent.'%">'.$percent.'%</span>');
+            }
+            return;
+        }
         $stateText = self::assignmentsDueStateVisibleLabel($rollup['modifier']);
         $a11yExtras = '';
         if ( ! $show_rollup_due_date ) {
@@ -1712,9 +1718,14 @@ $(function(){
                 htmlspecialchars($label, ENT_QUOTES, 'UTF-8').'"';
         }
         echo('<span class="tsugi-assignments-due tsugi-assignments-due-badge '.$rollup['modifier'].'"'.$a11yExtras.'>');
-        echo('<span class="tsugi-assignments-due-state">'.htmlspecialchars($stateText).'</span>');
+        if ( $stateText !== '' ) {
+            echo('<span class="tsugi-assignments-due-state">'.htmlspecialchars($stateText).'</span>');
+        }
         if ( $show_rollup_due_date ) {
-            echo(' <span class="tsugi-assignments-due-detail"><span class="tsugi-assignments-due-lbl">'.__('Due').'</span> ');
+            if ( $stateText !== '' ) {
+                echo(' ');
+            }
+            echo('<span class="tsugi-assignments-due-detail"><span class="tsugi-assignments-due-lbl">'.__('Due').'</span> ');
             echo(htmlspecialchars($rollup['date_disp']).'</span>');
         }
         echo('</span>');
@@ -3857,7 +3868,7 @@ $(function(){
         }
         $ltiClass = self::ltiStepClass($lessons, $contentStep);
         $resource_link_id = (string) $row['resource_link_id'];
-        if ( self::echoModuleStandIn($ltiClass, $title.$unpublished_suffix, $module, $resource_link_id, $item, $lessons) ) {
+        if ( self::echoModuleStandIn($ltiClass, $title.$unpublished_suffix, $module, $resource_link_id, $contentStep, $lessons) ) {
             return;
         }
         if ( self::showLaunchLoginRequired() ) {

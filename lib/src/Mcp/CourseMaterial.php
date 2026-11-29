@@ -214,11 +214,7 @@ class CourseMaterial {
             return null;
         }
         if ( $length > self::MAX_READ_BYTES ) {
-            return array(
-                'content' => '',
-                'truncated' => true,
-                'bytes' => $length,
-            );
+            return self::textPrefix($sha, $contextId, $name, $storedType, $length);
         }
         if ( ! FileRepository::isSha256($sha) ) {
             return false;
@@ -241,6 +237,34 @@ class CourseMaterial {
             'content' => $content,
             'truncated' => $truncated,
             'bytes' => strlen($bytes),
+        );
+    }
+
+    /**
+     * First 256KB of a text file that is too large to load whole.
+     *
+     * @param mixed $sha
+     * @return array{content: string, truncated: bool, bytes: int}|false|null
+     */
+    private static function textPrefix($sha, int $contextId, string $name, string $storedType, int $length) {
+        if ( ! FileRepository::isSha256($sha) ) {
+            return false;
+        }
+        try {
+            $prefix = FileRepository::readBytePrefix($sha, $contextId, self::MAX_TEXT_BYTES);
+        } catch ( \Throwable ) {
+            return false;
+        }
+        if ( ! is_string($prefix) ) {
+            return false;
+        }
+        if ( self::knownBinary($name, $storedType) || ! self::isText($prefix) ) {
+            return null;
+        }
+        return array(
+            'content' => self::clip($prefix),
+            'truncated' => true,
+            'bytes' => $length,
         );
     }
 
