@@ -280,7 +280,9 @@ class PDOX extends \PDO {
         $stmt = self::queryReturnError($sql, $arr, $error_log);
         if ( ! is_object($stmt) || ! $stmt->success ) {
             $detail = (is_object($stmt) && isset($stmt->errorImplode)) ? (string) $stmt->errorImplode : 'query failed';
-            error_log('Sql Failure:'.$detail.' '.$sql);
+            if ( $error_log ) {
+                error_log('Sql Failure:'.$detail.' '.$sql);
+            }
             throw new \RuntimeException($detail);
         }
         return $stmt;
