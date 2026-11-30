@@ -125,11 +125,13 @@ class Trash extends Admin {
         $files = '0';
         $folders = '0';
         if ( $PDOX->metadata("{$p}blob_file") !== false ) {
+            $owned = "(B.context_id = C.context_id
+                OR B.link_id IN (SELECT link_id FROM {$p}lti_link WHERE context_id = C.context_id))";
             $files = "(SELECT COUNT(*) FROM {$p}blob_file AS B
-                WHERE B.context_id = C.context_id
+                WHERE {$owned}
                   AND (B.contenttype IS NULL OR B.contenttype <> 'inode/directory'))";
             $folders = "(SELECT COUNT(*) FROM {$p}blob_file AS B
-                WHERE B.context_id = C.context_id
+                WHERE {$owned}
                   AND B.contenttype = 'inode/directory')";
         }
         return "SELECT C.context_id, C.title, C.key_id, C.context_key, C.deleted_at, C.created_at,

@@ -45,7 +45,9 @@ class Cleanup
     /**
      * inode/directory rows whose course or link no longer exists.
      *
-     * A folder that still belongs to a course, including one in the trash, is not listed.
+     * A folder stays when both its course and its link still exist, including a
+     * course in the trash. A missing link lists the folder even when the course
+     * row is still there.
      *
      * @param int $limit 0 means every row
      * @return string

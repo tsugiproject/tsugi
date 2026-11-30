@@ -23,4 +23,4 @@ php empty_trash_context.php 30 remove    # purge at 30 days
 
 `days` and `remove` can be in either order. `days` must be at least 1.
 
-This only selects rows that are still in `lti_context` with `deleted = 1` and a `deleted_at` older than the cutoff. Folder rows whose course was deleted without `purge()` have a null `context_id` and are not in this list. Remove those with `admin/blob-maint/clean_unreferenced_folders.php`. See `blob-maint/README.md`.
+This only selects rows that are still in `lti_context` with `deleted = 1` and a `deleted_at` older than the cutoff. Folder rows whose course was deleted without `purge()` have a null `context_id` and are not in this list. Remove those with `admin/blob-maint/clean_unreferenced_folders.php`. See [`../blob-maint/README.md`](../blob-maint/README.md).

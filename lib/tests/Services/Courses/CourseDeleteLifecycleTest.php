@@ -174,6 +174,26 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
         CourseDelete::purge(44);
     }
 
+    public function testPurgeLeavesALiveCourseAlone()
+    {
+        $course = $this->insertCourse('Live', 'course-live');
+        $link = $this->insertLink($course);
+        $sha = hash('sha256', 'live-bytes');
+        $blob = $this->insertBlob($sha, 'live-bytes');
+        $file = $this->insertFile($course, $link, $sha, $blob, 'live.txt', 'text/plain', null, null);
+
+        try {
+            CourseDelete::purge($course);
+            $this->fail('A course that is not in the trash was purged.');
+        } catch ( \InvalidArgumentException $e ) {
+            $this->assertSame('Course is not in the trash.', $e->getMessage());
+        }
+
+        $this->assertSame('Live', $this->course($course)['title']);
+        $this->assertSame($file, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $file)));
+        $this->assertSame('live-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $blob)));
+    }
+
     public function testIsSiteHomeKey()
     {
         global $CFG;
@@ -193,6 +213,11 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
 
         $CFG->context_title = 'Site Home';
         $this->assertTrue(CourseDelete::isSiteHomeKey($key));
+        $CFG->context_title = '  Site Home  ';
+        $this->assertTrue(CourseDelete::isSiteHomeKey($key));
+        $CFG->context_title = '   ';
+        $this->assertFalse(CourseDelete::isSiteHomeKey($key));
+        $CFG->context_title = 'Site Home';
         $this->assertFalse(CourseDelete::isSiteHomeKey('course:'.md5('Other Title')));
         $this->assertFalse(CourseDelete::isSiteHomeKey('short'));
 

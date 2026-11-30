@@ -3,9 +3,9 @@
 /**
  * Remove Files folder rows whose course or link is already gone.
  *
- * An inode/directory row has no bytes. It is unreferenced when lti_context
- * or lti_link no longer has its id. Folders that still belong to a course,
- * including a course sitting in the trash, are left alone.
+ * An inode/directory row has no bytes. It is unreferenced when its course
+ * or its link no longer exists. It stays when both still exist, including a
+ * course sitting in the trash.
  *
  * Usage (from tsugi/admin/blob-maint):
  *   php clean_unreferenced_folders.php           dry run

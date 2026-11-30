@@ -39,7 +39,7 @@ After removing orphan files, empty directories may remain; `clean_dataroot_blobs
 2. Run **`clean_blob_file.php`** (dry run, then **`apply`**) so `path` values match the current dataroot and dangling rows are removed — especially if you ever changed dataroot or rely on “last three path segments” remapping in serve code.
 3. Run **`clean_dataroot_blobs.php`** (dry run, then `remove`) to drop disk files with no `blob_file` reference (by `file_sha256`).
 4. Optionally run **`clean_blob_blob.php`** to remove rows in `blob_blob` that no longer have any `blob_file` pointing at them (see README for when `blob_blob` is in use).
-5. Run **`clean_unreferenced_folders.php`** (dry run, then `remove`) to drop `inode/directory` rows whose course or link is already gone. This does not touch folders that still belong to a course, including a course that is only soft-deleted.
+5. Run **`clean_unreferenced_folders.php`** (dry run, then `remove`) to drop `inode/directory` rows whose course or link is already gone. A folder stays when both still exist, including a course that is only soft-deleted.
 
 ```bash
 cd /path/to/tsugi/admin/blob-maint
@@ -123,7 +123,7 @@ php clean_unreferenced_folders.php remove
 
 | Direction | Trigger | Filesystem | Database |
 |-----------|---------|------------|----------|
-| Top-down | Context/user/tenant expiry; `blob_file` rows removed. Prefer Context Trash Can / `empty_trash_context.php` so folders go with the course. | After **`clean_blob_file.php`**: orphans via **`clean_dataroot_blobs.php`** (files with no `blob_file` SHA match) | **`clean_blob_file.php`** first if paths may be legacy; then optional **`clean_blob_blob.php`**; **`clean_unreferenced_folders.php`** for `inode/directory` rows whose course is already gone |
+| Top-down | Context/user/tenant expiry; `blob_file` rows removed. Prefer Context Trash Can / `empty_trash_context.php` so folders go with the course. | After **`clean_blob_file.php`**: orphans via **`clean_dataroot_blobs.php`** (files with no `blob_file` SHA match) | **`clean_blob_file.php`** first if paths may be legacy; then optional **`clean_blob_blob.php`**; **`clean_unreferenced_folders.php`** for `inode/directory` rows whose course or link is already gone |
 | Bottom-up | Age policy (`find` on atime **and** mtime) | Delete old files under `$CFG->dataroot` | **`clean_blob_file.php`** (drop rows for missing files, fix paths); then **`clean_dataroot_blobs.php`**; then **`clean_blob_blob.php`** if applicable |
 
 Use **top-down** when the source of truth is the LMS or Tsugi lifecycle. Use **bottom-up** when the source of truth is a fixed retention window on disk. Many production setups combine both: periodic age pruning plus regular orphan sweeps after large context purges.

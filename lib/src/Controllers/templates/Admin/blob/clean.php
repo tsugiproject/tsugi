@@ -89,12 +89,11 @@ if ( U::get($_POST,'folders') ) {
 
             if ( ! \Tsugi\Blob\Cleanup::deleteUnreferencedFolder($file_id) ) {
                 echo(htmlentities("FAIL file_id=$file_id")."\n");
-                continue;
+            } else {
+                $note = "Unreferenced folder removed file_id=$file_id name=$name";
+                error_log($note);
+                echo(htmlentities($note)."\n");
             }
-
-            $note = "Unreferenced folder removed file_id=$file_id name=$name";
-            error_log($note);
-            echo(htmlentities($note)."\n");
 
             $delta = time() - $start;
             if ( $delta > 10 ) {

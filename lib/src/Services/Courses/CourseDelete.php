@@ -89,7 +89,7 @@ class CourseDelete {
         if ( ! is_object($CFG) || ! method_exists($CFG, 'hasSiteContextTitle') || ! $CFG->hasSiteContextTitle() ) {
             return false;
         }
-        $title = isset($CFG->context_title) ? (string) $CFG->context_title : '';
+        $title = isset($CFG->context_title) ? trim((string) $CFG->context_title) : '';
         if ( $title === '' ) {
             return false;
         }
@@ -118,41 +118,55 @@ class CourseDelete {
             throw new \RuntimeException('Database is not available.');
         }
 
-        $row = $PDOX->rowDie(
-            "SELECT context_id, deleted FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
-            array(':CID' => $context_id)
-        );
-        if ( ! is_array($row) ) {
-            throw new \InvalidArgumentException('Course not found.');
+        if ( ! $PDOX->beginTransaction() ) {
+            throw new \RuntimeException('Could not lock the course.');
         }
-        if ( (int) ($row['deleted'] ?? 0) !== 1 ) {
-            throw new \InvalidArgumentException('Course is not in the trash.');
-        }
+        try {
+            $row = $PDOX->rowDie(
+                "SELECT context_id, deleted FROM {$CFG->dbprefix}lti_context
+                 WHERE context_id = :CID".self::rowLock(),
+                array(':CID' => $context_id)
+            );
+            if ( ! is_array($row) ) {
+                throw new \InvalidArgumentException('Course not found.');
+            }
+            if ( (int) ($row['deleted'] ?? 0) !== 1 ) {
+                throw new \InvalidArgumentException('Course is not in the trash.');
+            }
 
-        $stmt = $PDOX->queryReturnError(
-            "UPDATE {$CFG->dbprefix}lti_context
-             SET deleted = 0, deleted_at = NULL, updated_at = NOW()
-             WHERE context_id = :CID AND deleted = 1",
-            array(':CID' => $context_id)
-        );
-        if ( ! $stmt->success ) {
-            $detail = isset($stmt->errorImplode) ? (string) $stmt->errorImplode : 'restore failed';
-            throw new \RuntimeException('Could not restore course: '.$detail);
-        }
-        $stmt->closeCursor();
+            $stmt = $PDOX->queryReturnError(
+                "UPDATE {$CFG->dbprefix}lti_context
+                 SET deleted = 0, deleted_at = NULL, updated_at = NOW()
+                 WHERE context_id = :CID AND deleted = 1",
+                array(':CID' => $context_id)
+            );
+            if ( ! $stmt->success ) {
+                $detail = isset($stmt->errorImplode) ? (string) $stmt->errorImplode : 'restore failed';
+                throw new \RuntimeException('Could not restore course: '.$detail);
+            }
+            $stmt->closeCursor();
 
-        $left = $PDOX->rowDie(
-            "SELECT deleted, deleted_at FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
-            array(':CID' => $context_id)
-        );
-        if ( ! is_array($left) || (int) ($left['deleted'] ?? 0) !== 0 || ! empty($left['deleted_at']) ) {
-            throw new \RuntimeException('Course was not restored.');
+            $left = $PDOX->rowDie(
+                "SELECT deleted, deleted_at FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
+                array(':CID' => $context_id)
+            );
+            if ( ! is_array($left) || (int) ($left['deleted'] ?? 0) !== 0 || ! empty($left['deleted_at']) ) {
+                throw new \RuntimeException('Course was not restored.');
+            }
+            $PDOX->commit();
+        } catch ( \Throwable $e ) {
+            if ( $PDOX->inTransaction() ) {
+                $PDOX->rollBack();
+            }
+            throw $e;
         }
     }
 
     /**
      * Permanently remove a course, including files and lti_message rows.
      *
+     * The course must still be in the trash. The row stays locked until the
+     * files and the course row are gone, so a restore cannot land in between.
      * Settings delete does not call this. The admin Context Trash Can screen does.
      *
      * @param int $context_id
@@ -170,35 +184,71 @@ class CourseDelete {
             throw new \RuntimeException('Database is not available.');
         }
 
-        $row = $PDOX->rowDie(
-            "SELECT context_id FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
-            array(':CID' => $context_id)
-        );
-        if ( ! is_array($row) ) {
-            throw new \InvalidArgumentException('Course not found.');
-        }
+        self::prepareBadges();
 
-        self::blobs($context_id);
-        self::badges($context_id);
-        self::messages($context_id);
-
-        $stmt = $PDOX->queryReturnError(
-            "DELETE FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
-            array(':CID' => $context_id)
-        );
-        if ( ! $stmt->success ) {
-            $detail = isset($stmt->errorImplode) ? (string) $stmt->errorImplode : 'delete failed';
-            throw new \RuntimeException('Could not delete course: '.$detail);
+        if ( ! $PDOX->beginTransaction() ) {
+            throw new \RuntimeException('Could not lock the course.');
         }
-        $stmt->closeCursor();
+        try {
+            $row = $PDOX->rowDie(
+                "SELECT context_id, deleted FROM {$CFG->dbprefix}lti_context
+                 WHERE context_id = :CID".self::rowLock(),
+                array(':CID' => $context_id)
+            );
+            if ( ! is_array($row) ) {
+                throw new \InvalidArgumentException('Course not found.');
+            }
+            if ( (int) ($row['deleted'] ?? 0) !== 1 ) {
+                throw new \InvalidArgumentException('Course is not in the trash.');
+            }
 
-        $left = $PDOX->rowDie(
-            "SELECT context_id FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
-            array(':CID' => $context_id)
-        );
-        if ( is_array($left) ) {
-            throw new \RuntimeException('Course row was not deleted.');
+            self::blobs($context_id);
+            self::badges($context_id);
+            self::messages($context_id);
+
+            $stmt = $PDOX->queryReturnError(
+                "DELETE FROM {$CFG->dbprefix}lti_context
+                 WHERE context_id = :CID AND deleted = 1",
+                array(':CID' => $context_id)
+            );
+            if ( ! $stmt->success ) {
+                $detail = isset($stmt->errorImplode) ? (string) $stmt->errorImplode : 'delete failed';
+                throw new \RuntimeException('Could not delete course: '.$detail);
+            }
+            $stmt->closeCursor();
+
+            $left = $PDOX->rowDie(
+                "SELECT context_id FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
+                array(':CID' => $context_id)
+            );
+            if ( is_array($left) ) {
+                throw new \RuntimeException('Course row was not deleted.');
+            }
+            $PDOX->commit();
+        } catch ( \Throwable $e ) {
+            if ( $PDOX->inTransaction() ) {
+                $PDOX->rollBack();
+            }
+            throw $e;
         }
+    }
+
+    /**
+     * MySQL row lock so restore and purge cannot pass each other.
+     *
+     * @return string
+     */
+    private static function rowLock() {
+        global $PDOX;
+        try {
+            if ( isset($PDOX) && is_object($PDOX)
+                && $PDOX->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql' ) {
+                return ' FOR UPDATE';
+            }
+        } catch ( \Throwable $e ) {
+            // SQLite tests lock by the transaction alone.
+        }
+        return '';
     }
 
     /**
@@ -245,15 +295,14 @@ class CourseDelete {
     }
 
     /**
-     * Keep minted badges. Clear context_id so they no longer point at this course.
+     * Make context_id nullable before the purge lock.
      *
-     * The public assertion URL is the badge GUID. Name, email, course title,
-     * and badge title are already stored on the row.
+     * ALTER TABLE commits the current MySQL transaction, which would drop the
+     * row lock before the files are removed.
      *
-     * @param int $context_id
      * @return void
      */
-    private static function badges($context_id) {
+    private static function prepareBadges() {
         global $CFG, $PDOX;
 
         $table = "{$CFG->dbprefix}badges";
@@ -270,6 +319,24 @@ class CourseDelete {
                 throw new \RuntimeException('Could not detach course badges: '.$detail);
             }
             $alter->closeCursor();
+        }
+    }
+
+    /**
+     * Keep minted badges. Clear context_id so they no longer point at this course.
+     *
+     * The public assertion URL is the badge GUID. Name, email, course title,
+     * and badge title are already stored on the row.
+     *
+     * @param int $context_id
+     * @return void
+     */
+    private static function badges($context_id) {
+        global $CFG, $PDOX;
+
+        $table = "{$CFG->dbprefix}badges";
+        if ( $PDOX->metadata($table) === false ) {
+            return;
         }
         $stmt = $PDOX->queryReturnError(
             "UPDATE {$table} SET context_id = NULL WHERE context_id = :CID",

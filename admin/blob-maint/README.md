@@ -54,7 +54,9 @@ in the Context Trash Can, because there is no course row left to select.
 
 `clean_unreferenced_folders.php` removes those stranded rows. The Blob cleanup
 screen (`/admin/blob_clean`) does the same delete, 100 rows at a time. A folder
-that still belongs to a course, including a soft-deleted course, is left alone.
+stays only when both its course and its link still exist. A soft-deleted course
+still has both, so its folders stay. A folder whose link is gone is removed
+even if the course row remains.
 The script is a dry run unless you pass `remove`:
 
     php clean_unreferenced_folders.php
@@ -76,7 +78,7 @@ Run these from `tsugi/admin/blob-maint` when reconciling the database with `$CFG
 
 3. **`clean_blob_blob.php`** — After the above, if you use `blob_blob`, remove orphan rows that no longer have any `blob_file` reference.
 
-4. **`clean_unreferenced_folders.php`** — Any time, including before the disk steps. Removes `inode/directory` rows whose course or link is gone. It does not look at dataroot and it does not remove folders that still have a course.
+4. **`clean_unreferenced_folders.php`** — Any time, including before the disk steps. Removes `inode/directory` rows whose course or link is gone. It does not look at dataroot. A folder stays when both its course and its link still exist, including a soft-deleted course.
 
 Bottom-up flows (e.g. age-based `find` deleting files under dataroot) should run **`clean_blob_file.php`** after files are removed from disk, **before** `clean_dataroot_blobs.php`, for the same reason. The `# folders scan=` lines from `clean_dataroot_blobs.php` count hash-bucket directories on disk, not Files folders.
 
