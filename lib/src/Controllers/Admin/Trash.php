@@ -8,6 +8,7 @@ use Tsugi\Controllers\Tool;
 use Tsugi\Core\LTIX;
 use Tsugi\Lumos\Application;
 use Tsugi\Services\Courses\CourseDelete;
+use Tsugi\Services\Files\FileRepository;
 use Tsugi\Util\U;
 
 /**
@@ -127,12 +128,15 @@ class Trash extends Admin {
         if ( $PDOX->metadata("{$p}blob_file") !== false ) {
             $owned = "(B.context_id = C.context_id
                 OR B.link_id IN (SELECT link_id FROM {$p}lti_link WHERE context_id = C.context_id))";
+            $folder = "(B.contenttype = '".FileRepository::FOLDER_CONTENTTYPE."'
+                OR (JSON_VALID(B.json)
+                    AND JSON_UNQUOTE(JSON_EXTRACT(B.json, '$.kind')) = '".FileRepository::KIND_FOLDER."'))";
             $files = "(SELECT COUNT(*) FROM {$p}blob_file AS B
                 WHERE {$owned}
-                  AND (B.contenttype IS NULL OR B.contenttype <> 'inode/directory'))";
+                  AND NOT {$folder})";
             $folders = "(SELECT COUNT(*) FROM {$p}blob_file AS B
                 WHERE {$owned}
-                  AND B.contenttype = 'inode/directory')";
+                  AND {$folder})";
         }
         return "SELECT C.context_id, C.title, C.key_id, C.context_key, C.deleted_at, C.created_at,
             (SELECT COUNT(*) FROM {$p}lti_membership AS M WHERE M.context_id = C.context_id) AS members,

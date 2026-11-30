@@ -194,6 +194,32 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('live-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $blob)));
     }
 
+    public function testPurgeRollbackLeavesTheDiskFile()
+    {
+        global $PDOX;
+
+        $course = $this->insertCourse('Doomed', 'course-rollback', 1);
+        $link = $this->insertLink($course);
+        $sha = hash('sha256', 'still-on-disk');
+        $path = $this->diskFile($sha, 'still-on-disk');
+        $file = $this->insertFile($course, $link, $sha, null, 'disk.txt', 'text/plain', $path, null);
+        $PDOX->exec(
+            "CREATE TRIGGER abort_context_delete BEFORE DELETE ON lti_context
+             BEGIN SELECT RAISE(ABORT, 'stop purge'); END"
+        );
+
+        try {
+            CourseDelete::purge($course);
+            $this->fail('The course delete should have stopped.');
+        } catch ( \Throwable $e ) {
+            $this->assertStringContainsString('Could not delete course', $e->getMessage());
+        }
+
+        $this->assertFileExists($path);
+        $this->assertSame($file, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $file)));
+        $this->assertSame(1, (int) $this->course($course)['deleted']);
+    }
+
     public function testIsSiteHomeKey()
     {
         global $CFG;

@@ -1003,10 +1003,15 @@ class BlobUtil {
     }
 
     /**
+     * Remove a disk file only when no blob_file row still uses its hash.
+     *
+     * The hash of the bytes must match. A course purge calls this after the
+     * database transaction commits.
+     *
      * @param string $storedPath
      * @param string $sha256
      */
-    private static function unlinkUnreferencedDisk($storedPath, $sha256)
+    public static function unlinkUnreferencedDisk($storedPath, $sha256)
     {
         global $CFG, $PDOX;
 

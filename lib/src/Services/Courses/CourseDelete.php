@@ -19,7 +19,8 @@ use Tsugi\Services\Cartridge\Wipe;
  * are removed first. lti_message has no foreign key on link_id, so those
  * rows are deleted first. Minted badges have no foreign key: context_id is
  * set to NULL and the denormalized row stays. Until that purge, badge reads
- * join lti_context and do not filter deleted.
+ * join lti_context and do not filter deleted. Disk files are removed after
+ * the purge transaction commits, and only when the hash is still unused.
  */
 class CourseDelete {
 
@@ -166,7 +167,8 @@ class CourseDelete {
      * Permanently remove a course, including files and lti_message rows.
      *
      * The course must still be in the trash. The row stays locked until the
-     * files and the course row are gone, so a restore cannot land in between.
+     * database rows are gone, so a restore cannot land in between. Disk files
+     * are removed after the commit, once nothing still references their hash.
      * Settings delete does not call this. The admin Context Trash Can screen does.
      *
      * @param int $context_id
@@ -186,6 +188,7 @@ class CourseDelete {
 
         self::prepareBadges();
 
+        $disk = array();
         if ( ! $PDOX->beginTransaction() ) {
             throw new \RuntimeException('Could not lock the course.');
         }
@@ -202,7 +205,7 @@ class CourseDelete {
                 throw new \InvalidArgumentException('Course is not in the trash.');
             }
 
-            self::blobs($context_id);
+            $disk = self::blobs($context_id);
             self::badges($context_id);
             self::messages($context_id);
 
@@ -231,6 +234,10 @@ class CourseDelete {
             }
             throw $e;
         }
+
+        foreach ( $disk as $item ) {
+            BlobUtil::unlinkUnreferencedDisk($item['path'], $item['sha']);
+        }
     }
 
     /**
@@ -252,17 +259,19 @@ class CourseDelete {
     }
 
     /**
+     * Delete file rows. Disk paths are returned and removed after commit.
+     *
      * @param int $context_id
-     * @return void
+     * @return array<int, array{path:string, sha:string}>
      */
     private static function blobs($context_id) {
         global $CFG, $PDOX;
 
         if ( $PDOX->metadata("{$CFG->dbprefix}blob_file") === false ) {
-            return;
+            return array();
         }
         $rows = $PDOX->allRowsDie(
-            "SELECT file_id, file_name, contenttype, json
+            "SELECT file_id, file_name, contenttype, json, file_sha256, path, blob_id
              FROM {$CFG->dbprefix}blob_file
              WHERE context_id = :CID
                 OR link_id IN (
@@ -274,9 +283,10 @@ class CourseDelete {
             )
         );
         if ( ! is_array($rows) ) {
-            return;
+            return array();
         }
         $seen = array();
+        $disk = array();
         foreach ( $rows as $row ) {
             $file_id = (int) ($row['file_id'] ?? 0);
             if ( $file_id < 1 || isset($seen[$file_id]) ) {
@@ -290,8 +300,32 @@ class CourseDelete {
                 );
                 continue;
             }
-            BlobUtil::deleteBlob($file_id, 'admin_bypass');
+            $sha = isset($row['file_sha256']) ? (string) $row['file_sha256'] : '';
+            $path = isset($row['path']) ? (string) $row['path'] : '';
+            $blob_id = (int) ($row['blob_id'] ?? 0);
+            $count_row = $PDOX->rowDie(
+                "SELECT COUNT(*) AS count FROM {$CFG->dbprefix}blob_file
+                 WHERE file_sha256 = :SHA",
+                array(':SHA' => $sha)
+            );
+            $count = is_array($count_row) ? (int) $count_row['count'] : 0;
+            if ( $count <= 1 ) {
+                if ( $path !== '' && strlen($sha) === 64 ) {
+                    $disk[] = array('path' => $path, 'sha' => $sha);
+                }
+                if ( $blob_id > 0 ) {
+                    $PDOX->queryDie(
+                        "DELETE FROM {$CFG->dbprefix}blob_blob WHERE blob_id = :BID",
+                        array(':BID' => $blob_id)
+                    );
+                }
+            }
+            $PDOX->queryDie(
+                "DELETE FROM {$CFG->dbprefix}blob_file WHERE file_id = :FID",
+                array(':FID' => $file_id)
+            );
         }
+        return $disk;
     }
 
     /**
