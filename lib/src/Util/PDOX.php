@@ -151,7 +151,10 @@ class PDOX extends \PDO {
             $message = $e->getMessage();
             if ( $error_log ) error_log($message);
         }
-        if ( ! is_object($q) ) $q = new PDOXStatement();
+        if ( ! is_object($q) ) {
+            // PDOStatement subclasses cannot be constructed here. Their constructor is protected.
+            $q = new \stdClass();
+        }
         $q->success = $success;
         if ( self::isInsertStatement($sql) && $q->success ) $this->PDOX_LastInsertStatement = $q;
         $q->ellapsed_time = microtime(true)-$start;
@@ -255,6 +258,63 @@ class PDOX extends \PDO {
     function allRows($sql, $arr=FALSE, $error_log=TRUE) {
         $stmt = self::queryReturnError($sql, $arr, $error_log);
         if ( ! $stmt->success ) return false;
+        $rows = array();
+        while ( $row = $stmt->fetch(\PDO::FETCH_ASSOC) ) {
+            $rows[] = $row;
+        }
+        $stmt->closeCursor();
+        return $rows;
+    }
+
+    /**
+     * Same as queryDie(), but a failed query throws instead of exiting.
+     *
+     * Not finding a row is not a failure. The caller still has to fetch.
+     *
+     * @param string $sql
+     * @param array|false $arr
+     * @param bool $error_log
+     * @return \PDOStatement
+     */
+    function queryThrow($sql, $arr=FALSE, $error_log=TRUE) {
+        $stmt = self::queryReturnError($sql, $arr, $error_log);
+        if ( ! is_object($stmt) || ! $stmt->success ) {
+            $detail = (is_object($stmt) && isset($stmt->errorImplode)) ? (string) $stmt->errorImplode : 'query failed';
+            error_log('Sql Failure:'.$detail.' '.$sql);
+            throw new \RuntimeException($detail);
+        }
+        return $stmt;
+    }
+
+    /**
+     * One row, or false when the query succeeds and matches nothing.
+     *
+     * A failed query throws.
+     *
+     * @param string $sql
+     * @param array|false $arr
+     * @param bool $error_log
+     * @return array|false
+     */
+    function rowThrow($sql, $arr=FALSE, $error_log=TRUE) {
+        $stmt = $this->queryThrow($sql, $arr, $error_log);
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        $stmt->closeCursor();
+        return $row === false ? false : $row;
+    }
+
+    /**
+     * Every row. An empty result is an empty array.
+     *
+     * A failed query throws.
+     *
+     * @param string $sql
+     * @param array|false $arr
+     * @param bool $error_log
+     * @return array<int, array>
+     */
+    function allRowsThrow($sql, $arr=FALSE, $error_log=TRUE) {
+        $stmt = $this->queryThrow($sql, $arr, $error_log);
         $rows = array();
         while ( $row = $stmt->fetch(\PDO::FETCH_ASSOC) ) {
             $rows[] = $row;

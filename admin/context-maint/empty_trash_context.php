@@ -89,13 +89,20 @@ while ( $row = $stmt->fetch(\PDO::FETCH_ASSOC) ) {
         continue;
     }
 
-    $still = $PDOX->rowDie(
+    $check = $PDOX->queryReturnError(
         "SELECT context_id FROM {$p}lti_context
          WHERE context_id = :CID AND deleted = 1
            AND deleted_at IS NOT NULL
            AND deleted_at < DATE_SUB(NOW(), INTERVAL {$days} DAY)",
         array(':CID' => $context_id)
     );
+    if ( ! is_object($check) || ! $check->success ) {
+        $failed++;
+        echo("FAIL eligibility query context_id={$context_id} title={$title}\n");
+        continue;
+    }
+    $still = $check->fetch(\PDO::FETCH_ASSOC);
+    $check->closeCursor();
     if ( ! is_array($still) ) {
         echo("SKIP no longer eligible context_id={$context_id} title={$title}\n");
         continue;

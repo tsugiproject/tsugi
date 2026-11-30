@@ -193,7 +193,7 @@ class CourseDelete {
             throw new \RuntimeException('Could not lock the course.');
         }
         try {
-            $row = $PDOX->rowDie(
+            $row = $PDOX->rowThrow(
                 "SELECT context_id, deleted FROM {$CFG->dbprefix}lti_context
                  WHERE context_id = :CID".self::rowLock(),
                 array(':CID' => $context_id)
@@ -220,7 +220,7 @@ class CourseDelete {
             }
             $stmt->closeCursor();
 
-            $left = $PDOX->rowDie(
+            $left = $PDOX->rowThrow(
                 "SELECT context_id FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
                 array(':CID' => $context_id)
             );
@@ -270,7 +270,7 @@ class CourseDelete {
         if ( $PDOX->metadata("{$CFG->dbprefix}blob_file") === false ) {
             return array();
         }
-        $rows = $PDOX->allRowsDie(
+        $rows = $PDOX->allRowsThrow(
             "SELECT file_id, file_name, contenttype, json, file_sha256, path, blob_id
              FROM {$CFG->dbprefix}blob_file
              WHERE context_id = :CID
@@ -282,9 +282,6 @@ class CourseDelete {
                 ':CID2' => (int) $context_id,
             )
         );
-        if ( ! is_array($rows) ) {
-            return array();
-        }
         $seen = array();
         $disk = array();
         foreach ( $rows as $row ) {
@@ -294,7 +291,7 @@ class CourseDelete {
             }
             $seen[$file_id] = true;
             if ( Wipe::isFolderRow($row) ) {
-                $PDOX->queryDie(
+                $PDOX->queryThrow(
                     "DELETE FROM {$CFG->dbprefix}blob_file WHERE file_id = :ID",
                     array(':ID' => $file_id)
                 );
@@ -303,7 +300,7 @@ class CourseDelete {
             $sha = isset($row['file_sha256']) ? (string) $row['file_sha256'] : '';
             $path = isset($row['path']) ? (string) $row['path'] : '';
             $blob_id = (int) ($row['blob_id'] ?? 0);
-            $count_row = $PDOX->rowDie(
+            $count_row = $PDOX->rowThrow(
                 "SELECT COUNT(*) AS count FROM {$CFG->dbprefix}blob_file
                  WHERE file_sha256 = :SHA",
                 array(':SHA' => $sha)
@@ -314,13 +311,13 @@ class CourseDelete {
                     $disk[] = array('path' => $path, 'sha' => $sha);
                 }
                 if ( $blob_id > 0 ) {
-                    $PDOX->queryDie(
+                    $PDOX->queryThrow(
                         "DELETE FROM {$CFG->dbprefix}blob_blob WHERE blob_id = :BID",
                         array(':BID' => $blob_id)
                     );
                 }
             }
-            $PDOX->queryDie(
+            $PDOX->queryThrow(
                 "DELETE FROM {$CFG->dbprefix}blob_file WHERE file_id = :FID",
                 array(':FID' => $file_id)
             );

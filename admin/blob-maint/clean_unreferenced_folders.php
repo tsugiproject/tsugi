@@ -46,8 +46,9 @@ if ( ! $apply ) {
 }
 
 $stmt = $PDOX->queryReturnError(Cleanup::unreferencedFolderSql());
-if ( $stmt === false || (isset($stmt->success) && ! $stmt->success) ) {
-    die("Query failed\n");
+if ( ! is_object($stmt) || ! $stmt->success ) {
+    fwrite(STDERR, "Query failed\n");
+    exit(1);
 }
 
 $found = 0;
@@ -83,3 +84,6 @@ $stmt->closeCursor();
 $verb = $apply ? 'deleted' : 'would_delete';
 echo("# unreferenced folders found={$found} {$verb}={$deleted} failed={$failed} elapsed=".
     sprintf('%.2fs', microtime(true) - $t0)."\n");
+if ( $failed > 0 ) {
+    exit(1);
+}
