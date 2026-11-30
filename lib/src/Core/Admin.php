@@ -10,7 +10,8 @@ namespace Tsugi\Core;
  * call LTIX::session_start(). The admin gate must open a session when
  * the database is down so the passphrase and the upgrade page still
  * work. LTIX::session_start() restores the course and fills ReqScope,
- * and that path needs a database.
+ * and that path needs a database. Tsugi\Controllers\Admin::gate() loads
+ * the user after the database answers.
  */
 class Admin {
 

@@ -392,18 +392,10 @@ function tsugi_admin_upgrade_mysql_version() {
 }
 
 /**
- * Email of the person at the keyboard. Session first, then $USER.
+ * Email of the person at the keyboard.
  */
 function tsugi_admin_upgrade_session_email() {
-    global $USER;
-
-    $email = '';
-    if ( session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['email']) && is_string($_SESSION['email']) ) {
-        $email = trim($_SESSION['email']);
-    }
-    if ( $email === '' && isset($USER) && is_object($USER) && isset($USER->email) && is_string($USER->email) ) {
-        $email = trim($USER->email);
-    }
+    $email = \Tsugi\Services\Admin\AdminService::loggedInEmail();
     if ( $email === '' ) return '';
     $email = str_replace(array("\r", "\n", "\0"), '', $email);
     if ( function_exists('mb_substr') ) return mb_substr($email, 0, 200);

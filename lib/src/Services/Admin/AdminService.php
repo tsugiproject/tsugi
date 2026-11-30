@@ -26,7 +26,7 @@ class AdminService {
     // TODO: deal with headers sent...
     public static function requireLogin() {
         global $CFG, $OUTPUT;
-        if ( $CFG->google_glient_id && ! isset($_SESSION['user_id']) ) {
+        if ( $CFG->google_client_id && ! \Tsugi\Core\ReqScope::isLoggedIn() ) {
             U::flashError('Login required');
             $OUTPUT->doRedirect(\Tsugi\Controllers\Login::loginUrl()) ;
             exit();
@@ -38,7 +38,50 @@ class AdminService {
     }
 
     /**
-     * Whether the current session email may attempt admin unlock.
+     * Email of the user loaded for this request.
+     *
+     * When the admin gate could not load a user row, this is the email it
+     * stored for this request. An empty string means there is no operator.
+     *
+     * @return string
+     */
+    public static function loggedInEmail() {
+        $scope = \Tsugi\Core\ReqScope::current();
+        if ( $scope && $scope->user && is_string($scope->user->email) ) {
+            $email = trim($scope->user->email);
+            if ( $email !== '' ) {
+                return $email;
+            }
+        }
+        $noted = \Tsugi\Core\ReqScope::get('operator_email', '');
+        if ( ! is_string($noted) ) {
+            return '';
+        }
+        return trim($noted);
+    }
+
+    /**
+     * Keep an email for this request when no user row was loaded.
+     *
+     * A loaded user email is left as it is. The admin gate calls this with
+     * the session email so the passphrase screen can still check the
+     * allowlist while the database is down.
+     *
+     * @param mixed $email
+     */
+    public static function noteOperatorEmail($email) {
+        if ( ! is_string($email) ) {
+            return;
+        }
+        $email = trim($email);
+        if ( $email === '' || self::loggedInEmail() !== '' ) {
+            return;
+        }
+        \Tsugi\Core\ReqScope::set('operator_email', $email);
+    }
+
+    /**
+     * Whether this request's email may attempt admin unlock.
      * Unset / empty $CFG->adminemails keeps legacy "any email" behavior.
      */
     public static function adminEmailAllowed() {
@@ -48,7 +91,7 @@ class AdminService {
             $allowed = array($allowed);
         }
         if ( ! is_array($allowed) || count($allowed) < 1 ) return true;
-        $email = strtolower(trim((string) U::get($_SESSION, 'email', '')));
+        $email = strtolower(trim(self::loggedInEmail()));
         if ( $email === '' ) return false;
         foreach ( $allowed as $one ) {
             if ( strtolower(trim((string) $one)) === $email ) return true;
@@ -98,8 +141,8 @@ class AdminService {
     }
 
     public static function requireAdmin() {
-        global $CFG, $OUTPUT;
-        if ( $CFG->google_glient_id && $_SESSION['admin'] != 'yes' ) {
+        global $OUTPUT;
+        if ( ! self::isAdmin() ) {
             U::flashError('Login required');
             $OUTPUT->doRedirect(\Tsugi\Controllers\Login::loginUrl()) ;
             exit();
@@ -2914,8 +2957,8 @@ class AdminService {
 
         $owner = (int) U::get($key, 'user_id');
         $created_by = null;
-        if ( \Tsugi\Core\ReqScope::isLoggedInLegacy() ) {
-            $logged_in = (int) \Tsugi\Core\ReqScope::loggedInUserIdLegacy();
+        if ( \Tsugi\Core\ReqScope::isLoggedIn() ) {
+            $logged_in = (int) \Tsugi\Core\ReqScope::loggedInUserId();
             if ( $logged_in > 0 ) $created_by = $logged_in;
         }
         if ( $created_by === null && $owner > 0 ) $created_by = $owner;
@@ -3026,8 +3069,8 @@ class AdminService {
         }
 
         $created_by = null;
-        if ( \Tsugi\Core\ReqScope::isLoggedInLegacy() ) {
-            $logged_in = (int) \Tsugi\Core\ReqScope::loggedInUserIdLegacy();
+        if ( \Tsugi\Core\ReqScope::isLoggedIn() ) {
+            $logged_in = (int) \Tsugi\Core\ReqScope::loggedInUserId();
             if ( $logged_in > 0 ) $created_by = $logged_in;
         }
         $values[':guid'] = \Tsugi\Core\Guid::uuid7();
