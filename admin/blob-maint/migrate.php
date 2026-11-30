@@ -25,7 +25,7 @@ if ( $dryrun ) {
 // Check if the destination is blob_blob or dataroot
 if ( !isset($CFG->dataroot) || U::strlen($CFG->dataroot) < 1 ) {
     echo("Migrating from blob_file to blob_blob\n");
-    $where = "path IS NULL AND blob_id IS NULL"; // Leave disk blobs alone
+    $where = "path IS NULL AND blob_id IS NULL AND (contenttype IS NULL OR contenttype <> 'inode/directory')";
 } else {
     if ( trim(shell_exec('whoami')) == 'root' ) {
         echo("Should not be run as root\n\n");
@@ -38,7 +38,8 @@ if ( !isset($CFG->dataroot) || U::strlen($CFG->dataroot) < 1 ) {
     echo("so files and folders are readable and writable by the web server.\n");
     echo("\n");
     echo("sudo -H -u www-data _command_   (or similar)\n");
-    $where = "path IS NULL";
+    // Folders are inode/directory rows with no bytes. Leave them alone.
+    $where = "path IS NULL AND (contenttype IS NULL OR contenttype <> 'inode/directory')";
 }
 
 $stmt = $PDOX->query("SELECT file_id, file_sha256, context_id

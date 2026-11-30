@@ -2,7 +2,7 @@
 
 Tsugi stores blob metadata in the database (primarily `blob_file`, and optionally `blob_blob` for legacy or DB-backed content) and stores file bytes under `$CFG->dataroot` in the usual two-level SHA-256 directory layout. Over time, the database and the filesystem can get out of sync. Cleanup is usually done in one of two directions: **top-down** (metadata and lifecycle events first) or **bottom-up** (filesystem age first).
 
-See also [README.md](README.md) for how the three stores relate, **recommended run order** (`clean_blob_file.php` → `clean_dataroot_blobs.php` → `clean_blob_blob.php`), and sample runs of those scripts.
+See also [README.md](README.md) for how the three stores relate, **recommended run order** (`clean_blob_file.php` → `clean_dataroot_blobs.php` → `clean_blob_blob.php`, plus `clean_unreferenced_folders.php` for stranded Files folders), and sample runs of those scripts. Files folders (`inode/directory`) have no bytes and are not part of the dataroot tree.
 
 To print the configured dataroot path from the same `config.php` the app uses (CLI only), `cd` into `tsugi/admin/blob-maint` and run `php show_dataroot.php`. Use it to set a shell variable, for example `DATAROOT=$(php show_dataroot.php)` (still from that directory).
 
@@ -16,7 +16,7 @@ php show_dataroot.php
 
 ## Top-down cleanup (lifecycle-driven orphans)
 
-**What happens.** Users, contexts, tenants, or links are removed or expire according to application or institutional policy. Row deletes in `lti_context`, `lti_user`, or related tables may cascade or be paired with deletes of `blob_file` rows. Any path that removes `blob_file` rows without deleting the corresponding object under `$CFG->dataroot` leaves **orphan files on disk**: bytes that no longer have a row pointing at them.
+**What happens.** Users, contexts, tenants, or links are removed or expire according to application or institutional policy. `blob_file.context_id` is `ON DELETE SET NULL`, so deleting an `lti_context` row does not delete its `blob_file` rows. `CourseDelete::purge()` (the Context Trash Can, and `admin/context-maint/empty_trash_context.php`) deletes file and folder rows first, then the course. A delete that skips that pass leaves folder rows with a null `context_id`, and can leave real file rows pointing at `blob_blob` or at a file under `$CFG->dataroot`. Removing a `blob_file` row without deleting the object under dataroot leaves an **orphan file on disk**.
 
 **Why it matters.** The canonical index for “this file should exist on disk” is `blob_file` (via `file_sha256` / `path`). If the row is gone, the file is safe to remove from a **referential** standpoint, subject to your own retention rules.
 
@@ -39,6 +39,7 @@ After removing orphan files, empty directories may remain; `clean_dataroot_blobs
 2. Run **`clean_blob_file.php`** (dry run, then **`apply`**) so `path` values match the current dataroot and dangling rows are removed — especially if you ever changed dataroot or rely on “last three path segments” remapping in serve code.
 3. Run **`clean_dataroot_blobs.php`** (dry run, then `remove`) to drop disk files with no `blob_file` reference (by `file_sha256`).
 4. Optionally run **`clean_blob_blob.php`** to remove rows in `blob_blob` that no longer have any `blob_file` pointing at them (see README for when `blob_blob` is in use).
+5. Run **`clean_unreferenced_folders.php`** (dry run, then `remove`) to drop `inode/directory` rows whose course or link is already gone. This does not touch folders that still belong to a course, including a course that is only soft-deleted.
 
 ```bash
 cd /path/to/tsugi/admin/blob-maint
@@ -48,6 +49,8 @@ php clean_dataroot_blobs.php              # dry run: disk orphans
 php clean_dataroot_blobs.php remove
 php clean_blob_blob.php                   # dry run: orphan blob_blob rows
 php clean_blob_blob.php remove            # delete those blob_blob rows
+php clean_unreferenced_folders.php        # dry run: stranded Files folders
+php clean_unreferenced_folders.php remove
 ```
 
 ---
@@ -100,6 +103,8 @@ php clean_blob_blob.php remove            # delete those blob_blob rows
 
 4. If you use **`blob_blob`**, run **`clean_blob_blob.php`** (dry run, then `remove`) for rows no longer referenced by `blob_file`.
 
+5. Run **`clean_unreferenced_folders.php`** (dry run, then `remove`) for Files folders whose course or link is already gone.
+
 ```bash
 cd /path/to/tsugi/admin/blob-maint
 php clean_blob_file.php
@@ -108,6 +113,8 @@ php clean_dataroot_blobs.php
 php clean_dataroot_blobs.php remove
 php clean_blob_blob.php
 php clean_blob_blob.php remove
+php clean_unreferenced_folders.php
+php clean_unreferenced_folders.php remove
 ```
 
 ---
@@ -116,7 +123,7 @@ php clean_blob_blob.php remove
 
 | Direction | Trigger | Filesystem | Database |
 |-----------|---------|------------|----------|
-| Top-down | Context/user/tenant expiry; `blob_file` rows removed | After **`clean_blob_file.php`**: orphans via **`clean_dataroot_blobs.php`** (files with no `blob_file` SHA match) | **`clean_blob_file.php`** first if paths may be legacy; then optional **`clean_blob_blob.php`** |
+| Top-down | Context/user/tenant expiry; `blob_file` rows removed. Prefer Context Trash Can / `empty_trash_context.php` so folders go with the course. | After **`clean_blob_file.php`**: orphans via **`clean_dataroot_blobs.php`** (files with no `blob_file` SHA match) | **`clean_blob_file.php`** first if paths may be legacy; then optional **`clean_blob_blob.php`**; **`clean_unreferenced_folders.php`** for `inode/directory` rows whose course is already gone |
 | Bottom-up | Age policy (`find` on atime **and** mtime) | Delete old files under `$CFG->dataroot` | **`clean_blob_file.php`** (drop rows for missing files, fix paths); then **`clean_dataroot_blobs.php`**; then **`clean_blob_blob.php`** if applicable |
 
 Use **top-down** when the source of truth is the LMS or Tsugi lifecycle. Use **bottom-up** when the source of truth is a fixed retention window on disk. Many production setups combine both: periodic age pruning plus regular orphan sweeps after large context purges.
@@ -131,6 +138,8 @@ php clean_dataroot_blobs.php
 php clean_dataroot_blobs.php remove
 php clean_blob_blob.php
 php clean_blob_blob.php remove
+php clean_unreferenced_folders.php
+php clean_unreferenced_folders.php remove
 ```
 
 ### Experience 2026-04-04

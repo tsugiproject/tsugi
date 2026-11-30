@@ -17,30 +17,16 @@ $OUTPUT->header();
 </head>
 <body>
 <h1>Blob cleanup</h1>
-<p>This tool removes unused blobs from the <b>blob_blob</b> table.
+<p>This tool removes unused blobs from the <b>blob_blob</b> table and
+unreferenced Files folder rows (<code>inode/directory</code> rows whose course or link is already gone).
 </p>
-<?php if ( isset($CFG->dataroot) && U::strlen($CFG->dataroot) > 0 ) { ?>
-<p>
-To remove unused files from the on-disk store, you must log in and
-run
-<pre>
-cd tsugi/admin/blob-maint
-php clean_dataroot_blobs.php
-</pre>
-since it is a long running task.
-</p>
-<?php } ?>
 <?php
 if ( U::get($_POST,'migrate') ) {
     if ( ! \Tsugi\Controllers\Tool::checkCsrf() ) {
         echo("<p>Missing or invalid CSRF token</p>\n");
     } else {
         $start = time();
-        $files = $PDOX->allRowsDie("SELECT BB.blob_id, BB.blob_sha256
-            FROM {$CFG->dbprefix}blob_blob AS BB 
-            LEFT JOIN {$CFG->dbprefix}blob_file AS BF 
-                ON BB.blob_sha256 = BF.file_sha256 AND BB.blob_id = BF.blob_id
-            WHERE BF.blob_id IS NULL LIMIT 100");
+        $files = $PDOX->allRowsDie(\Tsugi\Blob\Cleanup::orphanBlobSql(100));
 
         echo("<pre>\n");
         foreach ( $files as $row ) {
@@ -48,9 +34,7 @@ if ( U::get($_POST,'migrate') ) {
             $blob_sha256 = $row['blob_sha256'];
             if ( ! $blob_id ) continue;
 
-            $stmt = $PDOX->prepare("DELETE FROM {$CFG->dbprefix}blob_blob
-                WHERE blob_id = :ID");
-            $stmt->execute(array(':ID' => $blob_id));
+            \Tsugi\Blob\Cleanup::deleteOrphanBlob($blob_id);
 
             $note = "Unreferenced blob removed blob_id=$blob_id sha=$blob_sha256";
             error_log($note);
@@ -66,16 +50,16 @@ if ( U::get($_POST,'migrate') ) {
     }
 }
 
-$row = $PDOX->rowDie("SELECT count(BB.blob_id) AS count
-    FROM {$CFG->dbprefix}blob_blob AS BB
-    LEFT JOIN {$CFG->dbprefix}blob_file AS BF
-        ON BB.blob_sha256 = BF.file_sha256 AND BB.blob_id = BF.blob_id
-    WHERE BF.blob_id IS NULL");
+$row = $PDOX->rowDie(\Tsugi\Blob\Cleanup::orphanBlobCountSql());
 $file_count = $row ? $row['count'] : 0;
 
 ?>
 <p>Un-referenced blobs to delete: <?= $file_count ?></p>
-</p>
+<p>This screen deletes at most 100. To do more, from <code>admin/blob-maint</code>:</p>
+<pre>
+php clean_blob_blob.php
+php clean_blob_blob.php remove
+</pre>
 <?php if ( $file_count > 0 ) { ?>
 <p>
 <form method="post">
@@ -87,23 +71,74 @@ $file_count = $row ? $row['count'] : 0;
 </p>
 <?php
 }
-
-if ( ! U::get($_POST,'migrate') && $file_count > 100 ) {
 ?>
+<hr>
+<?php
+if ( U::get($_POST,'folders') ) {
+    if ( ! \Tsugi\Controllers\Tool::checkCsrf() ) {
+        echo("<p>Missing or invalid CSRF token</p>\n");
+    } else {
+        $start = time();
+        $folders = $PDOX->allRowsDie(\Tsugi\Blob\Cleanup::unreferencedFolderSql(100));
+
+        echo("<pre>\n");
+        foreach ( $folders as $row ) {
+            $file_id = (int) $row['file_id'];
+            if ( $file_id < 1 ) continue;
+            $name = isset($row['file_name']) ? $row['file_name'] : '';
+
+            if ( ! \Tsugi\Blob\Cleanup::deleteUnreferencedFolder($file_id) ) {
+                echo(htmlentities("FAIL file_id=$file_id")."\n");
+                continue;
+            }
+
+            $note = "Unreferenced folder removed file_id=$file_id name=$name";
+            error_log($note);
+            echo(htmlentities($note)."\n");
+
+            $delta = time() - $start;
+            if ( $delta > 10 ) {
+                echo("Stopped at 10 seconds ellapsed time\n");
+                break;
+            }
+        }
+        echo("</pre>\n");
+    }
+}
+
+$row = $PDOX->rowDie(\Tsugi\Blob\Cleanup::unreferencedFolderCountSql());
+$folder_count = $row ? $row['count'] : 0;
+?>
+<p>Unreferenced folder rows to delete: <?= (int) $folder_count ?></p>
 <p>
-Removing a large number of blobs is a resource intensive task
-so we only do a limited number of removals each time this tool
-is executed.  If you want to remove a large number of files
-all at once, you can log into the server
-and do the following:
-<pre>
-cd tsugi/admin/blob-maint
-php clean_blob_blob.php
-</pre>
-The <b>clean_blob_blob.php</b> tool has a dry run mode and must be
-run under the same account (UID) as the web server process so
-that the web server can read and write the
-resulting files.
+Unreferenced folder rows are <code>inode/directory</code> entries whose course or link is already gone.
+This screen deletes at most 100. To do more, from <code>admin/blob-maint</code>:
 </p>
+<pre>
+php clean_unreferenced_folders.php
+php clean_unreferenced_folders.php remove
+</pre>
+<?php if ( $folder_count > 0 ) { ?>
+<p>
+<form method="post">
+<?= \Tsugi\Controllers\Tool::csrfField() ?>
+<input type="submit" onclick="$('#myspinner2').show();return true;" name="folders" value="Delete unreferenced folders"/>
+<img id="myspinner2" src="<?= $OUTPUT->getSpinnerUrl() ?>" alt="" role="presentation" style="display:none">
+</form>
+</p>
+<?php
+}
+
+if ( isset($CFG->dataroot) && U::strlen($CFG->dataroot) > 0 ) {
+?>
+<hr>
+<p>
+Files in <code>dataroot</code> with no <code>blob_file</code> row are not deleted by the buttons above.
+That scan walks the disk and can take a long time. From <code>admin/blob-maint</code>, run <code>clean_blob_file.php</code> first, then:
+</p>
+<pre>
+php clean_dataroot_blobs.php
+php clean_dataroot_blobs.php remove
+</pre>
 <?php
 }

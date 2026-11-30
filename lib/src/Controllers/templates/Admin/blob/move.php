@@ -31,8 +31,10 @@ blob_blob table (single-instance).
 </p>
 <?php } ?>
 <?php
-$where = "path IS NULL AND blob_id IS NULL"; // Leave disk blobs alone
-if ( $todisk ) $where = "path IS NULL";
+// Folders are inode/directory rows with no bytes. Leave them alone.
+$not_folder = "(contenttype IS NULL OR contenttype <> 'inode/directory')";
+$where = "path IS NULL AND blob_id IS NULL AND $not_folder"; // Leave disk blobs alone
+if ( $todisk ) $where = "path IS NULL AND $not_folder";
 
 if ( U::get($_POST,'migrate') ) {
     if ( ! \Tsugi\Controllers\Tool::checkCsrf() ) {

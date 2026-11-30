@@ -44,6 +44,7 @@ class Admin extends Tool {
         Admin\Badges::routes($app);
         Admin\Catalog::routes($app);
         Admin\Context::routes($app);
+        Admin\Trash::routes($app);
         Admin\Expire::routes($app);
         Admin\External::routes($app);
         Admin\Install::routes($app);

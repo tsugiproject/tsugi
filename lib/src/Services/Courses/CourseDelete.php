@@ -12,12 +12,14 @@ use Tsugi\Services\Cartridge\Wipe;
  * delete() only sets lti_context.deleted and deleted_at. It does not remove
  * blob_file rows, lti_message rows, or badge rows.
  *
- * purge() is the later admin hard delete. Keep it. Child tables with
- * ON DELETE CASCADE go away with the context row. blob_file is ON DELETE
- * SET NULL, so file bytes are removed first. lti_message has no foreign key
- * on link_id, so those rows are deleted first. Minted badges have no foreign
- * key: context_id is set to NULL and the denormalized row stays. Until that
- * purge, badge reads join lti_context and do not filter deleted.
+ * restore() clears that flag. The admin Context Trash Can screen calls it.
+ *
+ * purge() is the admin hard delete. Child tables with ON DELETE CASCADE go
+ * away with the context row. blob_file is ON DELETE SET NULL, so file bytes
+ * are removed first. lti_message has no foreign key on link_id, so those
+ * rows are deleted first. Minted badges have no foreign key: context_id is
+ * set to NULL and the denormalized row stays. Until that purge, badge reads
+ * join lti_context and do not filter deleted.
  */
 class CourseDelete {
 
@@ -74,9 +76,84 @@ class CourseDelete {
     }
 
     /**
+     * True for the Google site-login course. That course is not purged.
+     *
+     * @param mixed $context_key
+     * @return bool
+     */
+    public static function isSiteHomeKey($context_key) {
+        global $CFG;
+        if ( ! is_string($context_key) || $context_key === '' ) {
+            return false;
+        }
+        if ( ! is_object($CFG) || ! method_exists($CFG, 'hasSiteContextTitle') || ! $CFG->hasSiteContextTitle() ) {
+            return false;
+        }
+        $title = isset($CFG->context_title) ? (string) $CFG->context_title : '';
+        if ( $title === '' ) {
+            return false;
+        }
+        $expected = 'course:'.md5($title);
+        if ( strlen($context_key) !== strlen($expected) ) {
+            return false;
+        }
+        return hash_equals($expected, $context_key);
+    }
+
+    /**
+     * Put a soft-deleted course back on the normal lists.
+     *
+     * @param int $context_id
+     * @return void
+     */
+    public static function restore($context_id) {
+        global $CFG, $PDOX;
+
+        $context_id = (int) $context_id;
+        if ( $context_id < 1 ) {
+            throw new \InvalidArgumentException('A course is required.');
+        }
+        LTIX::getConnection();
+        if ( ! isset($PDOX) || ! is_object($PDOX) ) {
+            throw new \RuntimeException('Database is not available.');
+        }
+
+        $row = $PDOX->rowDie(
+            "SELECT context_id, deleted FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
+            array(':CID' => $context_id)
+        );
+        if ( ! is_array($row) ) {
+            throw new \InvalidArgumentException('Course not found.');
+        }
+        if ( (int) ($row['deleted'] ?? 0) !== 1 ) {
+            throw new \InvalidArgumentException('Course is not in the trash.');
+        }
+
+        $stmt = $PDOX->queryReturnError(
+            "UPDATE {$CFG->dbprefix}lti_context
+             SET deleted = 0, deleted_at = NULL, updated_at = NOW()
+             WHERE context_id = :CID AND deleted = 1",
+            array(':CID' => $context_id)
+        );
+        if ( ! $stmt->success ) {
+            $detail = isset($stmt->errorImplode) ? (string) $stmt->errorImplode : 'restore failed';
+            throw new \RuntimeException('Could not restore course: '.$detail);
+        }
+        $stmt->closeCursor();
+
+        $left = $PDOX->rowDie(
+            "SELECT deleted, deleted_at FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
+            array(':CID' => $context_id)
+        );
+        if ( ! is_array($left) || (int) ($left['deleted'] ?? 0) !== 0 || ! empty($left['deleted_at']) ) {
+            throw new \RuntimeException('Course was not restored.');
+        }
+    }
+
+    /**
      * Permanently remove a course, including files and lti_message rows.
      *
-     * Settings delete does not call this. A later admin screen will.
+     * Settings delete does not call this. The admin Context Trash Can screen does.
      *
      * @param int $context_id
      * @return void

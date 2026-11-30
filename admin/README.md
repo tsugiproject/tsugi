@@ -13,6 +13,7 @@ These directories hold command-line maintenance scripts. Their names do not matc
 | Folder | Shell scripts | Screen |
 | --- | --- | --- |
 | `blob-maint/` | Blob cleanup and migration. See `blob-maint/README.md`. | `/admin/blob_status`, `/admin/blob_move`, `/admin/blob_clean` |
+| `context-maint/` | Purge soft-deleted contexts. See `context-maint/README.md`. | `/admin/trash/` |
 | `expire-maint/` | PII and login expiry batches. See `expire-maint/README.md`. | `/admin/expire/` |
 | `install/` | `php admin/install/update.php` updates installed modules. | `/admin/modules/` |
 
