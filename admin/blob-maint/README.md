@@ -46,7 +46,7 @@ Migration skips `inode/directory`. `admin/blob-maint/migrate.php` and the Blob
 Migration screen leave those rows out, and `BlobUtil::blob2file()` returns without
 writing a file if one is handed to it.
 
-A `blob_file` row is unreferenced when its course or its link is already gone.
+A `blob_file` row is unreferenced when its course is gone, or when it names a link and that link is gone. A file with no link stays while its course exists.
 Deleting an `lti_context` row sets `blob_file.context_id` to NULL and does not
 remove the file row. `CourseDelete::purge()` deletes the course's file rows
 first, so a purge does not leave them behind. A delete that skips purge strands
@@ -77,7 +77,7 @@ Run these from `tsugi/admin/blob-maint` when reconciling the database with `$CFG
 
 1. **`clean_blob_file.php`** — Dry run first, then **`apply`** (or **`remove`** / **`fix`**, same thing) when you are satisfied. This updates legacy absolute `path` values to the current dataroot, deletes `blob_file` rows whose file cannot be resolved on disk, and is the step that gives you a “clean bill of health” for path metadata.
 
-2. **`clean_unreferenced.php`** — Dry run, then **`remove`**. Removes `blob_file` rows whose course or link is gone, including ordinary files that still point at `blob_blob` or disk. A Public Files file stays. This does not delete the bytes.
+2. **`clean_unreferenced.php`** — Dry run, then **`remove`**. Removes `blob_file` rows whose course is gone, or that name a link which is gone, including ordinary files that still point at `blob_blob` or disk. A file with no link stays while its course exists. A Public Files file stays, including a nested `Public/Sub` folder. This does not delete the bytes.
 
 3. **`clean_dataroot_blobs.php`** — After steps 1 and 2. It walks the dataroot tree and removes **files** that have no matching `blob_file` row (by `file_sha256`). If any `blob_file.path` is still an absolute path **outside** the current `$CFG->dataroot`, the script **refuses to run** and tells you to fix the database with `clean_blob_file.php` first — otherwise you risk deleting bytes that are still referenced via old path prefixes while the SHA lookup misses them.
 

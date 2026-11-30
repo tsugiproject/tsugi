@@ -235,8 +235,10 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
 
         $dry = CourseDelete::purgeKey(7, false);
         $this->assertSame(2, $dry['users_found']);
-        $this->assertSame(2, $dry['users_deleted']);
+        $this->assertSame(1, $dry['users_deleted']);
         $this->assertSame(0, $dry['users_failed']);
+        $this->assertContains('USER user_id='.$jane.' name=Jane', $dry['lines']);
+        $this->assertContains('SKIP user still owns a course user_id='.$owner.' context_id='.$other.' name=Owner', $dry['lines']);
         $this->assertSame('Jane', $this->scalar('SELECT displayname FROM lti_user WHERE user_id = :ID', array(':ID' => $jane)));
 
         $done = CourseDelete::purgeKey(7, true);

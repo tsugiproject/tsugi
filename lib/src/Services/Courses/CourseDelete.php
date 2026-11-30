@@ -47,7 +47,7 @@ class CourseDelete {
             throw new \RuntimeException('Database is not available.');
         }
 
-        $row = $PDOX->rowDie(
+        $row = $PDOX->rowThrow(
             "SELECT context_id, deleted FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
             array(':CID' => $context_id)
         );
@@ -70,7 +70,7 @@ class CourseDelete {
         }
         $stmt->closeCursor();
 
-        $left = $PDOX->rowDie(
+        $left = $PDOX->rowThrow(
             "SELECT deleted, deleted_at FROM {$CFG->dbprefix}lti_context WHERE context_id = :CID",
             array(':CID' => $context_id)
         );
@@ -570,16 +570,18 @@ class CourseDelete {
             }
             $name = str_replace(array("\r", "\n"), ' ', $name);
             if ( ! $apply ) {
+                $owns = $checkOwner ? self::userKeepsACourse($user_id, $key_id, false) : false;
+                if ( is_array($owns) ) {
+                    $lines[] = "SKIP user still owns a course user_id={$user_id} context_id=".(int) $owns['context_id']." name={$name}";
+                    continue;
+                }
                 $deleted++;
                 $lines[] = "USER user_id={$user_id} name={$name}";
                 continue;
             }
             try {
                 if ( $checkOwner ) {
-                    $owns = $PDOX->rowThrow(
-                        "SELECT context_id FROM {$context} WHERE user_id = :UID",
-                        array(':UID' => $user_id)
-                    );
+                    $owns = self::userKeepsACourse($user_id, $key_id, true);
                     if ( is_array($owns) ) {
                         $failed++;
                         $lines[] = "SKIP user still owns a course user_id={$user_id} context_id=".(int) $owns['context_id']." name={$name}";
@@ -605,5 +607,42 @@ class CourseDelete {
             }
         }
         return array('found' => $found, 'deleted' => $deleted, 'failed' => $failed);
+    }
+
+    /**
+     * A course this user would still own after the key's courses are purged.
+     *
+     * On a dry run those courses are still in the table. A course on this key
+     * is going away unless it is the site home. Any other course stays.
+     *
+     * @param int $user_id
+     * @param int $key_id
+     * @param bool $apply
+     * @return array|false
+     */
+    private static function userKeepsACourse($user_id, $key_id, $apply) {
+        global $CFG, $PDOX;
+
+        $context = "{$CFG->dbprefix}lti_context";
+        if ( $apply ) {
+            $owns = $PDOX->rowThrow(
+                "SELECT context_id FROM {$context} WHERE user_id = :UID",
+                array(':UID' => (int) $user_id)
+            );
+            return is_array($owns) ? $owns : false;
+        }
+        $rows = $PDOX->allRowsThrow(
+            "SELECT context_id, key_id, context_key FROM {$context} WHERE user_id = :UID",
+            array(':UID' => (int) $user_id)
+        );
+        foreach ( $rows as $course ) {
+            $sameKey = (int) ($course['key_id'] ?? 0) === (int) $key_id;
+            $home = self::isSiteHomeKey(isset($course['context_key']) ? $course['context_key'] : '');
+            if ( $sameKey && ! $home ) {
+                continue;
+            }
+            return $course;
+        }
+        return false;
     }
 }

@@ -3,7 +3,7 @@
 namespace Tsugi\Blob;
 
 /**
- * Orphan blob_blob rows and blob_file rows whose course or link is gone.
+ * Orphan blob_blob rows and blob_file rows whose course or named link is gone.
  *
  * The admin Blob cleanup screen and the blob-maint scripts share these
  * statements. Listing is the dry run. The delete methods are the real remove.
@@ -44,11 +44,13 @@ class Cleanup
     }
 
     /**
-     * blob_file rows whose course or link no longer exists.
+     * blob_file rows whose course is gone, or whose named link is gone.
      *
-     * A row stays when both its course and its link still exist, including a
-     * course in the trash. A file in the Public Files folder also stays: its
-     * URL is resolved from the blob_file row after the course is gone.
+     * A row with a null link_id stays while its course exists. Access still
+     * serves those course-scoped files. A row stays when both its course and
+     * its named link still exist, including a course in the trash. A file in
+     * the Public Files folder also stays: its URL is resolved from the
+     * blob_file row after the course is gone.
      *
      * @param int $limit 0 means every row
      * @return string
@@ -120,22 +122,24 @@ class Cleanup
     }
 
     /**
-     * Course or link is gone, and the row is not a public Files URL.
+     * Course is gone, or a named link is gone, and the row is not a public Files URL.
+     *
+     * A null link_id is not a missing link. JSON_EXTRACT decodes Public\/Sub
+     * the same way json_encode stored it.
      *
      * @return string
      */
     private static function unreferencedWhere()
     {
-        return "(C.context_id IS NULL OR L.link_id IS NULL)
+        $folder = "IFNULL(JSON_UNQUOTE(JSON_EXTRACT(BF.json, '$.folder')), '')";
+        return "(C.context_id IS NULL OR (BF.link_id IS NOT NULL AND L.link_id IS NULL))
             AND (
                 IFNULL(BF.backref, '') <> 'files'
                 OR IFNULL(BF.contenttype, '') = 'inode/directory'
                 OR BF.json IS NULL
                 OR (
-                    BF.json NOT LIKE '%\"folder\":\"Public\"}%'
-                    AND BF.json NOT LIKE '%\"folder\":\"Public/%'
-                    AND BF.json NOT LIKE '%\"folder\": \"Public\"}%'
-                    AND BF.json NOT LIKE '%\"folder\": \"Public/%'
+                    {$folder} <> 'Public'
+                    AND {$folder} NOT LIKE 'Public/%'
                 )
             )";
     }

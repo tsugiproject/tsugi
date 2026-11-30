@@ -52,7 +52,7 @@ if ( U::get($_POST,'migrate') ) {
             $context_id = $row['context_id'];
             if ( ! $id ) continue;
             $key = BlobUtil::contextLaunchKey($context_id);
-            if ( BlobUtil::isTestKey($key) ) {
+            if ( $todisk && BlobUtil::isTestKey($key) ) {
                 echo("File stays in blob_blob file_id=$id key=".htmlentities((string) $key)."\n");
                 continue;
             }

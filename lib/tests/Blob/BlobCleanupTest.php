@@ -67,6 +67,13 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
             $doomed, $doomedLink, hash('sha256', 'public-bytes'), $publicBlob,
             'handout.pdf', 'application/pdf', '{"kind":"file","folder":"Public"}', 'files'
         );
+        $nestedBlob = $this->insertBlob(hash('sha256', 'nested-public'), 'nested-public');
+        $nestedFile = $this->insertFile(
+            $doomed, $doomedLink, hash('sha256', 'nested-public'), $nestedBlob,
+            'notes.pdf', 'application/pdf', json_encode(array('kind' => 'file', 'folder' => 'Public/Sub')), 'files'
+        );
+        $courseWide = $this->insertFile($keeper, null, hash('sha256', 'course-wide'), null, 'course-wide.txt', 'text/plain');
+        $dangling = $this->insertFile($keeper, 99999, hash('sha256', 'dangling-link'), null, 'dangling.txt', 'text/plain');
 
         $this->exec('DELETE FROM lti_context WHERE context_id = :CID', array(':CID' => $doomed));
 
@@ -82,7 +89,8 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
             $names[] = $row['file_name'];
         }
         sort($names);
-        $this->assertSame(array('Student', 'lectures', 'only.txt', 'shared.txt'), $names);
+        $this->assertSame(array('Student', 'dangling.txt', 'lectures', 'only.txt', 'shared.txt'), $names);
+        $this->assertSame($courseWide, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $courseWide)));
         $this->assertSame(0, $this->countRows(Cleanup::orphanBlobCountSql()));
         $this->assertSame($student, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $student)));
         $this->assertSame($lectures, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $lectures)));
@@ -97,6 +105,11 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
         $this->assertFalse(Cleanup::deleteUnreferenced($publicFile));
         $this->assertSame($publicFile, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $publicFile)));
         $this->assertSame('public-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $publicBlob)));
+        $this->assertFalse(Cleanup::deleteUnreferenced($nestedFile));
+        $this->assertSame($nestedFile, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $nestedFile)));
+        $this->assertSame('nested-public', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $nestedBlob)));
+        $this->assertFalse(Cleanup::deleteUnreferenced($courseWide));
+        $this->assertTrue(Cleanup::deleteUnreferenced($dangling));
 
         $this->assertTrue(Cleanup::deleteUnreferenced($lectures));
         $this->assertFalse($this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $lectures)));
@@ -134,22 +147,28 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
      */
     public function sqlitePatch($pdo, $sql)
     {
+        $sql = preg_replace(
+            '/JSON_UNQUOTE\(JSON_EXTRACT\(([^)]+)\)\)/',
+            'json_extract($1)',
+            $sql
+        );
         if ( preg_match('/DELETE\s+BF\s+FROM/i', $sql) ) {
             return "DELETE FROM blob_file
                 WHERE file_id = :FID
                   AND (
                     NOT EXISTS (SELECT 1 FROM lti_context AS C WHERE C.context_id = blob_file.context_id)
-                    OR NOT EXISTS (SELECT 1 FROM lti_link AS L WHERE L.link_id = blob_file.link_id)
+                    OR (
+                      blob_file.link_id IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM lti_link AS L WHERE L.link_id = blob_file.link_id)
+                    )
                   )
                   AND (
                     IFNULL(backref, '') <> 'files'
                     OR IFNULL(contenttype, '') = 'inode/directory'
                     OR json IS NULL
                     OR (
-                      json NOT LIKE '%\"folder\":\"Public\"}%'
-                      AND json NOT LIKE '%\"folder\":\"Public/%'
-                      AND json NOT LIKE '%\"folder\": \"Public\"}%'
-                      AND json NOT LIKE '%\"folder\": \"Public/%'
+                      IFNULL(json_extract(json, '$.folder'), '') <> 'Public'
+                      AND IFNULL(json_extract(json, '$.folder'), '') NOT LIKE 'Public/%'
                     )
                   )";
         }
