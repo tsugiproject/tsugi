@@ -4,7 +4,7 @@ use \Tsugi\Util\U;
 use \Tsugi\Core\LTIX;
 use \Tsugi\Blob\BlobUtil;
 
-require_once("../../config.php");
+require_once __DIR__ . '/../../config.php';
 
 if ( ! U::isCli() ) die('Must be command line');
 
@@ -88,4 +88,13 @@ while ( $row = $stmt->fetch(PDO::FETCH_ASSOC) ) {
 
 echo("# blobs checked=$checked moved=$blob_moved stayed=$stayed elapsed=" .
     sprintf('%.2fs', microtime(true) - $t0) . "\n");
+
+$legacy = BlobUtil::dropLegacyContentColumn( ! $dryrun );
+if ( $legacy === 'dropped' ) {
+    echo("Dropped blob_file.content; every value was null\n");
+} else if ( $legacy === 'ready' ) {
+    echo("Would drop blob_file.content; every value is null\n");
+} else if ( $legacy === 'kept' ) {
+    echo("Left blob_file.content in place; non-null rows remain\n");
+}
 
