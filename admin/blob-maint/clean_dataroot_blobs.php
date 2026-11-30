@@ -30,7 +30,6 @@
 
 use \Tsugi\Util\U;
 use \Tsugi\Core\LTIX;
-use \Tsugi\Blob\BlobUtil;
 
 require_once("../../config.php");
 
@@ -141,18 +140,14 @@ function scanFolder($directory, $top) {
                 echo("Skipping folder $file\n");
             }
         } else {
-            $base = basename($file);
-            if ( substr($base, -5) === '.lock' ) {
-                continue;
-            }
             $fcount++;
             $fscan++;
-            if ( ! preg_match('/^[0-9a-f]+$/', $base) ) {
+            if ( ! preg_match('/^[0-9a-f]+$/', basename($file)) ) {
                 echo("Skipping file $file\n");
                 $fskip++;
                 continue;
             }
-            $sha_256 = $base;
+            $sha_256 = basename($file);
             $stmt = $PDOX->prepare("SELECT file_sha256 FROM {$CFG->dbprefix}blob_file
                     WHERE file_sha256 = :SHA LIMIT 1");
             $stmt->execute(array(":SHA" => $sha_256));
@@ -164,19 +159,11 @@ function scanFolder($directory, $top) {
                 $fgood++;
                 continue;
             }
-            $mtime = @filemtime($file);
-            if ( $mtime !== false && $mtime > time() - BlobUtil::DISK_SETTLE_SECONDS ) {
-                echo("keep $file (newer than ".BlobUtil::DISK_SETTLE_SECONDS." seconds)\n");
-                $fskip++;
-                continue;
-            }
             echo("rm $file\n");
             $fdel++;
             if ( ! $dryrun ) {
-                BlobUtil::unlinkUnreferencedDisk($file, $sha_256, BlobUtil::DISK_SETTLE_SECONDS);
-                if ( ! is_file($file) ) {
-                    $fcount--;
-                }
+                unlink($file);
+                $fcount--;
             }
         }
     }

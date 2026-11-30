@@ -11,7 +11,7 @@ namespace Tsugi\Blob;
 class Cleanup
 {
     /**
-     * blob_blob rows with no blob_file pointing at the same id.
+     * blob_blob rows with no blob_file pointing at the same id and hash.
      *
      * @param int $limit 0 means every row
      * @return string
@@ -23,7 +23,7 @@ class Cleanup
         $sql = "SELECT BB.blob_id, BB.blob_sha256, BB.created_at, BB.accessed_at
             FROM {$p}blob_blob AS BB
             LEFT JOIN {$p}blob_file AS BF
-                ON BB.blob_id = BF.blob_id
+                ON BB.blob_sha256 = BF.file_sha256 AND BB.blob_id = BF.blob_id
             WHERE BF.blob_id IS NULL";
         return self::withLimit($sql, $limit);
     }
@@ -38,7 +38,7 @@ class Cleanup
         return "SELECT COUNT(BB.blob_id) AS count
             FROM {$p}blob_blob AS BB
             LEFT JOIN {$p}blob_file AS BF
-                ON BB.blob_id = BF.blob_id
+                ON BB.blob_sha256 = BF.file_sha256 AND BB.blob_id = BF.blob_id
             WHERE BF.blob_id IS NULL";
     }
 
@@ -80,53 +80,14 @@ class Cleanup
     }
 
     /**
-     * Delete one blob_blob row only when no blob_file still uses its id.
-     *
-     * A matching hash is not required. A file row that points at this id
-     * keeps the bytes even if its hash disagrees. Rows newer than 60 seconds
-     * are kept: an upload inserts blob_blob and commits it before the
-     * blob_file row exists.
-     *
      * @param int $blobId
      * @return void
      */
     public static function deleteOrphanBlob($blobId)
     {
         global $CFG, $PDOX;
-        $p = $CFG->dbprefix;
-        $stmt = $PDOX->queryReturnError(
-            "DELETE FROM {$p}blob_blob
-             WHERE blob_id = :ID
-               AND ".self::blobOldEnoughSql()."
-               AND NOT EXISTS (
-                 SELECT 1 FROM {$p}blob_file AS BF
-                 WHERE BF.blob_id = :BID
-               )",
-            array(
-                ':ID' => (int) $blobId,
-                ':BID' => (int) $blobId,
-            )
-        );
-        if ( is_object($stmt) ) {
-            $stmt->closeCursor();
-        }
-    }
-
-    /**
-     * @return string
-     */
-    private static function blobOldEnoughSql()
-    {
-        global $PDOX;
-        try {
-            if ( isset($PDOX) && is_object($PDOX)
-                && $PDOX->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite' ) {
-                return "created_at < datetime('now', '-60 seconds')";
-            }
-        } catch ( \Throwable $e ) {
-            // MySQL below.
-        }
-        return "created_at < DATE_SUB(NOW(), INTERVAL 60 SECOND)";
+        $stmt = $PDOX->prepare("DELETE FROM {$CFG->dbprefix}blob_blob WHERE blob_id = :ID");
+        $stmt->execute(array(':ID' => $blobId));
     }
 
     /**

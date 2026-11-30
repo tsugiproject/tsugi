@@ -1396,36 +1396,23 @@ class FileRepository {
         $stmt->closeCursor();
         $blob_id = ($blobRow !== false) ? (int) $blobRow['blob_id'] : null;
         $blob_name = null;
-        if ( ! $blob_id && isset($CFG->dataroot) && $CFG->dataroot ) {
+        if ( ! $blob_id ) {
             $tmp = tempnam(sys_get_temp_dir(), 'ccf');
             file_put_contents($tmp, $bytes);
-            $saved = BlobUtil::withHashLock($sha, function ($claimed) use (
-                $sha, $tmp, $context_id, $link_id, $filename, $contentType, $bytes, $folder
-            ) {
-                if ( ! $claimed ) {
-                    return null;
-                }
+            if ( isset($CFG->dataroot) && $CFG->dataroot ) {
                 $blob_folder = BlobUtil::mkdirSha256($sha);
-                if ( ! $blob_folder ) {
-                    return null;
-                }
-                $blob_name = $blob_folder.'/'.$sha;
-                if ( ! is_file($blob_name) ) {
-                    if ( ! @rename($tmp, $blob_name) ) {
-                        return null;
+                if ( $blob_folder ) {
+                    $blob_name = $blob_folder.'/'.$sha;
+                    if ( ! file_exists($blob_name) ) {
+                        if ( ! @rename($tmp, $blob_name) ) {
+                            $blob_name = null;
+                        }
+                    } else {
+                        @unlink($tmp);
                     }
-                } else if ( is_file($tmp) ) {
-                    @unlink($tmp);
                 }
-                return self::finishImport(
-                    $context_id, $link_id, $sha, $filename, $contentType,
-                    $blob_name, null, $folder, strlen($bytes)
-                );
-            });
-            if ( is_array($saved) ) {
-                return $saved;
             }
-            if ( is_file($tmp) ) {
+            if ( ! $blob_id && ! $blob_name ) {
                 $fp = fopen($tmp, 'rb');
                 $ins = $PDOX->prepare(
                     "INSERT INTO {$CFG->dbprefix}blob_blob (blob_sha256, content, created_at) VALUES (?, ?, NOW())"
@@ -1438,45 +1425,10 @@ class FileRepository {
                 $PDOX->commit();
                 @fclose($fp);
                 @unlink($tmp);
+            } else if ( file_exists($tmp) ) {
+                @unlink($tmp);
             }
-        } else if ( ! $blob_id ) {
-            $tmp = tempnam(sys_get_temp_dir(), 'ccf');
-            file_put_contents($tmp, $bytes);
-            $fp = fopen($tmp, 'rb');
-            $ins = $PDOX->prepare(
-                "INSERT INTO {$CFG->dbprefix}blob_blob (blob_sha256, content, created_at) VALUES (?, ?, NOW())"
-            );
-            $ins->bindParam(1, $sha);
-            $ins->bindParam(2, $fp, \PDO::PARAM_LOB);
-            $PDOX->beginTransaction();
-            $ins->execute();
-            $blob_id = (int) $PDOX->lastInsertId();
-            $PDOX->commit();
-            @fclose($fp);
-            @unlink($tmp);
         }
-
-        return self::finishImport(
-            $context_id, $link_id, $sha, $filename, $contentType,
-            $blob_name, $blob_id, $folder, strlen($bytes)
-        );
-    }
-
-    /**
-     * @param int $context_id
-     * @param int $link_id
-     * @param string $sha
-     * @param string $filename
-     * @param string $contentType
-     * @param string|null $path
-     * @param int|null $blob_id
-     * @param string $folder
-     * @param int $bytelen
-     * @return array{file_id:int,sha256:string,filename:string,href:string}
-     */
-    private static function finishImport($context_id, $link_id, $sha, $filename, $contentType, $path, $blob_id, $folder, $bytelen)
-    {
-        global $CFG, $PDOX;
 
         $PDOX->queryDie(
             "INSERT INTO {$CFG->dbprefix}blob_file
@@ -1489,13 +1441,13 @@ class FileRepository {
                 ':SHA' => $sha,
                 ':NAME' => $filename,
                 ':TYPE' => $contentType,
-                ':PATH' => $path,
+                ':PATH' => $blob_name,
                 ':BACKREF' => self::BACKREF,
                 ':BID' => $blob_id,
             )
         );
         $file_id = (int) $PDOX->lastInsertId();
-        self::tagFileRow($file_id, $folder, $bytelen, $context_id);
+        self::tagFileRow($file_id, $folder, strlen($bytes), $context_id);
         $href = self::downloadHrefForSha256($sha);
         return array(
             'file_id' => $file_id,

@@ -8,22 +8,6 @@ use \Tsugi\UI\Output;
 class BlobUtil {
 
     /**
-     * How long a new hash file is left alone by the dataroot scan.
-     *
-     * An upload writes the file before it inserts blob_file. A crash in
-     * that gap leaves an unreferenced file. The scan keeps it until this
-     * many seconds have passed. Course purge does not use this delay.
-     */
-    const DISK_SETTLE_SECONDS = 60;
-
-    /**
-     * SHA-256 values whose disk lock this process currently holds.
-     *
-     * @var array<string, bool>
-     */
-    private static $heldHashLocks = array();
-
-    /**
      * Check to see if the $_POST is completely broken in file upload
      * Sometimes, if the maxUpload_SIZE is exceeded, it deletes all of $_POST
      * and we lose our session.
@@ -537,26 +521,19 @@ class BlobUtil {
                 $blob_id = $row['blob_id']+0;  // Make sure the id is an integer
             }
 
-            // Don't store test_key (i.e. 12345) as new blobs on disk.
-            // The lock is held through the blob_file insert so a purge or
-            // dataroot scan cannot unlink a file this upload is about to use.
+            // Don't store test_key (i.e. 12345) as new blobs on disk
             if (! $test_key && ! $blob_id && isset($CFG->dataroot) && $CFG->dataroot ) {
-                $placed = self::withHashLock($sha256, function ($claimed) use ($FILE_DESCRIPTOR, $filename, $sha256, $backref) {
-                    $blob_name = self::placeUploadOnDisk($FILE_DESCRIPTOR['tmp_name'], $sha256, $filename, true);
-                    if ( ! is_string($blob_name) || $blob_name === '' ) {
-                        return false;
+                $blob_folder = BlobUtil::mkdirSha256($sha256);
+                if ( $blob_folder ) {
+                    $blob_name =  $blob_folder . '/' . $sha256;
+                    if ( file_exists( $blob_name ) ) {
+                        error_log("Already had file on disk $filename => $blob_name");
+                    } else { // Put the file into the blob space if we can
+                        if ( ! (move_uploaded_file($FILE_DESCRIPTOR['tmp_name'],$blob_name))) {
+                            error_log("Move fail $filename to $blob_name ");
+                            $blob_name = null;
+                        }
                     }
-                    return self::insertBlobFileRow(
-                        $sha256,
-                        $filename,
-                        $FILE_DESCRIPTOR['type'],
-                        $blob_name,
-                        $backref,
-                        null
-                    );
-                });
-                if ( is_int($placed) && $placed > 0 ) {
-                    return array($placed, $sha256);
                 }
             }
 
@@ -668,24 +645,19 @@ class BlobUtil {
                 $blob_id = $row['blob_id']+0;  // Make sure the id is an integer
             }
 
-            // The lock is held through the blob_file insert. See uploadFileToBlob.
+            // Don't store test_key (i.e. 12345) as new blobs on disk
             if (! $test_key && ! $blob_id && isset($CFG->dataroot) && $CFG->dataroot ) {
-                $placed = self::withHashLock($sha256, function ($claimed) use ($filename, $content_type, $sha256, $backref) {
-                    $blob_name = self::placeUploadOnDisk($filename, $sha256, $filename, false);
-                    if ( ! is_string($blob_name) || $blob_name === '' ) {
-                        return false;
+                $blob_folder = BlobUtil::mkdirSha256($sha256);
+                if ( $blob_folder ) {
+                    $blob_name =  $blob_folder . '/' . $sha256;
+                    if ( file_exists( $blob_name ) ) {
+                        error_log("Already had file on disk $filename => $blob_name");
+                    } else { // Put the file into the blob space if we can
+                        if ( ! (rename($filename,$blob_name))) {
+                            error_log("Move fail $filename to $blob_name ");
+                            $blob_name = null;
+                        }
                     }
-                    return self::insertBlobFileRow(
-                        $sha256,
-                        $filename,
-                        $content_type,
-                        $blob_name,
-                        $backref,
-                        null
-                    );
-                });
-                if ( is_int($placed) && $placed > 0 ) {
-                    return $placed;
                 }
             }
 
@@ -789,17 +761,8 @@ class BlobUtil {
             $driver = '';
         }
 
-        $dropDisk = false;
-        $oldPath = '';
-        $oldSha = '';
-        $stored = self::withHashLock($sha256, function ($claimed) use (
-            $file_id, $sourcePath, $sha256, $bytelen, $driver, $context_id,
-            &$dropDisk, &$oldPath, &$oldSha
-        ) {
-            global $CFG, $PDOX;
-
-            $PDOX->beginTransaction();
-            try {
+        $PDOX->beginTransaction();
+        try {
             $lock = ($driver === 'mysql') ? ' FOR UPDATE' : '';
             $file_row = $PDOX->rowDie(
                 "SELECT * FROM {$CFG->dbprefix}blob_file
@@ -850,6 +813,7 @@ class BlobUtil {
                 )
             );
 
+            $dropDisk = false;
             if ( $oldSha !== '' ) {
                 $count_row = $PDOX->rowDie(
                     "SELECT COUNT(*) AS count FROM {$CFG->dbprefix}blob_file
@@ -869,20 +833,18 @@ class BlobUtil {
                 }
             }
             $PDOX->commit();
-            return true;
-            } catch (\Throwable $e) {
-                if ( $PDOX->inTransaction() ) {
-                    $PDOX->rollBack();
-                }
-                error_log('replaceStoredFile '.$e->getMessage());
-                return 'Could not store the replacement file';
+        } catch (\Throwable $e) {
+            if ( $PDOX->inTransaction() ) {
+                $PDOX->rollBack();
             }
-        });
-
-        if ( $stored === true && $dropDisk ) {
-            self::unlinkUnreferencedDisk($oldPath, $oldSha, 0);
+            error_log('replaceStoredFile '.$e->getMessage());
+            return 'Could not store the replacement file';
         }
-        return $stored;
+
+        if ( $dropDisk ) {
+            self::unlinkUnreferencedDisk($oldPath, $oldSha);
+        }
+        return true;
     }
 
     /**
@@ -944,9 +906,6 @@ class BlobUtil {
      */
     private static function copyToContentPath($sourcePath, $sha256)
     {
-        if ( ! self::diskClaimed($sha256) ) {
-            return null;
-        }
         $blob_folder = self::mkdirSha256($sha256);
         if ( ! $blob_folder ) {
             return null;
@@ -1044,93 +1003,15 @@ class BlobUtil {
     }
 
     /**
-     * Hold the per-hash disk lock while $fn runs.
-     *
-     * Upload, replace, purge, and the dataroot scan share this lock. The
-     * callback receives true when the lock is held. False means dataroot
-     * is not in use, or the lock could not be taken: do not write a hash file.
-     *
-     * @param string $sha256
-     * @param callable $fn function (bool $claimed): mixed
-     * @return mixed
-     */
-    public static function withHashLock($sha256, callable $fn)
-    {
-        $lock = self::acquireHashLock($sha256);
-        try {
-            return $fn(is_resource($lock));
-        } finally {
-            if ( is_resource($lock) ) {
-                self::releaseHashLock($lock, $sha256);
-            }
-        }
-    }
-
-    /**
      * Remove a disk file only when no blob_file row still uses its hash.
      *
-     * The hash of the bytes must match, and this holds the same lock an
-     * upload holds until its blob_file row exists. $minAgeSeconds keeps a
-     * file whose mtime is newer than that. Pass 0 from course purge. The
-     * dataroot scan passes DISK_SETTLE_SECONDS.
+     * The hash of the bytes must match. A course purge calls this after the
+     * database transaction commits.
      *
      * @param string $storedPath
      * @param string $sha256
-     * @param int $minAgeSeconds
      */
-    public static function unlinkUnreferencedDisk($storedPath, $sha256, $minAgeSeconds = 0)
-    {
-        global $CFG, $PDOX;
-
-        $lock = self::acquireHashLock($sha256);
-        if ( isset($CFG->dataroot) && $CFG->dataroot && ! is_resource($lock) ) {
-            return;
-        }
-        $removed = false;
-        try {
-            if ( self::shaIsReferenced($sha256) ) {
-                return;
-            }
-            $disk = self::resolveDiskBlobPath($storedPath);
-            if ( $disk === false || ! is_file($disk) ) {
-                return;
-            }
-            $minAgeSeconds = (int) $minAgeSeconds;
-            if ( $minAgeSeconds > 0 ) {
-                $mtime = @filemtime($disk);
-                if ( $mtime === false || $mtime > time() - $minAgeSeconds ) {
-                    return;
-                }
-            }
-            $hash = @hash_file('sha256', $disk);
-            if ( ! is_string($hash) || ! hash_equals($sha256, $hash) ) {
-                error_log("Refusing to unlink $disk");
-                return;
-            }
-            if ( self::shaIsReferenced($sha256) ) {
-                return;
-            }
-            if ( ! @unlink($disk) ) {
-                error_log("Unlink failed: $disk");
-            } else {
-                $removed = true;
-            }
-        } finally {
-            if ( is_resource($lock) ) {
-                self::releaseHashLock($lock, $sha256);
-            }
-        }
-        if ( $removed && isset($CFG->dataroot) && $CFG->dataroot ) {
-            $folder = self::getBlobFolder($sha256, $CFG->dataroot);
-            @unlink($folder.'/'.$sha256.'.lock');
-        }
-    }
-
-    /**
-     * @param string $sha256
-     * @return bool
-     */
-    private static function shaIsReferenced($sha256)
+    public static function unlinkUnreferencedDisk($storedPath, $sha256)
     {
         global $CFG, $PDOX;
 
@@ -1139,116 +1020,21 @@ class BlobUtil {
              WHERE file_sha256 = :SHA",
             array(':SHA' => $sha256)
         );
-        return is_array($count_row) && (int) $count_row['count'] > 0;
-    }
-
-    /**
-     * @param string $source
-     * @param string $sha256
-     * @param string $label
-     * @param bool $uploaded move_uploaded_file when true, rename otherwise
-     * @return string|null
-     */
-    private static function placeUploadOnDisk($source, $sha256, $label, $uploaded)
-    {
-        if ( ! self::diskClaimed($sha256) ) {
-            return null;
+        if ( ! is_array($count_row) || (int) $count_row['count'] > 0 ) {
+            return;
         }
-        $blob_folder = self::mkdirSha256($sha256);
-        if ( ! $blob_folder ) {
-            return null;
+        $disk = self::resolveDiskBlobPath($storedPath);
+        if ( $disk === false ) {
+            return;
         }
-        $blob_name = $blob_folder.'/'.$sha256;
-        if ( is_file($blob_name) ) {
-            error_log("Already had file on disk $label => $blob_name");
-            return $blob_name;
+        $hash = @hash_file('sha256', $disk);
+        if ( ! is_string($hash) || ! hash_equals($sha256, $hash) ) {
+            error_log("Refusing to unlink $disk");
+            return;
         }
-        $moved = $uploaded
-            ? move_uploaded_file($source, $blob_name)
-            : rename($source, $blob_name);
-        if ( ! $moved ) {
-            error_log("Move fail $label to $blob_name ");
-            return null;
+        if ( ! @unlink($disk) ) {
+            error_log("Unlink failed: $disk");
         }
-        return $blob_name;
-    }
-
-    /**
-     * @param string $sha256
-     * @param string $filename
-     * @param string|null $contentType
-     * @param string|null $path
-     * @param string|null $backref
-     * @param int|null $blobId
-     * @return int
-     */
-    private static function insertBlobFileRow($sha256, $filename, $contentType, $path, $backref, $blobId)
-    {
-        global $CFG, $CONTEXT, $LINK, $PDOX;
-
-        $PDOX->queryDie("INSERT INTO {$CFG->dbprefix}blob_file
-            (context_id, link_id, file_sha256, file_name, contenttype, path, backref, blob_id, created_at)
-            VALUES (:CID, :LID, :SHA, :NAME, :TYPE, :PATH, :BACKREF, :BID, NOW())",
-        array(
-            ":CID" => $CONTEXT->id,
-            ":LID" => $LINK->id,
-            ":SHA" => $sha256,
-            ":NAME" => $filename,
-            ":TYPE" => $contentType,
-            ":PATH" => $path,
-            ":BACKREF" => $backref,
-            ":BID" => $blobId,
-        ));
-        return 0 + $PDOX->lastInsertId();
-    }
-
-    /**
-     * @param string $sha256
-     * @return resource|null|false Null when dataroot is unset. False when the lock cannot be taken.
-     */
-    private static function acquireHashLock($sha256)
-    {
-        global $CFG;
-
-        if ( ! isset($CFG->dataroot) || ! $CFG->dataroot ) {
-            return null;
-        }
-        if ( ! is_string($sha256) || strlen($sha256) < 4 ) {
-            return false;
-        }
-        $folder = self::mkdirSha256($sha256);
-        if ( ! $folder ) {
-            return false;
-        }
-        $fh = @fopen($folder.'/'.$sha256.'.lock', 'c');
-        if ( $fh === false || ! flock($fh, LOCK_EX) ) {
-            if ( is_resource($fh) ) {
-                fclose($fh);
-            }
-            return false;
-        }
-        self::$heldHashLocks[$sha256] = true;
-        return $fh;
-    }
-
-    /**
-     * @param resource $fh
-     * @param string $sha256
-     */
-    private static function releaseHashLock($fh, $sha256)
-    {
-        unset(self::$heldHashLocks[$sha256]);
-        flock($fh, LOCK_UN);
-        fclose($fh);
-    }
-
-    /**
-     * @param string $sha256
-     * @return bool
-     */
-    private static function diskClaimed($sha256)
-    {
-        return isset(self::$heldHashLocks[$sha256]);
     }
 
     /**
@@ -1312,19 +1098,32 @@ class BlobUtil {
         error_log("Count=$count blob_id=$blob_id path=$path\n");
 
         // If this is the last / only reference...
-        if ( $count <= 1 && $blob_id > 0 ) {
+        if ( $count <= 1 ) {
             error_log("Deleting file=$file_id sha=$sha256 last reference to blob_id=$blob_id path=$path\n");
-            $stmt = $PDOX->queryDie("DELETE FROM {$CFG->dbprefix}blob_blob
-                WHERE blob_id = :BID",
-                array(':BID' => $blob_id)
-            );
+            if ( U::strlen($path) > 0 ) {
+                $disk = self::resolveDiskBlobPath($path);
+                if ( $disk === false ) {
+                    error_log("File was already gone: $path");
+                } else {
+                    $retval = unlink($disk);
+                    if ( ! $retval ) {
+                        error_log("Unlink failed: $disk");
+                    }
+                }
+            }
+            if ( $blob_id > 0 ) {
+                $stmt = $PDOX->queryDie("DELETE FROM {$CFG->dbprefix}blob_blob
+                    WHERE blob_id = :BID",
+                    array(':BID' => $blob_id)
+                );
 
-            if ( $stmt->rowCount() < 1 ) {
-                error_log("Unable to delete blob_id=$blob_id");
+                if ( $stmt->rowCount() < 1 ) {
+                    error_log("Unable to delete blob_id=$blob_id");
+                }
             }
         }
 
-        // Delete the file entry, then the disk file if nothing else names it.
+        // Delete the file entry
         error_log("Deleting file=$file_id");
         $stmt = $PDOX->queryDie("DELETE FROM {$CFG->dbprefix}blob_file
             WHERE file_id = :FID",
@@ -1333,9 +1132,6 @@ class BlobUtil {
 
         if ( $stmt->rowCount() < 1 ) {
             error_log("Unable to delete file_id=$file_id");
-        }
-        if ( U::strlen($path) > 0 ) {
-            self::unlinkUnreferencedDisk($path, $sha256, 0);
         }
     }
 

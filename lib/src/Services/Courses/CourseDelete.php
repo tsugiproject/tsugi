@@ -3,7 +3,6 @@
 namespace Tsugi\Services\Courses;
 
 use Tsugi\Blob\BlobUtil;
-use Tsugi\Blob\Cleanup;
 use Tsugi\Core\LTIX;
 use Tsugi\Services\Cartridge\Wipe;
 
@@ -20,11 +19,8 @@ use Tsugi\Services\Cartridge\Wipe;
  * are removed first. lti_message has no foreign key on link_id, so those
  * rows are deleted first. Minted badges have no foreign key: context_id is
  * set to NULL and the denormalized row stays. Until that purge, badge reads
- * join lti_context and do not filter deleted. Disk files for this course are
- * removed after the commit when no other blob_file row uses that hash.
- * Purge does not leave them for a maintenance script. Unused blob_blob rows
- * are removed after the commit, and only when no blob_file still uses that
- * blob_id.
+ * join lti_context and do not filter deleted. Disk files are removed after
+ * the purge transaction commits, and only when the hash is still unused.
  */
 class CourseDelete {
 
@@ -170,22 +166,15 @@ class CourseDelete {
     /**
      * Permanently remove a course, including files and lti_message rows.
      *
-     * The course must still be in the trash, and it cannot be the site home.
-     * The row stays locked until the database rows are gone, so a restore
-     * cannot land in between. Disk files are removed after the commit when
-     * no remaining blob_file row uses that hash. Unused blob_blob rows are
-     * removed after the commit.
-     *
-     * $min_days, when set, requires deleted_at to be at least that many days
-     * ago. The check runs while the course row is locked.
-     *
+     * The course must still be in the trash. The row stays locked until the
+     * database rows are gone, so a restore cannot land in between. Disk files
+     * are removed after the commit, once nothing still references their hash.
      * Settings delete does not call this. The admin Context Trash Can screen does.
      *
      * @param int $context_id
-     * @param int|null $min_days
      * @return void
      */
-    public static function purge($context_id, $min_days = null) {
+    public static function purge($context_id) {
         global $CFG, $PDOX;
 
         $context_id = (int) $context_id;
@@ -199,13 +188,13 @@ class CourseDelete {
 
         self::prepareBadges();
 
-        $after = array('blobs' => array(), 'disk' => array());
+        $disk = array();
         if ( ! $PDOX->beginTransaction() ) {
             throw new \RuntimeException('Could not lock the course.');
         }
         try {
             $row = $PDOX->rowDie(
-                "SELECT context_id, context_key, deleted FROM {$CFG->dbprefix}lti_context
+                "SELECT context_id, deleted FROM {$CFG->dbprefix}lti_context
                  WHERE context_id = :CID".self::rowLock(),
                 array(':CID' => $context_id)
             );
@@ -215,14 +204,8 @@ class CourseDelete {
             if ( (int) ($row['deleted'] ?? 0) !== 1 ) {
                 throw new \InvalidArgumentException('Course is not in the trash.');
             }
-            if ( self::isSiteHomeKey(isset($row['context_key']) ? $row['context_key'] : '') ) {
-                throw new \InvalidArgumentException('The site home course cannot be permanently deleted.');
-            }
-            if ( $min_days !== null && ! self::deletedLongEnough($context_id, (int) $min_days) ) {
-                throw new \InvalidArgumentException('Course is not old enough to purge.');
-            }
 
-            $after = self::blobs($context_id);
+            $disk = self::blobs($context_id);
             self::badges($context_id);
             self::messages($context_id);
 
@@ -252,54 +235,9 @@ class CourseDelete {
             throw $e;
         }
 
-        foreach ( $after['disk'] as $disk ) {
-            BlobUtil::unlinkUnreferencedDisk($disk['path'], $disk['sha'], 0);
+        foreach ( $disk as $item ) {
+            BlobUtil::unlinkUnreferencedDisk($item['path'], $item['sha']);
         }
-        foreach ( $after['blobs'] as $blobId ) {
-            Cleanup::deleteOrphanBlob($blobId);
-        }
-    }
-
-    /**
-     * True when the locked course has been in the trash for $min_days.
-     *
-     * @param int $context_id
-     * @param int $min_days
-     * @return bool
-     */
-    private static function deletedLongEnough($context_id, $min_days) {
-        global $CFG, $PDOX;
-
-        $min_days = (int) $min_days;
-        if ( $min_days < 1 ) {
-            throw new \InvalidArgumentException('days must be at least 1.');
-        }
-        $row = $PDOX->rowDie(
-            "SELECT context_id FROM {$CFG->dbprefix}lti_context
-             WHERE context_id = :CID AND deleted = 1
-               AND deleted_at IS NOT NULL
-               AND deleted_at < ".self::daysAgoSql($min_days),
-            array(':CID' => (int) $context_id)
-        );
-        return is_array($row);
-    }
-
-    /**
-     * @param int $days
-     * @return string
-     */
-    private static function daysAgoSql($days) {
-        global $PDOX;
-        $days = (int) $days;
-        try {
-            if ( isset($PDOX) && is_object($PDOX)
-                && $PDOX->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite' ) {
-                return "datetime('now', '-".$days." days')";
-            }
-        } catch ( \Throwable $e ) {
-            // MySQL below.
-        }
-        return "DATE_SUB(NOW(), INTERVAL ".$days." DAY)";
     }
 
     /**
@@ -321,17 +259,16 @@ class CourseDelete {
     }
 
     /**
-     * Delete file rows. Disk paths and blob_blob ids are removed after commit.
+     * Delete file rows. Disk paths are returned and removed after commit.
      *
      * @param int $context_id
-     * @return array{blobs: array<int, int>, disk: array<int, array{path: string, sha: string}>}
+     * @return array<int, array{path:string, sha:string}>
      */
     private static function blobs($context_id) {
         global $CFG, $PDOX;
 
-        $empty = array('blobs' => array(), 'disk' => array());
         if ( $PDOX->metadata("{$CFG->dbprefix}blob_file") === false ) {
-            return $empty;
+            return array();
         }
         $rows = $PDOX->allRowsDie(
             "SELECT file_id, file_name, contenttype, json, file_sha256, path, blob_id
@@ -346,10 +283,9 @@ class CourseDelete {
             )
         );
         if ( ! is_array($rows) ) {
-            return $empty;
+            return array();
         }
         $seen = array();
-        $blobs = array();
         $disk = array();
         foreach ( $rows as $row ) {
             $file_id = (int) ($row['file_id'] ?? 0);
@@ -364,28 +300,39 @@ class CourseDelete {
                 );
                 continue;
             }
-            $blob_id = (int) ($row['blob_id'] ?? 0);
-            if ( $blob_id > 0 ) {
-                $blobs[$blob_id] = $blob_id;
-            }
-            $path = isset($row['path']) ? (string) $row['path'] : '';
             $sha = isset($row['file_sha256']) ? (string) $row['file_sha256'] : '';
-            if ( $path !== '' && $sha !== '' ) {
-                $disk[$sha] = array('path' => $path, 'sha' => $sha);
+            $path = isset($row['path']) ? (string) $row['path'] : '';
+            $blob_id = (int) ($row['blob_id'] ?? 0);
+            $count_row = $PDOX->rowDie(
+                "SELECT COUNT(*) AS count FROM {$CFG->dbprefix}blob_file
+                 WHERE file_sha256 = :SHA",
+                array(':SHA' => $sha)
+            );
+            $count = is_array($count_row) ? (int) $count_row['count'] : 0;
+            if ( $count <= 1 ) {
+                if ( $path !== '' && strlen($sha) === 64 ) {
+                    $disk[] = array('path' => $path, 'sha' => $sha);
+                }
+                if ( $blob_id > 0 ) {
+                    $PDOX->queryDie(
+                        "DELETE FROM {$CFG->dbprefix}blob_blob WHERE blob_id = :BID",
+                        array(':BID' => $blob_id)
+                    );
+                }
             }
             $PDOX->queryDie(
                 "DELETE FROM {$CFG->dbprefix}blob_file WHERE file_id = :FID",
                 array(':FID' => $file_id)
             );
         }
-        return array('blobs' => array_values($blobs), 'disk' => array_values($disk));
+        return $disk;
     }
 
     /**
-     * badges.context_id is made nullable by the database upgrade.
+     * Make context_id nullable before the purge lock.
      *
-     * Purge does not ALTER. An un-upgraded table would reject the NULL update,
-     * and ALTER would commit any open transaction.
+     * ALTER TABLE commits the current MySQL transaction, which would drop the
+     * row lock before the files are removed.
      *
      * @return void
      */
@@ -398,7 +345,14 @@ class CourseDelete {
         }
         if ( $PDOX->columnExists('context_id', $table)
             && $PDOX->columnIsNull('context_id', $table) === false ) {
-            throw new \RuntimeException('Run the database upgrade before purging a course. badges.context_id must allow NULL.');
+            $alter = $PDOX->queryReturnError(
+                "ALTER TABLE {$table} MODIFY context_id INTEGER NULL"
+            );
+            if ( ! $alter->success ) {
+                $detail = isset($alter->errorImplode) ? (string) $alter->errorImplode : 'badge alter failed';
+                throw new \RuntimeException('Could not detach course badges: '.$detail);
+            }
+            $alter->closeCursor();
         }
     }
 

@@ -619,33 +619,6 @@ class BlobInstanceTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('migrate-on-read', $this->blobContent($blobId));
     }
 
-    public function testUnlinkKeepsAYoungFileAndAFileAnotherRowStillUses()
-    {
-        $this->useDataroot();
-        $sha = hash('sha256', 'young-bytes');
-        $path = BlobUtil::withHashLock($sha, function ($claimed) use ($sha) {
-            $this->assertTrue($claimed);
-            $folder = BlobUtil::mkdirSha256($sha);
-            $path = $folder.'/'.$sha;
-            file_put_contents($path, 'young-bytes');
-            return $path;
-        });
-        BlobUtil::unlinkUnreferencedDisk($path, $sha, BlobUtil::DISK_SETTLE_SECONDS);
-        $this->assertFileExists($path);
-
-        touch($path, time() - BlobUtil::DISK_SETTLE_SECONDS - 5);
-        BlobUtil::unlinkUnreferencedDisk($path, $sha, BlobUtil::DISK_SETTLE_SECONDS);
-        $this->assertFileDoesNotExist($path);
-
-        $id = BlobUtil::uploadPathToBlob($this->writeBytes('kept-bytes'), 'text/plain');
-        $kept = $this->fileColumn($id, 'path');
-        $keptSha = $this->fileColumn($id, 'file_sha256');
-        touch($kept, time() - BlobUtil::DISK_SETTLE_SECONDS - 5);
-        BlobUtil::unlinkUnreferencedDisk($kept, $keptSha, 0);
-        $this->assertFileExists($kept);
-        $this->assertSame('kept-bytes', file_get_contents($kept));
-    }
-
     public function testPublicMethodsAreNamedInTheBlobTests()
     {
         $text = '';

@@ -100,17 +100,9 @@ while ( $row = $stmt->fetch(\PDO::FETCH_ASSOC) ) {
         continue;
     }
     try {
-        CourseDelete::purge($context_id, $days);
+        CourseDelete::purge($context_id);
         $purged++;
         echo("PURGE context_id={$context_id} deleted_at={$when} title={$title}\n");
-    } catch ( \InvalidArgumentException $e ) {
-        if ( $e->getMessage() === 'Course is not old enough to purge.' ) {
-            echo("SKIP no longer eligible context_id={$context_id} title={$title}\n");
-            continue;
-        }
-        $failed++;
-        echo("FAIL context_id={$context_id} title={$title} ".$e->getMessage()."\n");
-        error_log('empty_trash_context context_id='.$context_id.' '.$e->getMessage());
     } catch ( \Throwable $e ) {
         $failed++;
         echo("FAIL context_id={$context_id} title={$title} ".$e->getMessage()."\n");

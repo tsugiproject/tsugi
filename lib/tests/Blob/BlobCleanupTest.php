@@ -105,24 +105,9 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('only-doomed', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $onlyBlob)));
         $this->assertSame('shared-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $sharedBlob)));
 
-        Cleanup::deleteOrphanBlob($sharedBlob);
-        $this->assertSame('shared-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $sharedBlob)));
-
-        $mismatched = $this->insertBlob(hash('sha256', 'stored-bytes'), 'stored-bytes');
-        $this->insertFile($keeper, $keeperLink, hash('sha256', 'other-name'), $mismatched, 'alias.txt', 'text/plain');
-        Cleanup::deleteOrphanBlob($mismatched);
-        $this->assertSame('stored-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $mismatched)));
-
-        global $PDOX;
-        $fresh = $this->insertBlob(hash('sha256', 'just-made'), 'just-made');
-        $stamp = $PDOX->prepare("UPDATE blob_blob SET created_at = datetime('now') WHERE blob_id = :ID");
-        $stamp->execute(array(':ID' => $fresh));
-        Cleanup::deleteOrphanBlob($fresh);
-        $this->assertSame('just-made', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $fresh)));
-
         Cleanup::deleteOrphanBlob($orphans[0]['blob_id']);
 
-        $this->assertSame(1, $this->countRows(Cleanup::orphanBlobCountSql()));
+        $this->assertSame(0, $this->countRows(Cleanup::orphanBlobCountSql()));
         $this->assertFalse($this->scalar('SELECT blob_id FROM blob_blob WHERE blob_id = :ID', array(':ID' => $onlyBlob)));
         $this->assertSame('shared-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $sharedBlob)));
         $this->assertSame('keeper-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $keeperBlob)));
@@ -223,10 +208,8 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
     private function insertBlob($sha, $content)
     {
         global $PDOX;
-        $stmt = $PDOX->prepare(
-            'INSERT INTO blob_blob (blob_sha256, content, created_at) VALUES (:SHA, :CONTENT, :AT)'
-        );
-        $stmt->execute(array(':SHA' => $sha, ':CONTENT' => $content, ':AT' => '2000-01-01 00:00:00'));
+        $stmt = $PDOX->prepare('INSERT INTO blob_blob (blob_sha256, content) VALUES (:SHA, :CONTENT)');
+        $stmt->execute(array(':SHA' => $sha, ':CONTENT' => $content));
         return (int) $PDOX->lastInsertId();
     }
 

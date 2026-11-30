@@ -220,52 +220,6 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(1, (int) $this->course($course)['deleted']);
     }
 
-    public function testPurgeRefusesTheSiteHomeCourse()
-    {
-        global $CFG;
-
-        $CFG->hasTitle = true;
-        $CFG->context_title = 'Site Home';
-        $course = $this->insertCourse('Site Home', 'course:'.md5('Site Home'), 1);
-        $link = $this->insertLink($course);
-        $sha = hash('sha256', 'home-bytes');
-        $blob = $this->insertBlob($sha, 'home-bytes');
-        $file = $this->insertFile($course, $link, $sha, $blob, 'home.txt', 'text/plain', null, null);
-
-        try {
-            CourseDelete::purge($course);
-            $this->fail('The site home course was purged.');
-        } catch ( \InvalidArgumentException $e ) {
-            $this->assertSame('The site home course cannot be permanently deleted.', $e->getMessage());
-        }
-
-        $this->assertSame(1, (int) $this->course($course)['deleted']);
-        $this->assertSame($file, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $file)));
-        $this->assertSame('home-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $blob)));
-    }
-
-    public function testPurgeHonorsTheAgeCutoffWhileLocked()
-    {
-        global $PDOX;
-
-        $recent = $this->insertCourse('Recent', 'course-recent', 1);
-        $stmt = $PDOX->prepare("UPDATE lti_context SET deleted_at = datetime('now') WHERE context_id = :CID");
-        $stmt->execute(array(':CID' => $recent));
-        try {
-            CourseDelete::purge($recent, 90);
-            $this->fail('A course deleted today was purged.');
-        } catch ( \InvalidArgumentException $e ) {
-            $this->assertSame('Course is not old enough to purge.', $e->getMessage());
-        }
-        $this->assertSame('Recent', $this->course($recent)['title']);
-
-        $old = $this->insertCourse('Old', 'course-old', 1);
-        $stmt = $PDOX->prepare('UPDATE lti_context SET deleted_at = :AT WHERE context_id = :CID');
-        $stmt->execute(array(':AT' => '2000-01-01 00:00:00', ':CID' => $old));
-        CourseDelete::purge($old, 90);
-        $this->assertFalse($this->course($old));
-    }
-
     public function testIsSiteHomeKey()
     {
         global $CFG;
@@ -353,8 +307,7 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
             "CREATE TABLE blob_blob (
                 blob_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 blob_sha256 TEXT NOT NULL UNIQUE,
-                content BLOB,
-                created_at TEXT
+                content BLOB
             )"
         );
         $PDOX->exec(
@@ -422,10 +375,8 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
     private function insertBlob($sha, $content)
     {
         global $PDOX;
-        $stmt = $PDOX->prepare(
-            "INSERT INTO blob_blob (blob_sha256, content, created_at) VALUES (:SHA, :CONTENT, :AT)"
-        );
-        $stmt->execute(array(':SHA' => $sha, ':CONTENT' => $content, ':AT' => '2000-01-01 00:00:00'));
+        $stmt = $PDOX->prepare("INSERT INTO blob_blob (blob_sha256, content) VALUES (:SHA, :CONTENT)");
+        $stmt->execute(array(':SHA' => $sha, ':CONTENT' => $content));
         return (int) $PDOX->lastInsertId();
     }
 
