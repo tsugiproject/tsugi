@@ -61,6 +61,27 @@ $row = $PDOX->rowDie("SELECT COUNT(*) AS count FROM {$CFG->dbprefix}blob_file
       AND (contenttype IS NULL OR contenttype <> 'inode/directory')");
 $blob_multi = $row ? $row['count'] : 0;
 
+// Pre-2018 installs kept file bytes in blob_file.content. A new install has no such column.
+// migrate.php can drop the column after this check, so a failed count hides the line
+// instead of killing the rest of the status page.
+$blob_content_column = $PDOX->columnExists('content', "{$CFG->dbprefix}blob_file");
+$blob_content = 0;
+if ( $blob_content_column ) {
+    $stmt = $PDOX->queryReturnError(
+        "SELECT COUNT(*) AS count FROM {$CFG->dbprefix}blob_file WHERE content IS NOT NULL"
+    );
+    if ( is_object($stmt) && ! empty($stmt->success) ) {
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        $stmt->closeCursor();
+        $blob_content = $row ? $row['count']+0 : 0;
+    } else {
+        $blob_content_column = false;
+        if ( is_object($stmt) && method_exists($stmt, 'closeCursor') ) {
+            $stmt->closeCursor();
+        }
+    }
+}
+
 $blob_reused = $file_count - ($blob_disk + $blob_single + $blob_multi + $folder_count) + $blob_wasted;
 ?>
 <ul>
@@ -74,6 +95,9 @@ $blob_reused = $file_count - ($blob_disk + $blob_single + $blob_multi + $folder_
 <li>Files folder rows (<code>blob_file</code>, <code>inode/directory</code>) <?= $folder_count ?></li>
 <li>Unreferenced blob_file rows <?= $blob_unreferenced ?></li>
 <li>Legacy blobs (<code>blob_file</code>) <?= $blob_multi ?></li>
+<?php if ( $blob_content_column ) { ?>
+<li>blob_file.content exists: <?= $blob_content ?> non null rows<?php if ( $blob_content > 0 ) { ?> (run php migrate.php)<?php } ?></li>
+<?php } ?>
 </ul>
 <?php
 if ( isset($CFG->migrateblobs) && $CFG->migrateblobs ) {

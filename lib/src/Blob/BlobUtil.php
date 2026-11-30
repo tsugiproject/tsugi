@@ -1262,6 +1262,38 @@ class BlobUtil {
         return (int) $val;
     }
 
+    /**
+     * Drop blob_file.content when the column exists and every value is NULL.
+     *
+     * A non-null value means those bytes still need migrate.php. InnoDB
+     * rebuilds the table, so this stays a maintenance step.
+     *
+     * @param bool $execute false reports ready without dropping
+     * @return string absent, kept, ready, or dropped
+     */
+    public static function dropLegacyContentColumn($execute = true)
+    {
+        global $CFG, $PDOX;
+
+        $table = "{$CFG->dbprefix}blob_file";
+        if ( ! is_object($PDOX) || $PDOX->metadata($table) === false ) {
+            return 'absent';
+        }
+        if ( ! $PDOX->columnExists('content', $table) ) {
+            return 'absent';
+        }
+        $row = $PDOX->rowDie("SELECT COUNT(*) AS count FROM {$table} WHERE content IS NOT NULL");
+        $count = $row ? $row['count']+0 : 0;
+        if ( $count > 0 ) {
+            return 'kept';
+        }
+        if ( ! $execute ) {
+            return 'ready';
+        }
+        $PDOX->queryDie("ALTER TABLE {$table} DROP COLUMN content");
+        return 'dropped';
+    }
+
     /** Check and migrate a blob from an old place to the right new place
      *
      * @return mixed true if the file was migrated, false if the file
