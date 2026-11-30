@@ -28,8 +28,8 @@ $context_id = $_REQUEST['context_id'] + 0;
 $is_context_admin = false;
 if ( \Tsugi\Services\Admin\AdminService::isAdmin() ) {
     $is_context_admin = true;
-} else if ( ReqScope::isLoggedInLegacy() ) {
-    $effective_uid = ReqScope::loggedInUserIdLegacy();
+} else if ( ReqScope::isLoggedIn() ) {
+    $effective_uid = ReqScope::loggedInUserId();
     // Check if user is instructor/admin for this context
     $membership = $PDOX->rowDie(
         "SELECT role FROM {$CFG->dbprefix}lti_membership 

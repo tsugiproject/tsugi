@@ -10,7 +10,7 @@ use \Tsugi\Core\ReqScope;
 
 
 
-if ( ! ( ReqScope::isLoggedInLegacy() || \Tsugi\Services\Admin\AdminService::isAdmin() ) ) {
+if ( ! ( ReqScope::isLoggedIn() || \Tsugi\Services\Admin\AdminService::isAdmin() ) ) {
     \Tsugi\Controllers\Login::setReturnUrl(LTIX::curPageUrlFolder());
     header('Location: '.\Tsugi\Controllers\Login::loginUrl());
     return;
@@ -24,7 +24,7 @@ $sql = "SELECT request_id, title, notes, state, admin, R.created_at, R.updated_a
 
 if ( !\Tsugi\Services\Admin\AdminService::isAdmin() ) {
     $sql .= "\nWHERE R.user_id = :UID";
-    $query_parms = array(":UID" => ReqScope::loggedInUserIdLegacy());
+    $query_parms = array(":UID" => ReqScope::loggedInUserId());
 }
 
 $newsql = Table::pagedQuery($sql, $query_parms, $searchfields);

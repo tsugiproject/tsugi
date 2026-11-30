@@ -16,12 +16,12 @@ if ( $base == 'user' ) {
     $limit = 100; // Takes about 10 seconds
     $where = '';
     if ( !isset($CFG->DEVELOPER) || !$CFG->DEVELOPER ) {
-        if ( ! ReqScope::isLoggedInLegacy() ) {
+        if ( ! ReqScope::isLoggedIn() ) {
             die('Must be logged in to expire user data');
         }
     }
     $where_clause = " AND user_id <> :UID ";
-    $where_params = array(':UID' => ReqScope::loggedInUserIdLegacy());
+    $where_params = array(':UID' => ReqScope::loggedInUserId());
 } else if ( $base == 'context' ) {
     $table = 'lti_context';
     $limit = 10;

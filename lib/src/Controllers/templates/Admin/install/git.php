@@ -7,7 +7,7 @@ use \Tsugi\Util\LTI;
 use \Tsugi\Core\LTIX;
 use \Tsugi\Core\Cache;
 
-if ( ! isset($_SESSION["admin"]) ) {
+if ( ! \Tsugi\Services\Admin\AdminService::isAdmin() ) {
     die_with_error_log('Must be admin to run git commands');
 }
 

@@ -39,7 +39,7 @@ $permissionsPageUrl = function ($param, $start) {
 if ( $_SERVER['REQUEST_METHOD'] === 'POST' ) {
     if ( Tool::csrfRedirect($list_url) ) return;
     $action = (string) U::get($_POST, 'action', '');
-    $grantor = ReqScope::loggedInUserIdLegacy();
+    $grantor = ReqScope::loggedInUserId();
     if ( $action === 'grant' ) {
         $result = PermissionTables::handGrant(
             (string) U::get($_POST, 'user', ''),

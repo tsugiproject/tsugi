@@ -10,7 +10,7 @@ use \Tsugi\Core\ReqScope;
 
 
 
-if ( ! ( ReqScope::isLoggedInLegacy() || \Tsugi\Services\Admin\AdminService::isAdmin() ) ) {
+if ( ! ( ReqScope::isLoggedIn() || \Tsugi\Services\Admin\AdminService::isAdmin() ) ) {
     \Tsugi\Controllers\Login::setReturnUrl(LTIX::curPageUrlFolder());
     header('Location: '.\Tsugi\Controllers\Login::loginUrl());
     return;

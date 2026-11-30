@@ -70,7 +70,7 @@ function proxySmallJsonValidateUrl($proxyUrl) {
     return true;
 }
 
-if ( ! isset($_SESSION["admin"]) ) {
+if ( ! \Tsugi\Services\Admin\AdminService::isAdmin() ) {
     die('Must be admin');
 }
 

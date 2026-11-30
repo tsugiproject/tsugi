@@ -93,6 +93,7 @@ class Admin extends Tool {
         global $CFG;
 
         $this->capability = (string) $capability;
+        $databaseReady = $this->provisionAdminIdentity();
 
         if ( $denied === 'forbid' ) {
             if ( ! \Tsugi\Services\Admin\AdminService::isAdmin() ) {
@@ -109,7 +110,7 @@ class Admin extends Tool {
         }
 
         // Login, then the passphrase, then the session flag.
-        if ( $this->databaseReady() && $CFG->google_client_id && ! ReqScope::isLoggedInLegacy() ) {
+        if ( $databaseReady && $CFG->google_client_id && ! ReqScope::isLoggedIn() ) {
             Login::setReturnUrl($this->here());
             return new RedirectResponse(U::addSession(Login::loginUrl()));
         }
@@ -127,6 +128,59 @@ class Admin extends Tool {
     }
 
     /**
+     * Load the signed-in user onto this request.
+     *
+     * Skipped when the database is down so the passphrase and the upgrade
+     * page still open. The session email is kept for that case, on this
+     * request only, when no user row was loaded.
+     *
+     * @return bool True when the database answered.
+     */
+    protected function provisionAdminIdentity() {
+        global $CFG, $PDOX;
+
+        $ready = $this->databaseReady();
+        if ( $ready ) {
+            $user_id = 0;
+            if ( isset($_SESSION) && is_array($_SESSION) && array_key_exists('id', $_SESSION) ) {
+                $user_id = (int) $_SESSION['id'];
+            }
+            if ( $user_id < 1 ) {
+                $user_id = 0;
+            }
+            // provision() loads the user with rowDie(). The same select has to
+            // succeed here first. A missing column on an old database would
+            // otherwise stop Upgrade Database before it could add the column.
+            if ( $user_id > 0 && is_object($PDOX) ) {
+                $probe = $PDOX->queryReturnError(
+                    "SELECT user_id, user_key, displayname, email, locale, image, guid AS user_guid
+                     FROM {$CFG->dbprefix}lti_user
+                     WHERE user_id = :UID AND (deleted IS NULL OR deleted = 0)",
+                    array(':UID' => $user_id)
+                );
+                $loaded = is_object($probe) && ! empty($probe->success);
+                if ( $loaded && method_exists($probe, 'closeCursor') ) {
+                    $probe->closeCursor();
+                }
+                if ( ! $loaded ) {
+                    $user_id = 0;
+                }
+            }
+            try {
+                ReqScope::provision($user_id, 0, null, ReqScope::ORIGIN_SITE);
+            } catch ( \Throwable $ex ) {
+                error_log('Admin ReqScope provision failed: '.$ex->getMessage());
+            }
+        }
+        $email = '';
+        if ( isset($_SESSION) && is_array($_SESSION) && isset($_SESSION['email']) && is_string($_SESSION['email']) ) {
+            $email = $_SESSION['email'];
+        }
+        \Tsugi\Services\Admin\AdminService::noteOperatorEmail($email);
+        return $ready;
+    }
+
+    /**
      * @return RedirectResponse|null
      */
     protected function unlockPost() {
@@ -138,9 +192,14 @@ class Admin extends Tool {
 
         $here = $this->here();
 
+        $operator = \Tsugi\Services\Admin\AdminService::loggedInEmail();
+        $who = ReqScope::isLoggedIn()
+            ? ' id='.ReqScope::loggedInUserId().' email='.$operator
+            : ' developer mode';
+
         if ( ! \Tsugi\Services\Admin\AdminService::adminEmailAllowed() ) {
             unset($_SESSION['admin']);
-            error_log('Admin unlock denied email='.U::get($_SESSION, 'email', '').
+            error_log('Admin unlock denied email='.$operator.
                 ' IP='.$_SERVER['REMOTE_ADDR']);
             U::flashError('This account is not allowed to unlock admin');
             return new RedirectResponse(U::addSession($here));
@@ -165,12 +224,10 @@ class Admin extends Tool {
             \Tsugi\Services\Admin\AdminService::adminUnlockClearFails();
             $_SESSION['admin'] = 'yes';
             session_regenerate_id(true);
-            error_log('Admin login IP='.$_SERVER['REMOTE_ADDR'].
-                (ReqScope::isLoggedInLegacy() ? ' id='.ReqScope::loggedInUserIdLegacy().' email='.U::get($_SESSION, 'email', '') : ' developer mode'));
+            error_log('Admin login IP='.$_SERVER['REMOTE_ADDR'].$who);
         } else {
             $locked = \Tsugi\Services\Admin\AdminService::adminUnlockRecordFail();
-            error_log('Admin bad pw IP='.$_SERVER['REMOTE_ADDR'].
-                (ReqScope::isLoggedInLegacy() ? ' id='.ReqScope::loggedInUserIdLegacy().' email='.U::get($_SESSION, 'email', '') : ' developer mode').
+            error_log('Admin bad pw IP='.$_SERVER['REMOTE_ADDR'].$who.
                 ($locked ? ' locked=5m' : ''));
             if ( $locked ) {
                 U::flashError('Too many failed admin unlock attempts. Try again in 5 minutes.');
