@@ -44,7 +44,6 @@ class Admin extends Tool {
         self::map($app, self::class, 'beacon', self::paths('beacon'));
         self::map($app, self::class, 'clear12345', self::paths('clear12345'));
         self::map($app, self::class, 'patchProfile', self::paths('patch_profile'));
-        self::map($app, self::class, 'proxy', self::paths('proxy_small_json'));
 
         Admin\Check::routes($app);
         Admin\Guid::routes($app);
@@ -407,10 +406,5 @@ class Admin extends Tool {
     public function patchProfile() {
         if ( $r = $this->gate('admin.patch_profile') ) return $r;
         $this->view('console/patch_profile.php');
-    }
-
-    public function proxy() {
-        if ( $r = $this->gate('admin.proxy', 'forbid') ) return $r;
-        $this->view('console/proxy_small_json.php');
     }
 }
