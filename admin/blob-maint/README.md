@@ -26,7 +26,49 @@ across the system and `blob_file` indexed by both `context_id` and `link_id`.
 In the post 2018-02 Tsugi we only store blobs in `blob_blob` or `$CFG->dataroot` but
 the Access code serves from any of the three locations.   Eventually in time, we will
 migrate all blobs stored in `blob_file` into `blob_blob` and make the `blob_file.content`
-column obsolete.
+column obsolete. Current installs do not have that column.
+
+Files folders
+-------------
+
+The Files tool stores a folder as a `blob_file` row with `contenttype` `inode/directory`.
+The row has a name, a course, a link, and a hash of the folder identity. It has no
+`path` and no `blob_id`. A folder has no bytes, so it never goes into `blob_blob` or
+`$CFG->dataroot`. The `aa/bb` directories under dataroot are hash buckets for file
+contents. They are not the Student, Public, or Private folders.
+
+The blob status page counts these rows on their own (`Files folder rows`). It does
+not call them legacy blobs. A legacy blob is a `blob_file` row with no `path`, no
+`blob_id`, and a content type other than `inode/directory`. That is the pre-2018
+shape, when the bytes lived in `blob_file.content`.
+
+Migration skips `inode/directory`. `admin/blob-maint/migrate.php` and the Blob
+Migration screen leave those rows out, and `BlobUtil::blob2file()` returns without
+writing a file if one is handed to it.
+
+A `blob_file` row is unreferenced when its course is gone, or when it names a link and that link is gone. A file with no link stays while its course exists.
+Deleting an `lti_context` row sets `blob_file.context_id` to NULL and does not
+remove the file row. `CourseDelete::purge()` deletes the course's file rows
+first, so a purge does not leave them behind. A delete that skips purge strands
+them. They are not waiting in the Context Trash Can, because there is no course
+row left to select.
+
+`clean_unreferenced.php` removes those stranded rows, folders and ordinary files.
+The Blob cleanup screen (`/admin/blob_clean`) does the same delete, 100 rows at
+a time. A row stays when both its course and its link still exist, including a
+soft-deleted course. A file in the Public Files folder also stays, because its
+URL is resolved from the `blob_file` row. The script does not delete `blob_blob`
+rows or files on disk. Run it before `clean_dataroot_blobs.php` and
+`clean_blob_blob.php` so those scripts can remove the bytes.
+The script is a dry run unless you pass `remove`:
+
+    php clean_unreferenced.php
+    php clean_unreferenced.php remove
+
+Soft-deleted courses are a different list. Settings sets `lti_context.deleted`.
+The admin screen is Context Trash Can (`/admin/trash/`). Restore clears the flag.
+Purge calls `CourseDelete::purge()`. The batch tool is
+`admin/context-maint/empty_trash_context.php`. See `context-maint/README.md`.
 
 Recommended cleanup run order (disk-backed blobs)
 ------------------------------------------------
@@ -35,11 +77,13 @@ Run these from `tsugi/admin/blob-maint` when reconciling the database with `$CFG
 
 1. **`clean_blob_file.php`** — Dry run first, then **`apply`** (or **`remove`** / **`fix`**, same thing) when you are satisfied. This updates legacy absolute `path` values to the current dataroot, deletes `blob_file` rows whose file cannot be resolved on disk, and is the step that gives you a “clean bill of health” for path metadata.
 
-2. **`clean_dataroot_blobs.php`** — Only **after** step 1. It walks the dataroot tree and removes **files** that have no matching `blob_file` row (by `file_sha256`). If any `blob_file.path` is still an absolute path **outside** the current `$CFG->dataroot`, the script **refuses to run** and tells you to fix the database with `clean_blob_file.php` first — otherwise you risk deleting bytes that are still referenced via old path prefixes while the SHA lookup misses them.
+2. **`clean_unreferenced.php`** — Dry run, then **`remove`**. Removes `blob_file` rows whose course is gone, or that name a link which is gone, including ordinary files that still point at `blob_blob` or disk. A file with no link stays while its course exists. A Public Files file stays, including a nested `Public/Sub` folder. This does not delete the bytes.
 
-3. **`clean_blob_blob.php`** — After the above, if you use `blob_blob`, remove orphan rows that no longer have any `blob_file` reference.
+3. **`clean_dataroot_blobs.php`** — After steps 1 and 2. It walks the dataroot tree and removes **files** that have no matching `blob_file` row (by `file_sha256`). If any `blob_file.path` is still an absolute path **outside** the current `$CFG->dataroot`, the script **refuses to run** and tells you to fix the database with `clean_blob_file.php` first — otherwise you risk deleting bytes that are still referenced via old path prefixes while the SHA lookup misses them.
 
-Bottom-up flows (e.g. age-based `find` deleting files under dataroot) should run **`clean_blob_file.php`** after files are removed from disk, **before** `clean_dataroot_blobs.php`, for the same reason.
+4. **`clean_blob_blob.php`** — After the above, if you use `blob_blob`, remove orphan rows that no longer have any `blob_file` reference.
+
+Bottom-up flows (e.g. age-based `find` deleting files under dataroot) should run **`clean_blob_file.php`** after files are removed from disk, **before** `clean_dataroot_blobs.php`, for the same reason. The `# folders scan=` lines from `clean_dataroot_blobs.php` count hash-bucket directories on disk, not Files folders.
 
 Test Harness
 ------------
@@ -118,4 +162,16 @@ Sample Executions of Admin Scripts in admin/blob-maint
     This is a dry run, use 'php clean_dataroot_blobs.php remove' to actually remove the files.
     # folders scan=2 skip=0 rm=0
     # files scan=1 skip=0 good=1 rm=0
+
+    $ php clean_unreferenced.php
+    This is a dry run, use 'php clean_unreferenced.php remove' to actually remove the rows.
+    DELETE blob_file file_id=23 name=Student context_id=NULL link_id=241
+    DELETE blob_file file_id=24 name=Public context_id=NULL link_id=241
+    DELETE blob_file file_id=25 name=Private context_id=NULL link_id=241
+    # unreferenced blob_file found=3 would_delete=3 failed=0 elapsed=0.00s
+
+    $ php clean_unreferenced.php remove
+    This IS NOT A DRILL!
+    ...
+    # unreferenced blob_file found=3 deleted=3 failed=0 elapsed=0.00s
 

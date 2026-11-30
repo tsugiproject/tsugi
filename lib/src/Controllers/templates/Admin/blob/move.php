@@ -24,6 +24,7 @@ $OUTPUT->header();
 </p>
 <p>This tool migrates blobs from the blob_file (multi-instance) and/or
 blob_blob (single-instance) tables to disk.
+Files for a test key, <code>12345</code> unless <code>$CFG->testblobs</code> says otherwise, stay in <code>blob_blob</code>.
 </p>
 <?php } else { ?>
 <p>This tool migrates blobs from the blob_file table (multi-instance) to the
@@ -31,22 +32,31 @@ blob_blob table (single-instance).
 </p>
 <?php } ?>
 <?php
-$where = "path IS NULL AND blob_id IS NULL"; // Leave disk blobs alone
-if ( $todisk ) $where = "path IS NULL";
+// Folders are inode/directory rows with no bytes. Leave them alone.
+$not_folder = "(BF.contenttype IS NULL OR BF.contenttype <> 'inode/directory')";
+$where = "BF.path IS NULL AND BF.blob_id IS NULL AND $not_folder"; // Leave disk blobs alone
+if ( $todisk ) $where = "BF.path IS NULL AND $not_folder AND ".BlobUtil::testKeyExcludeSql('K.key_key');
+$from = "{$CFG->dbprefix}blob_file AS BF
+    LEFT JOIN {$CFG->dbprefix}lti_context AS C ON C.context_id = BF.context_id
+    LEFT JOIN {$CFG->dbprefix}lti_key AS K ON K.key_id = C.key_id";
 
 if ( U::get($_POST,'migrate') ) {
     if ( ! \Tsugi\Controllers\Tool::checkCsrf() ) {
         echo("<p>Missing or invalid CSRF token</p>\n");
     } else {
         $start = time();
-        $files = $PDOX->allRowsDie("SELECT file_id, context_id FROM {$CFG->dbprefix}blob_file WHERE $where LIMIT 100");
+        $files = $PDOX->allRowsDie("SELECT BF.file_id, BF.context_id FROM $from WHERE $where LIMIT 100");
         echo("<pre>\n");
         foreach ( $files as $row ) {
             $id = $row['file_id'];
             $context_id = $row['context_id'];
             if ( ! $id ) continue;
-            $test_key = BlobUtil::isTestKey($context_id);
-            $retval = BlobUtil::migrate($id, $test_key);
+            $key = BlobUtil::contextLaunchKey($context_id);
+            if ( $todisk && BlobUtil::isTestKey($key) ) {
+                echo("File stays in blob_blob file_id=$id key=".htmlentities((string) $key)."\n");
+                continue;
+            }
+            $retval = BlobUtil::migrate($id, false);
             if ( is_string($retval) ) {
                 echo("Could not Migrate file_id=$id ".htmlentities($retval)."\n");
                 break;
@@ -68,7 +78,7 @@ if ( U::get($_POST,'migrate') ) {
     }
 }
 
-$row = $PDOX->rowDie("SELECT count(file_id) AS count FROM {$CFG->dbprefix}blob_file WHERE $where");
+$row = $PDOX->rowDie("SELECT count(BF.file_id) AS count FROM $from WHERE $where");
 $file_count = $row ? $row['count'] : 0;
 
 ?>

@@ -725,4 +725,32 @@ class PDOXTest extends \PHPUnit\Framework\TestCase
             'garbage' => array('not-a-database', 'unknown', '', false, ''),
         );
     }
+
+    public function testThrowReturnsRowsAndThrowsOnBadSql()
+    {
+        if ( ! in_array('sqlite', \PDO::getAvailableDrivers(), true) ) {
+            $this->markTestSkipped('pdo_sqlite is not available');
+        }
+        $PDOX = new \Tsugi\Util\PDOX('sqlite::memory:');
+        $PDOX->exec('CREATE TABLE sample (id INTEGER PRIMARY KEY, name TEXT)');
+
+        $stmt = $PDOX->queryThrow('INSERT INTO sample (name) VALUES (:NAME)', array(':NAME' => 'ada'));
+        $this->assertTrue($stmt->success);
+        $stmt->closeCursor();
+
+        $row = $PDOX->rowThrow('SELECT name FROM sample WHERE name = :NAME', array(':NAME' => 'ada'));
+        $this->assertSame('ada', $row['name']);
+        $this->assertFalse($PDOX->rowThrow('SELECT name FROM sample WHERE name = :NAME', array(':NAME' => 'none')));
+
+        $rows = $PDOX->allRowsThrow('SELECT name FROM sample ORDER BY id');
+        $this->assertCount(1, $rows);
+        $this->assertSame(array(), $PDOX->allRowsThrow('SELECT name FROM sample WHERE name = :NAME', array(':NAME' => 'none')));
+
+        try {
+            $PDOX->rowThrow('SELECT no_such_column FROM sample');
+            $this->fail('A bad query should throw.');
+        } catch ( \RuntimeException $e ) {
+            $this->assertStringContainsString('no_such_column', $e->getMessage());
+        }
+    }
 }

@@ -12,14 +12,17 @@ Blob Storage is pretty complex since Tsugi supports three ways to store blobs.
 Every uploaded file has information like MIME type, file name, etc. in a row
 in the blob_file table.
 
-Since we regularly/automatically clean out the 12345 key, as a very 
-special case, we store the blobs for 12345 in the `blob_file` in the content
-column.  There is no attempt to do single store in this case.  If you want to override
-this behavior, set the 
+Since we regularly clean out the 12345 key, that key stays in `blob_blob`
+even when `$CFG->dataroot` is set. Current installs have no `content` column
+on `blob_file`. Override which keys stay in `blob_blob` with:
 
-    $CFG->testblobs = false;  // Store all blobs in the single-instance store
-    $CFG->testblobs = array('12345', '678910');  // More than one key blobs in blob_file
-    $CFG->testblobs = '12345'; // Default
+    $CFG->testblobs = false;  // 12345 uses dataroot when dataroot is set
+    $CFG->testblobs = array('12345', '678910');  // These keys stay in blob_blob
+    $CFG->testblobs = '12345'; // Same as the default when testblobs is unset
+
+Files folders (`contenttype` `inode/directory`) are not blobs. They have no
+`path` and no `blob_id`. `clean_dataroot_blobs.php` does not remove them.
+Stranded `blob_file` rows are covered in `README.md` (`clean_unreferenced.php`).
 
 
 Whether blobs are in the database or on disk is controlled by:
@@ -49,21 +52,19 @@ Start with the defaults, dont set either `testblobs` or `dataroot`.
 Make two copies of a file with different names.
 
 * Run the test harness and launch the Blob tool - you are in the 12345 key.
-* Upload both files and verify that there are two rows in `blob_file` and the blob
-in both rows
+* Upload both files and verify that there are two rows in `blob_file` sharing one
+`blob_id`, and one row in `blob_blob`. There is no `content` column on `blob_file`.
 * Look at each of the files in the browser and verify they both work
 * Delete both files and verify that the `blob_file` rows are gone
 
 Then set:
 
-    $CFG->testblobs = false;  // To force 12345 to use the single instance store
+    $CFG->testblobs = false;  // 12345 is no longer kept in blob_blob on purpose
 
 Do not set `$CFG->dataroot`.
 
-* Upload both files again.  There should be two rows in the `blob_file` and neither
-should have a blob in the `content` column.  They should have the same value in the
-`blob_id` column and in the `blob_blob` table there should be one row under the
-`blob_id`
+* Upload both files again.  There should be two rows in `blob_file` with `path`
+null and the same `blob_id`. `blob_blob` should have one row for that id.
 * Look at each of the files in the browser and verify they both work
 * Navigate to `admin/blob-maint` and run (you should not find any un referenced blobs)
 
@@ -93,10 +94,9 @@ row is still there!
 
 Now set `$CFG->dataroot` and leave `testblobs` false.
 
-* Upload both files again.  There should be two rows in the `blob_file` and neither
-should have a blob in the `content` column.  They should have the same value in the
-`path` column.  The `blob_id` should be null and there should be no row added to the
-`blob_blob` table.  The file will have a path based ont he sha-256 of the file like:
+* Upload both files again.  There should be two rows in `blob_file` with the same
+`path` and a null `blob_id`. Nothing new should land in `blob_blob`. The path is
+the sha-256 of the file:
 
     /Users/csev/tsugi_blobs/9d/ad/9dad808b...
 

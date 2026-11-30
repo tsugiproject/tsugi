@@ -469,20 +469,74 @@ class BlobUtil {
      */
     public static function isTestKey($key)
     {
-        global $CFG;
-        $testlist = array('12345');
-        if ( isset($CFG->testblobs) && ! $CFG->testblobs ) return false;
+        return in_array($key, self::testKeyList());
+    }
 
-        if ( isset($CFG->testblobs) ) {
-            if ( is_string($CFG->testblobs) ) {
-                $testlist = array($CFG->testblobs);
-            } else if ( is_array($CFG->testblobs) ) {
-                $testlist = $CFG->testblobs;
-            } else {
-                $testlist = array('12345');
-            }
+    /**
+     * The launch key for a course, or null when the course is gone.
+     *
+     * @param mixed $context_id
+     * @return string|null
+     */
+    public static function contextLaunchKey($context_id)
+    {
+        global $CFG, $PDOX;
+
+        $context_id = (int) $context_id;
+        if ( $context_id < 1 || ! isset($PDOX) || ! is_object($PDOX) ) {
+            return null;
         }
-        return in_array($key, $testlist);
+        $row = $PDOX->rowDie(
+            "SELECT K.key_key AS key_key
+             FROM {$CFG->dbprefix}lti_context AS C
+             JOIN {$CFG->dbprefix}lti_key AS K ON K.key_id = C.key_id
+             WHERE C.context_id = :CID",
+            array(':CID' => $context_id)
+        );
+        if ( ! is_array($row) || ! isset($row['key_key']) || $row['key_key'] === null || $row['key_key'] === '' ) {
+            return null;
+        }
+        return (string) $row['key_key'];
+    }
+
+    /**
+     * SQL that keeps rows whose tenant key is not a test key.
+     *
+     * A null key is kept. Those rows are not a 12345 tenant.
+     *
+     * @param string $column
+     * @return string
+     */
+    public static function testKeyExcludeSql($column)
+    {
+        $keys = self::testKeyList();
+        if ( count($keys) < 1 ) {
+            return '1=1';
+        }
+        $quoted = array();
+        foreach ( $keys as $key ) {
+            $quoted[] = "'".str_replace("'", "''", (string) $key)."'";
+        }
+        return '('.$column.' IS NULL OR '.$column.' NOT IN ('.implode(',', $quoted).'))';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function testKeyList()
+    {
+        global $CFG;
+
+        if ( isset($CFG->testblobs) && ! $CFG->testblobs ) {
+            return array();
+        }
+        if ( isset($CFG->testblobs) && is_string($CFG->testblobs) ) {
+            return array($CFG->testblobs);
+        }
+        if ( isset($CFG->testblobs) && is_array($CFG->testblobs) ) {
+            return array_values($CFG->testblobs);
+        }
+        return array('12345');
     }
 
     /**
@@ -552,7 +606,9 @@ class BlobUtil {
                 $stmt->execute();
                 $blob_id = 0+$PDOX->lastInsertId();
                 $PDOX->commit();
-                @fclose($fp);
+                if ( is_resource($fp) ) {
+                    fclose($fp);
+                }
             }
 
             // Blob is safe somewhere, insert the file record with pointers
@@ -674,7 +730,9 @@ class BlobUtil {
                 $stmt->execute();
                 $blob_id = 0+$PDOX->lastInsertId();
                 $PDOX->commit();
-                @fclose($fp);
+                if ( is_resource($fp) ) {
+                    fclose($fp);
+                }
             }
 
             // Blob is safe somewhere, insert the file record with pointers
@@ -999,10 +1057,15 @@ class BlobUtil {
     }
 
     /**
+     * Remove a disk file only when no blob_file row still uses its hash.
+     *
+     * The hash of the bytes must match. A course purge calls this after the
+     * database transaction commits.
+     *
      * @param string $storedPath
      * @param string $sha256
      */
-    private static function unlinkUnreferencedDisk($storedPath, $sha256)
+    public static function unlinkUnreferencedDisk($storedPath, $sha256)
     {
         global $CFG, $PDOX;
 
@@ -1221,6 +1284,21 @@ class BlobUtil {
         return $retval;
     }
 
+    /**
+     * PDO may return a LOB as a string or as a stream.
+     *
+     * @param mixed $lob
+     * @return string|false
+     */
+    private static function lobBytes($lob)
+    {
+        if ( is_resource($lob) ) {
+            $data = stream_get_contents($lob);
+            return is_string($data) ? $data : false;
+        }
+        return is_string($lob) ? $lob : false;
+    }
+
     /** Check and migrate a blob from blob_file to blob_blob
      *
      * @return mixed true if the file was migrated, false if the file
@@ -1268,6 +1346,7 @@ class BlobUtil {
         $stmt->bindColumn(1, $lob, \PDO::PARAM_LOB);
         $stmt->fetch(\PDO::FETCH_BOUND);
 
+        $lob = self::lobBytes($lob);
         if ( ! is_string($lob) ) {
             $retval = "Error: LOB is not string fid=$file_id sha=$file_sha256";
             error_log($retval);
@@ -1316,13 +1395,16 @@ class BlobUtil {
 
         if ( !isset($CFG->dataroot) || empty($CFG->dataroot) ) return;
 
-        $stmt = $PDOX->prepare("SELECT file_sha256, blob_id
+        $stmt = $PDOX->prepare("SELECT file_sha256, blob_id, contenttype
             FROM {$CFG->dbprefix}blob_file
             WHERE path IS NULL AND file_id = :ID");
         $stmt->execute(array(':ID' => $file_id));
 
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
         if ( ! $row ) return false;
+        if ( isset($row['contenttype']) && $row['contenttype'] === 'inode/directory' ) {
+            return false;
+        }
 
         $blob_id = $row['blob_id'];
         $file_sha256 = $row['file_sha256'];
@@ -1350,6 +1432,7 @@ class BlobUtil {
             $lstmt->fetch(\PDO::FETCH_BOUND);
         }
 
+        $lob = self::lobBytes($lob);
         if ( ! is_string($lob) ) {
             return "Error: LOB is not a string. fi=$file_id bi=$blob_id";
         }

@@ -2,7 +2,7 @@
 
 use \Tsugi\Util\U;
 use \Tsugi\Core\LTIX;
-use \Tsugi\Blob\BlobUtil;
+use \Tsugi\Services\Courses\CourseDelete;
 LTIX::getConnection();
 
 $key_sha256 = lti_sha256('12345');
@@ -17,44 +17,12 @@ if ( ! $row ) {
 $key_id = $row['key_id'];
 
 $error = false;
-$sql = false;
+$report = false;
 if ( U::get($_GET,'delete') ) {
-
-    $sql = "SELECT file_id FROM
-        {$CFG->dbprefix}blob_file
-        WHERE context_id IN (
-            SELECT context_id FROM
-            {$CFG->dbprefix}lti_context
-            WHERE key_id = :KID)
-        ORDER BY created_at LIMIT 100";
-
-    $rows = $PDOX->allRowsDie($sql,
-        array(':KID' => $key_id)
-    );
-
-    foreach($rows as $row) {
-        $file_id = $row['file_id'];
-        BlobUtil::deleteBlob($file_id, "admin_bypass");
-    }
-
-    $sql = "DELETE FROM
-        {$CFG->dbprefix}lti_context
-        WHERE key_id = :KID
-        ORDER BY created_at LIMIT 100";
-    $stmt = $PDOX->queryReturnError($sql,
-        array(':KID' => $key_id)
-    );
-
-    if ( $stmt->success ) {
-        $sql = "DELETE FROM
-            {$CFG->dbprefix}lti_user
-            WHERE key_id = :KID
-            ORDER BY created_at LIMIT 100";
-        $stmt = $PDOX->queryReturnError($sql,
-            array(':KID' => $key_id)
-        );
-    } else {
-        $error = $stmt->errorImplode;
+    try {
+        $report = CourseDelete::purgeKey((int) $key_id, true);
+    } catch ( \Throwable $e ) {
+        $error = $e->getMessage();
     }
 }
 
@@ -65,14 +33,21 @@ $OUTPUT->bodyStart();
 if ( $error ) {
     echo("Not all records were deleted:<br/>\n");
     echo("<p>\n");
-    echo(htmlentities($sql));
-    echo("</p>\n");
-    echo("<p>\n");
     echo(htmlentities($error));
     echo("</p>\n");
 }
 
-echo("Scanning for files, contexts, and users associated with key 12345...<br/>\n");
+if ( is_array($report) ) {
+    foreach ( $report['lines'] as $line ) {
+        echo(htmlentities($line)."<br/>\n");
+    }
+    if ( $report['failed'] > 0 || $report['users_failed'] > 0 ) {
+        echo("<p>Not everything was deleted. Run this again for what is left.</p>\n");
+    }
+}
+
+echo("Scanning for courses and users on key 12345...<br/>\n");
+echo("Each course is removed on its own, including its files, and then the next course. Users on this key are removed after those courses.<br/>\n");
 
 $row = $PDOX->rowDie("SELECT count(*) AS count FROM
     {$CFG->dbprefix}blob_file AS B
@@ -109,25 +84,16 @@ if ( $row ) {
 
 echo("<p>Context=$context_count user=$user_count file=$blob_count</p>\n");
 
-if ( $context_count > 100 || $user_count > 100 || $blob_count > 100 ) {
-?>
-<p>This screen limits the records of each type deleted to be 100
-to prevent runaway processes and limit the scope of the deletes
-and reduce the probability of long-lasting transactions.
-So you might need to run this process more than once.
-</p>
-<?php }
-if ( $context_count > 0 || $user_count > 0 || $blob_count > 0 ) {
+if ( $context_count > 0 || $user_count > 0 ) {
 ?>
 <p>
 <form method="get">
-<input type="submit" onclick="$('#myspinner').show();return true;" name="delete" value="Delete Records"/>
+<input type="submit" onclick="$('#myspinner').show();return true;" name="delete" value="Delete Courses and Users"/>
 <img id="myspinner" src="<?= $OUTPUT->getSpinnerUrl() ?>" alt="" role="presentation" style="display:none">
 </form>
 </p>
 <?php
 } else {
-    echo("<p>No records to delete</p>\n");
+    echo("<p>No courses or users to delete</p>\n");
 }
 $OUTPUT->footer();
-
