@@ -552,9 +552,7 @@ class BlobUtil {
                 $stmt->execute();
                 $blob_id = 0+$PDOX->lastInsertId();
                 $PDOX->commit();
-                if ( is_resource($fp) ) {
-                    fclose($fp);
-                }
+                @fclose($fp);
             }
 
             // Blob is safe somewhere, insert the file record with pointers
@@ -676,9 +674,7 @@ class BlobUtil {
                 $stmt->execute();
                 $blob_id = 0+$PDOX->lastInsertId();
                 $PDOX->commit();
-                if ( is_resource($fp) ) {
-                    fclose($fp);
-                }
+                @fclose($fp);
             }
 
             // Blob is safe somewhere, insert the file record with pointers
@@ -1003,15 +999,10 @@ class BlobUtil {
     }
 
     /**
-     * Remove a disk file only when no blob_file row still uses its hash.
-     *
-     * The hash of the bytes must match. A course purge calls this after the
-     * database transaction commits.
-     *
      * @param string $storedPath
      * @param string $sha256
      */
-    public static function unlinkUnreferencedDisk($storedPath, $sha256)
+    private static function unlinkUnreferencedDisk($storedPath, $sha256)
     {
         global $CFG, $PDOX;
 
@@ -1230,21 +1221,6 @@ class BlobUtil {
         return $retval;
     }
 
-    /**
-     * PDO may return a LOB as a string or as a stream.
-     *
-     * @param mixed $lob
-     * @return string|false
-     */
-    private static function lobBytes($lob)
-    {
-        if ( is_resource($lob) ) {
-            $data = stream_get_contents($lob);
-            return is_string($data) ? $data : false;
-        }
-        return is_string($lob) ? $lob : false;
-    }
-
     /** Check and migrate a blob from blob_file to blob_blob
      *
      * @return mixed true if the file was migrated, false if the file
@@ -1292,7 +1268,6 @@ class BlobUtil {
         $stmt->bindColumn(1, $lob, \PDO::PARAM_LOB);
         $stmt->fetch(\PDO::FETCH_BOUND);
 
-        $lob = self::lobBytes($lob);
         if ( ! is_string($lob) ) {
             $retval = "Error: LOB is not string fid=$file_id sha=$file_sha256";
             error_log($retval);
@@ -1341,16 +1316,13 @@ class BlobUtil {
 
         if ( !isset($CFG->dataroot) || empty($CFG->dataroot) ) return;
 
-        $stmt = $PDOX->prepare("SELECT file_sha256, blob_id, contenttype
+        $stmt = $PDOX->prepare("SELECT file_sha256, blob_id
             FROM {$CFG->dbprefix}blob_file
             WHERE path IS NULL AND file_id = :ID");
         $stmt->execute(array(':ID' => $file_id));
 
         $row = $stmt->fetch(\PDO::FETCH_ASSOC);
         if ( ! $row ) return false;
-        if ( isset($row['contenttype']) && $row['contenttype'] === 'inode/directory' ) {
-            return false;
-        }
 
         $blob_id = $row['blob_id'];
         $file_sha256 = $row['file_sha256'];
@@ -1378,7 +1350,6 @@ class BlobUtil {
             $lstmt->fetch(\PDO::FETCH_BOUND);
         }
 
-        $lob = self::lobBytes($lob);
         if ( ! is_string($lob) ) {
             return "Error: LOB is not a string. fi=$file_id bi=$blob_id";
         }

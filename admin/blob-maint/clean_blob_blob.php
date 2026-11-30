@@ -10,7 +10,6 @@
 
 use \Tsugi\Util\U;
 use \Tsugi\Core\LTIX;
-use \Tsugi\Blob\Cleanup;
 
 require_once("../../config.php");
 
@@ -32,8 +31,14 @@ if ( $dryrun ) {
     sleep(5);
 }
 
-$stmt = $PDOX->queryReturnError(Cleanup::orphanBlobSql());
-if ( $stmt === false || (isset($stmt->success) && ! $stmt->success) ) {
+$sql = "SELECT BB.blob_id, BB.blob_sha256, BB.created_at, BB.accessed_at
+    FROM {$CFG->dbprefix}blob_blob AS BB
+    LEFT JOIN {$CFG->dbprefix}blob_file AS BF
+        ON BB.blob_sha256 = BF.file_sha256 AND BB.blob_id = BF.blob_id
+    WHERE BF.blob_id IS NULL";
+
+$stmt = $PDOX->queryReturnError($sql);
+if ( $stmt === false ) {
     die("Query failed\n");
 }
 
@@ -54,7 +59,9 @@ while ( $row = $stmt->fetch(PDO::FETCH_ASSOC) ) {
     echo("DELETE blob_blob blob_id=$blob_id $blob_sha256\n");
     $deleted++;
     if ( ! $dryrun ) {
-        Cleanup::deleteOrphanBlob($blob_id);
+        $s2 = $PDOX->prepare("DELETE FROM {$CFG->dbprefix}blob_blob
+            WHERE blob_id = :ID");
+        $s2->execute(array(':ID' => $blob_id));
     }
 }
 

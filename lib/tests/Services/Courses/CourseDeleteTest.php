@@ -11,16 +11,4 @@ class CourseDeleteTest extends \PHPUnit\Framework\TestCase
         $this->expectException(\InvalidArgumentException::class);
         CourseDelete::delete(0);
     }
-
-    public function testRestoreRejectsMissingCourseId()
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        CourseDelete::restore(0);
-    }
-
-    public function testPurgeRejectsMissingCourseId()
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        CourseDelete::purge(0);
-    }
 }

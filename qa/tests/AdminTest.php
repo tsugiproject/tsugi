@@ -130,7 +130,6 @@ final class AdminTest extends TsugiPantherTestCase
             'admin/key/' => 'LTI Tenants',
             'admin/expire/' => 'Manage Data Expiry',
             'admin/context/' => ['members', 'Nothing to display.'],
-            'admin/trash/' => 'Context Trash Can',
             'admin/activity/' => ['link_title', 'Nothing to display.'],
             'admin/badges/' => 'Badges Awarded',
             'admin/users/' => ['displayname', 'Nothing to display.'],
@@ -206,11 +205,6 @@ final class AdminTest extends TsugiPantherTestCase
                     'marker' => ['Nothing to display.', 'Login At'],
                     'href' => '/admin/expire/pii-detail',
                 ],
-            ],
-            [
-                'link' => 'Context Trash Can',
-                'marker' => 'Context Trash Can',
-                'href' => '/admin/trash/',
             ],
             [
                 'link' => 'View Contexts',
