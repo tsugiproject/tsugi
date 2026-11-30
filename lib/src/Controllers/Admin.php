@@ -26,6 +26,15 @@ class Admin extends Tool {
 
     const ROUTE = '/admin';
 
+    /** The database did not answer. */
+    const IDENTITY_DOWN = 'down';
+
+    /** The user table could not be read. Upgrade Database must still open. */
+    const IDENTITY_UNAVAILABLE = 'unavailable';
+
+    /** A user was loaded, or this request has no signed-in user. */
+    const IDENTITY_READY = 'ready';
+
     /** @var string Capability for this action. The passphrase session allows all of them. */
     protected $capability = 'admin';
 
@@ -93,7 +102,7 @@ class Admin extends Tool {
         global $CFG;
 
         $this->capability = (string) $capability;
-        $databaseReady = $this->provisionAdminIdentity();
+        $identity = $this->provisionAdminIdentity();
 
         if ( $denied === 'forbid' ) {
             if ( ! \Tsugi\Services\Admin\AdminService::isAdmin() ) {
@@ -110,7 +119,9 @@ class Admin extends Tool {
         }
 
         // Login, then the passphrase, then the session flag.
-        if ( $databaseReady && $CFG->google_client_id && ! ReqScope::isLoggedIn() ) {
+        // A failed user query is an old schema. Stay here so Upgrade Database can run.
+        // A query that succeeds with no row is still logged out.
+        if ( $identity === self::IDENTITY_READY && $CFG->google_client_id && ! ReqScope::isLoggedIn() ) {
             Login::setReturnUrl($this->here());
             return new RedirectResponse(U::addSession(Login::loginUrl()));
         }
@@ -134,12 +145,17 @@ class Admin extends Tool {
      * page still open. The session email is kept for that case, on this
      * request only, when no user row was loaded.
      *
-     * @return bool True when the database answered.
+     * A failed user query is reported separately from a query that finds no
+     * row. The failure is an old schema, and Upgrade Database still has to
+     * open. A missing row is a logged-out request.
+     *
+     * @return string IDENTITY_DOWN, IDENTITY_UNAVAILABLE, or IDENTITY_READY.
      */
     protected function provisionAdminIdentity() {
         global $CFG, $PDOX;
 
         $ready = $this->databaseReady();
+        $identity = $ready ? self::IDENTITY_READY : self::IDENTITY_DOWN;
         if ( $ready ) {
             $user_id = 0;
             if ( isset($_SESSION) && is_array($_SESSION) && array_key_exists('id', $_SESSION) ) {
@@ -164,12 +180,14 @@ class Admin extends Tool {
                 }
                 if ( ! $loaded ) {
                     $user_id = 0;
+                    $identity = self::IDENTITY_UNAVAILABLE;
                 }
             }
             try {
                 ReqScope::provision($user_id, 0, null, ReqScope::ORIGIN_SITE);
             } catch ( \Throwable $ex ) {
                 error_log('Admin ReqScope provision failed: '.$ex->getMessage());
+                $identity = self::IDENTITY_UNAVAILABLE;
             }
         }
         $email = '';
@@ -177,7 +195,7 @@ class Admin extends Tool {
             $email = $_SESSION['email'];
         }
         \Tsugi\Services\Admin\AdminService::noteOperatorEmail($email);
-        return $ready;
+        return $identity;
     }
 
     /**

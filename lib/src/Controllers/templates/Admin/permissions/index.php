@@ -40,6 +40,14 @@ if ( $_SERVER['REQUEST_METHOD'] === 'POST' ) {
     if ( Tool::csrfRedirect($list_url) ) return;
     $action = (string) U::get($_POST, 'action', '');
     $grantor = ReqScope::loggedInUserId();
+    $attributes = $action === 'grant' || $action === 'revoke'
+        || $action === 'approve_application' || $action === 'reject_application'
+        || $action === 'revise_application';
+    if ( $attributes && $grantor < 1 ) {
+        U::flashError(__('Sign in before changing a permission.'));
+        header('Location: '.$list_url);
+        return;
+    }
     if ( $action === 'grant' ) {
         $result = PermissionTables::handGrant(
             (string) U::get($_POST, 'user', ''),
