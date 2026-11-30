@@ -63,8 +63,9 @@ $sql = "SELECT context_id, title, context_key, deleted_at
       AND deleted_at < DATE_SUB(NOW(), INTERVAL {$days} DAY)
     ORDER BY deleted_at, context_id";
 $stmt = $PDOX->queryReturnError($sql);
-if ( $stmt === false ) {
-    die("Query failed\n");
+if ( ! is_object($stmt) || ! $stmt->success ) {
+    fwrite(STDERR, "Query failed\n");
+    exit(1);
 }
 
 $checked = 0;
@@ -114,3 +115,6 @@ $stmt->closeCursor();
 $verb = $apply ? 'purged' : 'would_purge';
 echo("# courses older_than_{$days}d={$checked} skip_site_home={$skipped_home} {$verb}={$purged} failed={$failed} elapsed=".
     sprintf('%.2fs', microtime(true) - $t0)."\n");
+if ( $failed > 0 ) {
+    exit(1);
+}

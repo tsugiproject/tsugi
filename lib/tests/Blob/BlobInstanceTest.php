@@ -619,6 +619,24 @@ class BlobInstanceTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('migrate-on-read', $this->blobContent($blobId));
     }
 
+    public function testUnlinkUnreferencedDiskLeavesAReferencedFileAndRemovesAnOrphan()
+    {
+        $this->useDataroot();
+        $id = BlobUtil::uploadPathToBlob($this->writeBytes('still-here'), 'text/plain');
+        $path = $this->fileColumn($id, 'path');
+        $sha = $this->fileColumn($id, 'file_sha256');
+        BlobUtil::unlinkUnreferencedDisk($path, $sha);
+        $this->assertFileExists($path);
+        $this->assertSame('still-here', file_get_contents($path));
+
+        $orphanSha = hash('sha256', 'orphan-bytes');
+        $folder = BlobUtil::mkdirSha256($orphanSha);
+        $orphan = $folder.'/'.$orphanSha;
+        file_put_contents($orphan, 'orphan-bytes');
+        BlobUtil::unlinkUnreferencedDisk($orphan, $orphanSha);
+        $this->assertFileDoesNotExist($orphan);
+    }
+
     public function testPublicMethodsAreNamedInTheBlobTests()
     {
         $text = '';

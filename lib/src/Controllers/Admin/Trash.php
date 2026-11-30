@@ -128,9 +128,9 @@ class Trash extends Admin {
         if ( $PDOX->metadata("{$p}blob_file") !== false ) {
             $owned = "(B.context_id = C.context_id
                 OR B.link_id IN (SELECT link_id FROM {$p}lti_link WHERE context_id = C.context_id))";
-            $folder = "(B.contenttype = '".FileRepository::FOLDER_CONTENTTYPE."'
+            $folder = "COALESCE((B.contenttype = '".FileRepository::FOLDER_CONTENTTYPE."'
                 OR (JSON_VALID(B.json)
-                    AND JSON_UNQUOTE(JSON_EXTRACT(B.json, '$.kind')) = '".FileRepository::KIND_FOLDER."'))";
+                    AND JSON_UNQUOTE(JSON_EXTRACT(B.json, '$.kind')) = '".FileRepository::KIND_FOLDER."')), 0)";
             $files = "(SELECT COUNT(*) FROM {$p}blob_file AS B
                 WHERE {$owned}
                   AND NOT {$folder})";
