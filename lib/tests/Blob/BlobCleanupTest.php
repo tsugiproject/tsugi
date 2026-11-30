@@ -6,9 +6,9 @@ use Tsugi\Util\PDOX;
 /**
  * A course is removed with a raw DELETE, not purge.
  *
- * Folder rows become unreferenced. File rows remain and still hold their
- * blob_blob bytes, so the blob dry run finds nothing until those file rows
- * are removed too. A second course is left alone.
+ * Folder rows and ordinary file rows become unreferenced. A file in the
+ * Public folder stays. blob_blob bytes stay until the file row is removed
+ * and clean_blob_blob runs. A second course is left alone.
  */
 class BlobCleanupTest extends \PHPUnit\Framework\TestCase
 {
@@ -62,6 +62,11 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
         $student = $this->insertFile($doomed, $doomedLink, hash('sha256', 'student'), null, 'Student', 'inode/directory');
         $lectures = $this->insertFile($doomed, $doomedLink, hash('sha256', 'lectures'), null, 'lectures', 'inode/directory');
         $keeperFolder = $this->insertFile($keeper, $keeperLink, hash('sha256', 'public'), null, 'Public', 'inode/directory');
+        $publicBlob = $this->insertBlob(hash('sha256', 'public-bytes'), 'public-bytes');
+        $publicFile = $this->insertFile(
+            $doomed, $doomedLink, hash('sha256', 'public-bytes'), $publicBlob,
+            'handout.pdf', 'application/pdf', '{"kind":"file","folder":"Public"}', 'files'
+        );
 
         $this->exec('DELETE FROM lti_context WHERE context_id = :CID', array(':CID' => $doomed));
 
@@ -71,13 +76,13 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('only-doomed', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $onlyBlob)));
         $this->assertSame($keeper, (int) $this->scalar('SELECT context_id FROM blob_file WHERE file_id = :ID', array(':ID' => $keeperFolder)));
 
-        $folders = $this->rows(Cleanup::unreferencedFolderSql());
+        $unreferenced = $this->rows(Cleanup::unreferencedSql());
         $names = array();
-        foreach ( $folders as $row ) {
+        foreach ( $unreferenced as $row ) {
             $names[] = $row['file_name'];
         }
         sort($names);
-        $this->assertSame(array('Student', 'lectures'), $names);
+        $this->assertSame(array('Student', 'lectures', 'only.txt', 'shared.txt'), $names);
         $this->assertSame(0, $this->countRows(Cleanup::orphanBlobCountSql()));
         $this->assertSame($student, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $student)));
         $this->assertSame($lectures, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $lectures)));
@@ -86,18 +91,21 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
             'UPDATE blob_file SET context_id = :CID, link_id = :LID WHERE file_id = :FID',
             array(':CID' => $keeper, ':LID' => $keeperLink, ':FID' => $student)
         );
-        $this->assertFalse(Cleanup::deleteUnreferencedFolder($student));
+        $this->assertFalse(Cleanup::deleteUnreferenced($student));
         $this->assertSame($student, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $student)));
 
-        $this->assertTrue(Cleanup::deleteUnreferencedFolder($lectures));
+        $this->assertFalse(Cleanup::deleteUnreferenced($publicFile));
+        $this->assertSame($publicFile, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $publicFile)));
+        $this->assertSame('public-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $publicBlob)));
+
+        $this->assertTrue(Cleanup::deleteUnreferenced($lectures));
         $this->assertFalse($this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $lectures)));
-        $this->assertSame(0, $this->countRows(Cleanup::unreferencedFolderCountSql()));
         $this->assertSame($keeperFolder, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $keeperFolder)));
         $this->assertSame($onlyFile, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $onlyFile)));
         $this->assertSame('only-doomed', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $onlyBlob)));
 
-        $this->exec('DELETE FROM blob_file WHERE file_id = :ID', array(':ID' => $onlyFile));
-        $this->exec('DELETE FROM blob_file WHERE file_id = :ID', array(':ID' => $sharedFile));
+        $this->assertTrue(Cleanup::deleteUnreferenced($onlyFile));
+        $this->assertTrue(Cleanup::deleteUnreferenced($sharedFile));
 
         $orphans = $this->rows(Cleanup::orphanBlobSql());
         $this->assertCount(1, $orphans);
@@ -112,6 +120,8 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('shared-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $sharedBlob)));
         $this->assertSame('keeper-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $keeperBlob)));
         $this->assertSame($keeperFile, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $keeperFile)));
+        $this->assertSame($publicFile, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $publicFile)));
+        $this->assertSame('public-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $publicBlob)));
         $this->assertSame('Keeper', $this->scalar('SELECT title FROM lti_context WHERE context_id = :CID', array(':CID' => $keeper)));
     }
 
@@ -127,11 +137,20 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
         if ( preg_match('/DELETE\s+BF\s+FROM/i', $sql) ) {
             return "DELETE FROM blob_file
                 WHERE file_id = :FID
-                  AND contenttype = 'inode/directory'
-                  AND path IS NULL AND blob_id IS NULL
                   AND (
                     NOT EXISTS (SELECT 1 FROM lti_context AS C WHERE C.context_id = blob_file.context_id)
                     OR NOT EXISTS (SELECT 1 FROM lti_link AS L WHERE L.link_id = blob_file.link_id)
+                  )
+                  AND (
+                    IFNULL(backref, '') <> 'files'
+                    OR IFNULL(contenttype, '') = 'inode/directory'
+                    OR json IS NULL
+                    OR (
+                      json NOT LIKE '%\"folder\":\"Public\"}%'
+                      AND json NOT LIKE '%\"folder\":\"Public/%'
+                      AND json NOT LIKE '%\"folder\": \"Public\"}%'
+                      AND json NOT LIKE '%\"folder\": \"Public/%'
+                    )
                   )";
         }
         return $sql;
@@ -171,6 +190,8 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
                 contenttype TEXT,
                 path TEXT,
                 blob_id INTEGER,
+                backref TEXT,
+                json TEXT,
                 created_at TEXT
             )"
         );
@@ -222,13 +243,13 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
      * @param string $type
      * @return int
      */
-    private function insertFile($contextId, $linkId, $sha, $blobId, $name, $type)
+    private function insertFile($contextId, $linkId, $sha, $blobId, $name, $type, $json = null, $backref = null)
     {
         global $PDOX;
         $stmt = $PDOX->prepare(
             "INSERT INTO blob_file
-                (context_id, link_id, file_sha256, file_name, contenttype, blob_id)
-             VALUES (:CID, :LID, :SHA, :NAME, :TYPE, :BID)"
+                (context_id, link_id, file_sha256, file_name, contenttype, blob_id, json, backref)
+             VALUES (:CID, :LID, :SHA, :NAME, :TYPE, :BID, :JSON, :BACKREF)"
         );
         $stmt->execute(array(
             ':CID' => $contextId,
@@ -237,6 +258,8 @@ class BlobCleanupTest extends \PHPUnit\Framework\TestCase
             ':NAME' => $name,
             ':TYPE' => $type,
             ':BID' => $blobId,
+            ':JSON' => $json,
+            ':BACKREF' => $backref,
         ));
         return (int) $PDOX->lastInsertId();
     }

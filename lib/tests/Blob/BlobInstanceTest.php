@@ -51,6 +51,24 @@ class BlobInstanceTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    public function testContextLaunchKeyIsTheTenantKey()
+    {
+        global $CFG, $PDOX;
+
+        unset($CFG->testblobs);
+        $PDOX->exec("CREATE TABLE lti_key (key_id INTEGER PRIMARY KEY, key_key TEXT)");
+        $PDOX->exec("CREATE TABLE lti_context (context_id INTEGER PRIMARY KEY, key_id INTEGER)");
+        $PDOX->exec("INSERT INTO lti_key (key_id, key_key) VALUES (1, '12345'), (2, 'school')");
+        $PDOX->exec("INSERT INTO lti_context (context_id, key_id) VALUES (9, 1), (12345, 2)");
+
+        $this->assertSame('12345', BlobUtil::contextLaunchKey(9));
+        $this->assertTrue(BlobUtil::isTestKey(BlobUtil::contextLaunchKey(9)));
+        $this->assertSame('school', BlobUtil::contextLaunchKey(12345));
+        $this->assertFalse(BlobUtil::isTestKey(BlobUtil::contextLaunchKey(12345)));
+        $this->assertNull(BlobUtil::contextLaunchKey(0));
+        $this->assertNull(BlobUtil::contextLaunchKey(99));
+    }
+
     public function testIsTestKeyAndUploadCap()
     {
         global $CFG, $CONTEXT;
@@ -98,6 +116,7 @@ class BlobInstanceTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(2 * 1024 * 1024, BlobUtil::return_bytes('2M'));
         $this->assertSame(1024 * 1024 * 1024, BlobUtil::return_bytes('1G'));
         $this->assertSame(10 * 1024, BlobUtil::return_bytes('10kb'));
+        $this->assertStringContainsString('12345', BlobUtil::testKeyExcludeSql('K.key_key'));
         $this->assertSame(512, BlobUtil::return_bytes('512'));
 
         $CFG->wwwroot = 'https://example.test/tsugi';

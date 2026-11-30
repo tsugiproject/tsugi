@@ -469,20 +469,74 @@ class BlobUtil {
      */
     public static function isTestKey($key)
     {
-        global $CFG;
-        $testlist = array('12345');
-        if ( isset($CFG->testblobs) && ! $CFG->testblobs ) return false;
+        return in_array($key, self::testKeyList());
+    }
 
-        if ( isset($CFG->testblobs) ) {
-            if ( is_string($CFG->testblobs) ) {
-                $testlist = array($CFG->testblobs);
-            } else if ( is_array($CFG->testblobs) ) {
-                $testlist = $CFG->testblobs;
-            } else {
-                $testlist = array('12345');
-            }
+    /**
+     * The launch key for a course, or null when the course is gone.
+     *
+     * @param mixed $context_id
+     * @return string|null
+     */
+    public static function contextLaunchKey($context_id)
+    {
+        global $CFG, $PDOX;
+
+        $context_id = (int) $context_id;
+        if ( $context_id < 1 || ! isset($PDOX) || ! is_object($PDOX) ) {
+            return null;
         }
-        return in_array($key, $testlist);
+        $row = $PDOX->rowDie(
+            "SELECT K.key_key AS key_key
+             FROM {$CFG->dbprefix}lti_context AS C
+             JOIN {$CFG->dbprefix}lti_key AS K ON K.key_id = C.key_id
+             WHERE C.context_id = :CID",
+            array(':CID' => $context_id)
+        );
+        if ( ! is_array($row) || ! isset($row['key_key']) || $row['key_key'] === null || $row['key_key'] === '' ) {
+            return null;
+        }
+        return (string) $row['key_key'];
+    }
+
+    /**
+     * SQL that keeps rows whose tenant key is not a test key.
+     *
+     * A null key is kept. Those rows are not a 12345 tenant.
+     *
+     * @param string $column
+     * @return string
+     */
+    public static function testKeyExcludeSql($column)
+    {
+        $keys = self::testKeyList();
+        if ( count($keys) < 1 ) {
+            return '1=1';
+        }
+        $quoted = array();
+        foreach ( $keys as $key ) {
+            $quoted[] = "'".str_replace("'", "''", (string) $key)."'";
+        }
+        return '('.$column.' IS NULL OR '.$column.' NOT IN ('.implode(',', $quoted).'))';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function testKeyList()
+    {
+        global $CFG;
+
+        if ( isset($CFG->testblobs) && ! $CFG->testblobs ) {
+            return array();
+        }
+        if ( isset($CFG->testblobs) && is_string($CFG->testblobs) ) {
+            return array($CFG->testblobs);
+        }
+        if ( isset($CFG->testblobs) && is_array($CFG->testblobs) ) {
+            return array_values($CFG->testblobs);
+        }
+        return array('12345');
     }
 
     /**

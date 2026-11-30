@@ -167,6 +167,130 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($keeper, (int) $this->scalar('SELECT context_id FROM badges WHERE badge_id = :ID', array(':ID' => $keeperBadge)));
     }
 
+    public function testPurgeKeyRemovesEveryCourseOnTheKeyAndKeepsTheRest()
+    {
+        global $CFG;
+
+        $one = $this->insertCourse('One', 'course-one', 0, 7);
+        $two = $this->insertCourse('Two', 'course-two', 1, 7);
+        $other = $this->insertCourse('Other', 'course-other', 0, 8);
+        $CFG->hasTitle = true;
+        $CFG->context_title = 'Site Home';
+        $home = $this->insertCourse('Site Home', 'course:'.md5('Site Home'), 0, 7);
+
+        $oneLink = $this->insertLink($one);
+        $twoLink = $this->insertLink($two);
+        $otherLink = $this->insertLink($other);
+        $oneSha = hash('sha256', 'one-bytes');
+        $twoSha = hash('sha256', 'two-bytes');
+        $sharedSha = hash('sha256', 'shared-key-bytes');
+        $oneBlob = $this->insertBlob($oneSha, 'one-bytes');
+        $twoBlob = $this->insertBlob($twoSha, 'two-bytes');
+        $sharedBlob = $this->insertBlob($sharedSha, 'shared-key-bytes');
+        $oneFile = $this->insertFile($one, $oneLink, $oneSha, $oneBlob, 'one.txt', 'text/plain', null, null);
+        $twoFile = $this->insertFile($two, $twoLink, $twoSha, $twoBlob, 'two.txt', 'text/plain', null, null);
+        $this->insertFile($one, $oneLink, $sharedSha, $sharedBlob, 'shared.txt', 'text/plain', null, null);
+        $otherFile = $this->insertFile($other, $otherLink, $sharedSha, $sharedBlob, 'other.txt', 'text/plain', null, null);
+
+        $dry = CourseDelete::purgeKey(7, false);
+        $this->assertSame(3, $dry['found']);
+        $this->assertSame(2, $dry['purged']);
+        $this->assertSame(1, $dry['skipped_home']);
+        $this->assertSame(0, $dry['failed']);
+        $this->assertSame('One', $this->course($one)['title']);
+        $this->assertSame('one-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $oneBlob)));
+
+        $done = CourseDelete::purgeKey(7, true);
+        $this->assertSame(2, $done['purged']);
+        $this->assertSame(1, $done['skipped_home']);
+        $this->assertSame(0, $done['failed']);
+        $this->assertFalse($this->course($one));
+        $this->assertFalse($this->course($two));
+        $this->assertSame('Site Home', $this->course($home)['title']);
+        $this->assertSame('Other', $this->course($other)['title']);
+        $this->assertFalse($this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $oneFile)));
+        $this->assertFalse($this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $twoFile)));
+        $this->assertFalse($this->scalar('SELECT blob_id FROM blob_blob WHERE blob_id = :ID', array(':ID' => $oneBlob)));
+        $this->assertFalse($this->scalar('SELECT blob_id FROM blob_blob WHERE blob_id = :ID', array(':ID' => $twoBlob)));
+        $this->assertSame('shared-key-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $sharedBlob)));
+        $this->assertSame($otherFile, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $otherFile)));
+    }
+
+    public function testPurgeKeyRemovesUsersAfterTheCourses()
+    {
+        global $PDOX;
+
+        $one = $this->insertCourse('One', 'course-one', 0, 7);
+        $other = $this->insertCourse('Other', 'course-other', 0, 8);
+        $oneLink = $this->insertLink($one);
+        $sha = hash('sha256', 'user-course-bytes');
+        $blob = $this->insertBlob($sha, 'user-course-bytes');
+        $file = $this->insertFile($one, $oneLink, $sha, $blob, 'one.txt', 'text/plain', null, null);
+        $this->createUsers();
+        $jane = $this->insertUser(7, 'Jane');
+        $owner = $this->insertUser(7, 'Owner');
+        $otherUser = $this->insertUser(8, 'Other User');
+        $PDOX->prepare("UPDATE lti_context SET user_id = :UID WHERE context_id = :CID")
+            ->execute(array(':UID' => $owner, ':CID' => $other));
+
+        $dry = CourseDelete::purgeKey(7, false);
+        $this->assertSame(2, $dry['users_found']);
+        $this->assertSame(2, $dry['users_deleted']);
+        $this->assertSame(0, $dry['users_failed']);
+        $this->assertSame('Jane', $this->scalar('SELECT displayname FROM lti_user WHERE user_id = :ID', array(':ID' => $jane)));
+
+        $done = CourseDelete::purgeKey(7, true);
+        $this->assertSame(1, $done['purged']);
+        $this->assertSame(0, $done['failed']);
+        $this->assertSame(2, $done['users_found']);
+        $this->assertSame(1, $done['users_deleted']);
+        $this->assertSame(1, $done['users_failed']);
+        $this->assertFalse($this->course($one));
+        $this->assertFalse($this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $file)));
+        $this->assertFalse($this->scalar('SELECT blob_id FROM blob_blob WHERE blob_id = :ID', array(':ID' => $blob)));
+        $this->assertFalse($this->scalar('SELECT user_id FROM lti_user WHERE user_id = :ID', array(':ID' => $jane)));
+        $this->assertSame('Owner', $this->scalar('SELECT displayname FROM lti_user WHERE user_id = :ID', array(':ID' => $owner)));
+        $this->assertSame('Other', $this->course($other)['title']);
+        $this->assertSame('Other User', $this->scalar('SELECT displayname FROM lti_user WHERE user_id = :ID', array(':ID' => $otherUser)));
+    }
+
+    public function testPurgeKeyContinuesAfterACourseFails()
+    {
+        global $PDOX;
+
+        $stuck = $this->insertCourse('Stuck', 'course-stuck', 0, 7);
+        $next = $this->insertCourse('Next', 'course-next', 1, 7);
+        $stuckLink = $this->insertLink($stuck);
+        $nextLink = $this->insertLink($next);
+        $stuckSha = hash('sha256', 'stuck-bytes');
+        $nextSha = hash('sha256', 'next-bytes');
+        $stuckBlob = $this->insertBlob($stuckSha, 'stuck-bytes');
+        $nextBlob = $this->insertBlob($nextSha, 'next-bytes');
+        $stuckFile = $this->insertFile($stuck, $stuckLink, $stuckSha, $stuckBlob, 'stuck.txt', 'text/plain', null, null);
+        $nextFile = $this->insertFile($next, $nextLink, $nextSha, $nextBlob, 'next.txt', 'text/plain', null, null);
+        $this->createUsers();
+        $person = $this->insertUser(7, 'Person');
+        $PDOX->exec(
+            "CREATE TRIGGER abort_one_context BEFORE DELETE ON lti_context
+             WHEN OLD.context_id = {$stuck}
+             BEGIN SELECT RAISE(ABORT, 'stop one'); END"
+        );
+
+        $done = CourseDelete::purgeKey(7, true);
+
+        $this->assertSame(1, $done['failed']);
+        $this->assertSame(1, $done['purged']);
+        $this->assertSame(1, (int) $this->course($stuck)['deleted']);
+        $this->assertSame($stuckFile, (int) $this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $stuckFile)));
+        $this->assertSame('stuck-bytes', $this->scalar('SELECT content FROM blob_blob WHERE blob_id = :ID', array(':ID' => $stuckBlob)));
+        $this->assertFalse($this->course($next));
+        $this->assertFalse($this->scalar('SELECT file_id FROM blob_file WHERE file_id = :ID', array(':ID' => $nextFile)));
+        $this->assertFalse($this->scalar('SELECT blob_id FROM blob_blob WHERE blob_id = :ID', array(':ID' => $nextBlob)));
+        $this->assertSame(0, $done['users_deleted']);
+        $this->assertSame('Person', $this->scalar('SELECT displayname FROM lti_user WHERE user_id = :ID', array(':ID' => $person)));
+        $this->assertContains('SKIP users because a course is still on this key', $done['lines']);
+    }
+
     public function testPurgeRejectsAMissingCourse()
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -290,6 +414,8 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
         $PDOX->exec(
             "CREATE TABLE lti_context (
                 context_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key_id INTEGER,
+                user_id INTEGER,
                 context_key TEXT,
                 title TEXT,
                 deleted INTEGER,
@@ -343,22 +469,45 @@ class CourseDeleteLifecycleTest extends \PHPUnit\Framework\TestCase
      * @param string $title
      * @param string $key
      * @param int $deleted
+     * @param int|null $keyId
      * @return int
      */
-    private function insertCourse($title, $key, $deleted = 0)
+    private function insertCourse($title, $key, $deleted = 0, $keyId = null)
     {
         global $PDOX;
         $stmt = $PDOX->prepare(
-            "INSERT INTO lti_context (context_key, title, deleted, deleted_at) VALUES (:KEY, :TITLE, :DEL, NULL)"
+            "INSERT INTO lti_context (context_key, title, deleted, deleted_at, key_id) VALUES (:KEY, :TITLE, :DEL, NULL, :KID)"
         );
-        $stmt->execute(array(':KEY' => $key, ':TITLE' => $title, ':DEL' => $deleted));
+        $stmt->execute(array(':KEY' => $key, ':TITLE' => $title, ':DEL' => $deleted, ':KID' => $keyId));
         return (int) $PDOX->lastInsertId();
     }
 
+    private function createUsers()
+    {
+        global $PDOX;
+        $PDOX->exec(
+            "CREATE TABLE lti_user (
+                user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key_id INTEGER,
+                displayname TEXT,
+                email TEXT
+            )"
+        );
+    }
+
     /**
-     * @param int $contextId
+     * @param int $keyId
+     * @param string $name
      * @return int
      */
+    private function insertUser($keyId, $name)
+    {
+        global $PDOX;
+        $stmt = $PDOX->prepare("INSERT INTO lti_user (key_id, displayname) VALUES (:KID, :NAME)");
+        $stmt->execute(array(':KID' => $keyId, ':NAME' => $name));
+        return (int) $PDOX->lastInsertId();
+    }
+
     private function insertLink($contextId)
     {
         global $PDOX;

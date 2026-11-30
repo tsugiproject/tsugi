@@ -49,8 +49,18 @@ $stmt->execute();
 $stop = 500;
 $checked = 0;
 $blob_moved = 0;
+$stayed = 0;
 
 while ( $row = $stmt->fetch(PDO::FETCH_ASSOC) ) {
+    $file_id = $row['file_id'];
+    $context_id = $row['context_id'];
+    $key = BlobUtil::contextLaunchKey($context_id);
+    if ( isset($CFG->dataroot) && U::strlen($CFG->dataroot) > 0 && BlobUtil::isTestKey($key) ) {
+        $stayed++;
+        $verb = $dryrun ? 'would stay' : 'stays';
+        echo("File {$verb} in blob_blob file_id=$file_id key=$key\n");
+        continue;
+    }
     if ( $stop > 0 && $checked >= $stop ) {
         echo("\nPartial Run: Stopped after $stop blobs\n");
         break;
@@ -59,15 +69,12 @@ while ( $row = $stmt->fetch(PDO::FETCH_ASSOC) ) {
     if ( $checked % 1000 === 0 ) {
         echo("# progress: {$checked} blobs processed...\n");
     }
-    $file_id = $row['file_id'];
-    $context_id = $row['context_id'];
     if ( $dryrun ) {
         echo("File would migrate file_id=$file_id\n");
         continue;
     }
 
-    $test_key = BlobUtil::isTestKey($context_id);
-    $retval = BlobUtil::migrate($file_id, $test_key);
+    $retval = BlobUtil::migrate($file_id, false);
     if ( is_string($retval) ) {
         echo("Could not Migrate file_id=$file_id ".htmlentities($retval)."\n");
         break;
@@ -79,6 +86,6 @@ while ( $row = $stmt->fetch(PDO::FETCH_ASSOC) ) {
     }
 }
 
-echo("# blobs checked=$checked moved=$blob_moved elapsed=" .
+echo("# blobs checked=$checked moved=$blob_moved stayed=$stayed elapsed=" .
     sprintf('%.2fs', microtime(true) - $t0) . "\n");
 

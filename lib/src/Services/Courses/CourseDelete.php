@@ -21,6 +21,9 @@ use Tsugi\Services\Cartridge\Wipe;
  * set to NULL and the denormalized row stays. Until that purge, badge reads
  * join lti_context and do not filter deleted. Disk files are removed after
  * the purge transaction commits, and only when the hash is still unused.
+ *
+ * purgeKey() does that for every course on one tenant key, one course at
+ * a time, then removes that key's users. The key stays.
  */
 class CourseDelete {
 
@@ -403,5 +406,204 @@ class CourseDelete {
             throw new \RuntimeException('Could not delete course messages: '.$detail);
         }
         $stmt->closeCursor();
+    }
+
+    /**
+     * Permanently remove every course on a tenant key, one course at a time.
+     *
+     * A course that is still live is soft-deleted, then purge() removes its
+     * files and exclusive blob bytes before the course row. The next course
+     * starts only after that finishes. A failure is counted and the loop
+     * continues. The site home course is skipped.
+     *
+     * Users on the key are removed after the courses, one user at a time.
+     * They stay when a course on the key is still there, because deleting
+     * a user cascades to courses that user owns. A user who still owns a
+     * course anywhere is left. The key stays.
+     *
+     * @param int $key_id
+     * @param bool $apply When false, nothing is deleted.
+     * @return array{found:int, purged:int, skipped_home:int, failed:int, users_found:int, users_deleted:int, users_failed:int, lines:array<int,string>}
+     */
+    public static function purgeKey($key_id, $apply = false) {
+        global $CFG, $PDOX;
+
+        $key_id = (int) $key_id;
+        if ( $key_id < 1 ) {
+            throw new \InvalidArgumentException('A tenant key is required.');
+        }
+        LTIX::getConnection();
+        if ( ! isset($PDOX) || ! is_object($PDOX) ) {
+            throw new \RuntimeException('Database is not available.');
+        }
+
+        $rows = $PDOX->allRowsThrow(
+            "SELECT context_id, title, context_key, deleted
+             FROM {$CFG->dbprefix}lti_context
+             WHERE key_id = :KID
+             ORDER BY context_id",
+            array(':KID' => $key_id)
+        );
+
+        $purged = 0;
+        $failed = 0;
+        $skipped_home = 0;
+        $lines = array();
+        foreach ( $rows as $row ) {
+            $context_id = (int) $row['context_id'];
+            $title = isset($row['title']) && $row['title'] !== '' ? $row['title'] : '(no title)';
+            $title = str_replace(array("\r", "\n"), ' ', $title);
+            if ( self::isSiteHomeKey(isset($row['context_key']) ? $row['context_key'] : '') ) {
+                $skipped_home++;
+                $lines[] = "SKIP site home context_id={$context_id} title={$title}";
+                continue;
+            }
+            if ( ! $apply ) {
+                $purged++;
+                $lines[] = "PURGE context_id={$context_id} title={$title}";
+                continue;
+            }
+
+            try {
+                $check = $PDOX->rowThrow(
+                    "SELECT context_id, deleted FROM {$CFG->dbprefix}lti_context
+                     WHERE context_id = :CID AND key_id = :KID",
+                    array(':CID' => $context_id, ':KID' => $key_id)
+                );
+                if ( ! is_array($check) ) {
+                    $lines[] = "SKIP no longer on this key context_id={$context_id} title={$title}";
+                    continue;
+                }
+                if ( (int) ($check['deleted'] ?? 0) !== 1 ) {
+                    self::delete($context_id);
+                }
+                self::purge($context_id);
+                $purged++;
+                $lines[] = "PURGE context_id={$context_id} title={$title}";
+            } catch ( \Throwable $e ) {
+                $failed++;
+                $lines[] = "FAIL context_id={$context_id} title={$title} ".$e->getMessage();
+                error_log('purgeKey context_id='.$context_id.' '.$e->getMessage());
+            }
+        }
+
+        $users = self::usersForKey($key_id, $apply, $lines);
+
+        return array(
+            'found' => count($rows),
+            'purged' => $purged,
+            'skipped_home' => $skipped_home,
+            'failed' => $failed,
+            'users_found' => $users['found'],
+            'users_deleted' => $users['deleted'],
+            'users_failed' => $users['failed'],
+            'lines' => $lines,
+        );
+    }
+
+    /**
+     * Remove users on a key once its courses are gone.
+     *
+     * lti_context.user_id is ON DELETE CASCADE, so a user who still owns a
+     * course takes that course with them and leaves its files behind.
+     *
+     * @param int $key_id
+     * @param bool $apply
+     * @param array<int,string> $lines
+     * @return array{found:int, deleted:int, failed:int}
+     */
+    private static function usersForKey($key_id, $apply, &$lines) {
+        global $CFG, $PDOX;
+
+        $empty = array('found' => 0, 'deleted' => 0, 'failed' => 0);
+        $table = "{$CFG->dbprefix}lti_user";
+        if ( $PDOX->metadata($table) === false ) {
+            return $empty;
+        }
+
+        $users = $PDOX->allRowsThrow(
+            "SELECT user_id, displayname, email
+             FROM {$table}
+             WHERE key_id = :KID
+             ORDER BY user_id",
+            array(':KID' => (int) $key_id)
+        );
+        $found = count($users);
+        if ( $found < 1 ) {
+            return $empty;
+        }
+
+        $context = "{$CFG->dbprefix}lti_context";
+        $left = $PDOX->rowThrow(
+            "SELECT COUNT(*) AS count FROM {$context} WHERE key_id = :KID",
+            array(':KID' => (int) $key_id)
+        );
+        $still = is_array($left) ? (int) $left['count'] : 0;
+        if ( ! $apply ) {
+            $still = 0;
+            foreach ( $PDOX->allRowsThrow(
+                "SELECT context_key FROM {$context} WHERE key_id = :KID",
+                array(':KID' => (int) $key_id)
+            ) as $course ) {
+                if ( self::isSiteHomeKey(isset($course['context_key']) ? $course['context_key'] : '') ) {
+                    $still++;
+                }
+            }
+        }
+        if ( $still > 0 ) {
+            $lines[] = "SKIP users because a course is still on this key";
+            return array('found' => $found, 'deleted' => 0, 'failed' => 0);
+        }
+
+        $checkOwner = $PDOX->columnExists('user_id', $context);
+        $deleted = 0;
+        $failed = 0;
+        foreach ( $users as $user ) {
+            $user_id = (int) $user['user_id'];
+            $name = '';
+            if ( isset($user['displayname']) && $user['displayname'] !== '' ) {
+                $name = (string) $user['displayname'];
+            } else if ( isset($user['email']) && $user['email'] !== '' ) {
+                $name = (string) $user['email'];
+            } else {
+                $name = '(no name)';
+            }
+            $name = str_replace(array("\r", "\n"), ' ', $name);
+            if ( ! $apply ) {
+                $deleted++;
+                $lines[] = "USER user_id={$user_id} name={$name}";
+                continue;
+            }
+            try {
+                if ( $checkOwner ) {
+                    $owns = $PDOX->rowThrow(
+                        "SELECT context_id FROM {$context} WHERE user_id = :UID",
+                        array(':UID' => $user_id)
+                    );
+                    if ( is_array($owns) ) {
+                        $failed++;
+                        $lines[] = "SKIP user still owns a course user_id={$user_id} context_id=".(int) $owns['context_id']." name={$name}";
+                        continue;
+                    }
+                }
+                $stmt = $PDOX->queryThrow(
+                    "DELETE FROM {$table} WHERE user_id = :UID AND key_id = :KID",
+                    array(':UID' => $user_id, ':KID' => (int) $key_id)
+                );
+                $gone = $stmt->rowCount() < 1;
+                $stmt->closeCursor();
+                if ( $gone ) {
+                    $lines[] = "SKIP user already gone user_id={$user_id} name={$name}";
+                    continue;
+                }
+                $deleted++;
+                $lines[] = "USER user_id={$user_id} name={$name}";
+            } catch ( \Throwable $e ) {
+                $failed++;
+                $lines[] = "FAIL user_id={$user_id} name={$name} ".$e->getMessage();
+                error_log('purgeKey user_id='.$user_id.' '.$e->getMessage());
+            }
+        }
+        return array('found' => $found, 'deleted' => $deleted, 'failed' => $failed);
     }
 }

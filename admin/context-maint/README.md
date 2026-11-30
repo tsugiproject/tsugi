@@ -23,4 +23,16 @@ php empty_trash_context.php 30 remove    # purge at 30 days
 
 `days` and `remove` can be in either order. `days` must be at least 1.
 
-This only selects rows that are still in `lti_context` with `deleted = 1` and a `deleted_at` older than the cutoff. Folder rows whose course was deleted without `purge()` have a null `context_id` and are not in this list. Remove those with `admin/blob-maint/clean_unreferenced_folders.php`. See [`../blob-maint/README.md`](../blob-maint/README.md).
+This only selects rows that are still in `lti_context` with `deleted = 1` and a `deleted_at` older than the cutoff. `blob_file` rows whose course was deleted without `purge()` have a null `context_id` and are not in this list. Remove those with `admin/blob-maint/clean_unreferenced.php`. See [`../blob-maint/README.md`](../blob-maint/README.md).
+
+## clean_12345.php
+
+Permanently deletes every course on the `12345` tenant key, one course at a time, then deletes that key's users. Each course goes through `CourseDelete::purgeKey()`, so its file rows and exclusive blob bytes are removed before the course row, and the next course starts after that. Users are removed only after those courses are gone. The key stays. Dry run unless you pass `remove`. The site home course is skipped, and users stay when a course is still on the key.
+
+```bash
+cd /path/to/tsugi/admin/context-maint
+php clean_12345.php            # dry run
+php clean_12345.php remove     # purge every course on the key
+```
+
+The admin **Remove 12345 Data** screen calls the same `purgeKey()`.

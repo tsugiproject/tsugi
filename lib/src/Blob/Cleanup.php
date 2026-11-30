@@ -3,10 +3,11 @@
 namespace Tsugi\Blob;
 
 /**
- * Orphan blob_blob rows and Files folder rows whose course or link is gone.
+ * Orphan blob_blob rows and blob_file rows whose course or link is gone.
  *
  * The admin Blob cleanup screen and the blob-maint scripts share these
  * statements. Listing is the dry run. The delete methods are the real remove.
+ * Deleting a blob_file row does not delete its blob_blob or its disk file.
  */
 class Cleanup
 {
@@ -43,24 +44,24 @@ class Cleanup
     }
 
     /**
-     * inode/directory rows whose course or link no longer exists.
+     * blob_file rows whose course or link no longer exists.
      *
-     * A folder stays when both its course and its link still exist, including a
-     * course in the trash. A missing link lists the folder even when the course
-     * row is still there.
+     * A row stays when both its course and its link still exist, including a
+     * course in the trash. A file in the Public Files folder also stays: its
+     * URL is resolved from the blob_file row after the course is gone.
      *
      * @param int $limit 0 means every row
      * @return string
      */
-    public static function unreferencedFolderSql($limit = 0)
+    public static function unreferencedSql($limit = 0)
     {
         global $CFG;
         $p = $CFG->dbprefix;
-        $sql = "SELECT BF.file_id, BF.file_name, BF.context_id, BF.link_id, BF.created_at
+        $sql = "SELECT BF.file_id, BF.file_name, BF.context_id, BF.link_id, BF.contenttype, BF.created_at
             FROM {$p}blob_file AS BF
             LEFT JOIN {$p}lti_context AS C ON C.context_id = BF.context_id
             LEFT JOIN {$p}lti_link AS L ON L.link_id = BF.link_id
-            WHERE ".self::folderWhere()."
+            WHERE ".self::unreferencedWhere()."
             ORDER BY BF.file_id";
         return self::withLimit($sql, $limit);
     }
@@ -68,7 +69,7 @@ class Cleanup
     /**
      * @return string
      */
-    public static function unreferencedFolderCountSql()
+    public static function unreferencedCountSql()
     {
         global $CFG;
         $p = $CFG->dbprefix;
@@ -76,7 +77,7 @@ class Cleanup
             FROM {$p}blob_file AS BF
             LEFT JOIN {$p}lti_context AS C ON C.context_id = BF.context_id
             LEFT JOIN {$p}lti_link AS L ON L.link_id = BF.link_id
-            WHERE ".self::folderWhere();
+            WHERE ".self::unreferencedWhere();
     }
 
     /**
@@ -91,12 +92,14 @@ class Cleanup
     }
 
     /**
-     * Delete one folder row only if it is still unreferenced.
+     * Delete one blob_file row only if it is still unreferenced.
+     *
+     * Does not delete blob_blob or the file on disk.
      *
      * @param int $fileId
      * @return bool
      */
-    public static function deleteUnreferencedFolder($fileId)
+    public static function deleteUnreferenced($fileId)
     {
         global $CFG, $PDOX;
         $p = $CFG->dbprefix;
@@ -105,7 +108,7 @@ class Cleanup
              LEFT JOIN {$p}lti_context AS C ON C.context_id = BF.context_id
              LEFT JOIN {$p}lti_link AS L ON L.link_id = BF.link_id
              WHERE BF.file_id = :FID
-               AND ".self::folderWhere(),
+               AND ".self::unreferencedWhere(),
             array(':FID' => (int) $fileId)
         );
         if ( ! is_object($stmt) || empty($stmt->success) ) {
@@ -117,13 +120,24 @@ class Cleanup
     }
 
     /**
+     * Course or link is gone, and the row is not a public Files URL.
+     *
      * @return string
      */
-    private static function folderWhere()
+    private static function unreferencedWhere()
     {
-        return "BF.contenttype = 'inode/directory'
-            AND BF.path IS NULL AND BF.blob_id IS NULL
-            AND (C.context_id IS NULL OR L.link_id IS NULL)";
+        return "(C.context_id IS NULL OR L.link_id IS NULL)
+            AND (
+                IFNULL(BF.backref, '') <> 'files'
+                OR IFNULL(BF.contenttype, '') = 'inode/directory'
+                OR BF.json IS NULL
+                OR (
+                    BF.json NOT LIKE '%\"folder\":\"Public\"}%'
+                    AND BF.json NOT LIKE '%\"folder\":\"Public/%'
+                    AND BF.json NOT LIKE '%\"folder\": \"Public\"}%'
+                    AND BF.json NOT LIKE '%\"folder\": \"Public/%'
+                )
+            )";
     }
 
     /**

@@ -18,7 +18,8 @@ $OUTPUT->header();
 <body>
 <h1>Blob cleanup</h1>
 <p>This tool removes unused blobs from the <b>blob_blob</b> table and
-unreferenced Files folder rows (<code>inode/directory</code> rows whose course or link is already gone).
+unreferenced <code>blob_file</code> rows whose course or link is already gone.
+A file in the Public Files folder is left in place.
 </p>
 <?php
 if ( U::get($_POST,'migrate') ) {
@@ -74,23 +75,23 @@ php clean_blob_blob.php remove
 ?>
 <hr>
 <?php
-if ( U::get($_POST,'folders') ) {
+if ( U::get($_POST,'unreferenced') ) {
     if ( ! \Tsugi\Controllers\Tool::checkCsrf() ) {
         echo("<p>Missing or invalid CSRF token</p>\n");
     } else {
         $start = time();
-        $folders = $PDOX->allRowsDie(\Tsugi\Blob\Cleanup::unreferencedFolderSql(100));
+        $files = $PDOX->allRowsDie(\Tsugi\Blob\Cleanup::unreferencedSql(100));
 
         echo("<pre>\n");
-        foreach ( $folders as $row ) {
+        foreach ( $files as $row ) {
             $file_id = (int) $row['file_id'];
             if ( $file_id < 1 ) continue;
             $name = isset($row['file_name']) ? $row['file_name'] : '';
 
-            if ( ! \Tsugi\Blob\Cleanup::deleteUnreferencedFolder($file_id) ) {
+            if ( ! \Tsugi\Blob\Cleanup::deleteUnreferenced($file_id) ) {
                 echo(htmlentities("FAIL file_id=$file_id")."\n");
             } else {
-                $note = "Unreferenced folder removed file_id=$file_id name=$name";
+                $note = "Unreferenced blob_file removed file_id=$file_id name=$name";
                 error_log($note);
                 echo(htmlentities($note)."\n");
             }
@@ -105,23 +106,24 @@ if ( U::get($_POST,'folders') ) {
     }
 }
 
-$row = $PDOX->rowDie(\Tsugi\Blob\Cleanup::unreferencedFolderCountSql());
-$folder_count = $row ? $row['count'] : 0;
+$row = $PDOX->rowDie(\Tsugi\Blob\Cleanup::unreferencedCountSql());
+$unreferenced_count = $row ? $row['count'] : 0;
 ?>
-<p>Unreferenced folder rows to delete: <?= (int) $folder_count ?></p>
+<p>Unreferenced <code>blob_file</code> rows to delete: <?= (int) $unreferenced_count ?></p>
 <p>
-Unreferenced folder rows are <code>inode/directory</code> entries whose course or link is already gone.
+A row is unreferenced when its course or its link is already gone. A file in the Public
+Files folder is kept. This does not delete <code>blob_blob</code> rows or disk files.
 This screen deletes at most 100. To do more, from <code>admin/blob-maint</code>:
 </p>
 <pre>
-php clean_unreferenced_folders.php
-php clean_unreferenced_folders.php remove
+php clean_unreferenced.php
+php clean_unreferenced.php remove
 </pre>
-<?php if ( $folder_count > 0 ) { ?>
+<?php if ( $unreferenced_count > 0 ) { ?>
 <p>
 <form method="post">
 <?= \Tsugi\Controllers\Tool::csrfField() ?>
-<input type="submit" onclick="$('#myspinner2').show();return true;" name="folders" value="Delete unreferenced folders"/>
+<input type="submit" onclick="$('#myspinner2').show();return true;" name="unreferenced" value="Delete unreferenced files"/>
 <img id="myspinner2" src="<?= $OUTPUT->getSpinnerUrl() ?>" alt="" role="presentation" style="display:none">
 </form>
 </p>

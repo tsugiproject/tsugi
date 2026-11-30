@@ -53,14 +53,8 @@ $row = $PDOX->rowDie("SELECT COUNT(*) AS count FROM {$CFG->dbprefix}blob_file
     WHERE contenttype = 'inode/directory' AND path IS NULL AND blob_id IS NULL");
 $folder_count = $row ? $row['count'] : 0;
 
-$row = $PDOX->rowDie("SELECT COUNT(*) AS count
-    FROM {$CFG->dbprefix}blob_file AS BF
-    LEFT JOIN {$CFG->dbprefix}lti_context AS C ON C.context_id = BF.context_id
-    LEFT JOIN {$CFG->dbprefix}lti_link AS L ON L.link_id = BF.link_id
-    WHERE BF.contenttype = 'inode/directory'
-      AND BF.path IS NULL AND BF.blob_id IS NULL
-      AND (C.context_id IS NULL OR L.link_id IS NULL)");
-$folder_unreferenced = $row ? $row['count'] : 0;
+$row = $PDOX->rowDie(\Tsugi\Blob\Cleanup::unreferencedCountSql());
+$blob_unreferenced = $row ? $row['count'] : 0;
 
 $row = $PDOX->rowDie("SELECT COUNT(*) AS count FROM {$CFG->dbprefix}blob_file
     WHERE path IS NULL AND blob_id IS NULL
@@ -78,7 +72,7 @@ $blob_reused = $file_count - ($blob_disk + $blob_single + $blob_multi + $folder_
 <li>Single instance blobs (<code>blob_blob</code>) <?= $blob_single ?></li>
 <li>Unused blobs (<code>blob_blob</code>) <?= $blob_wasted ?></li>
 <li>Files folder rows (<code>blob_file</code>, <code>inode/directory</code>) <?= $folder_count ?></li>
-<li>Unreferenced folder rows (<code>blob_file</code>, <code>inode/directory</code>) <?= $folder_unreferenced ?></li>
+<li>Unreferenced blob_file rows <?= $blob_unreferenced ?></li>
 <li>Legacy blobs (<code>blob_file</code>) <?= $blob_multi ?></li>
 </ul>
 <?php

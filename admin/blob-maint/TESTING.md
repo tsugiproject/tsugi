@@ -22,7 +22,7 @@ on `blob_file`. Override which keys stay in `blob_blob` with:
 
 Files folders (`contenttype` `inode/directory`) are not blobs. They have no
 `path` and no `blob_id`. `clean_dataroot_blobs.php` does not remove them.
-Stranded folders are covered in `README.md` (`clean_unreferenced_folders.php`).
+Stranded `blob_file` rows are covered in `README.md` (`clean_unreferenced.php`).
 
 
 Whether blobs are in the database or on disk is controlled by:
