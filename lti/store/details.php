@@ -174,6 +174,13 @@ $OUTPUT->header();
             body .bx-wrapper .bx-pager.bx-default-pager a {
                 border: 1px solid var(--text);
             }
+            .other-detail-copy p {
+                font-size: large;
+                margin-bottom: 1rem;
+            }
+            .other-detail-url {
+                word-break: break-all;
+            }
     </style>
 <?php
 
@@ -189,6 +196,15 @@ $OUTPUT->bodyStart();
 <?php
 $OUTPUT->topNav();
 $OUTPUT->flashMessages();
+
+// Plus and Privacy are launches, not register.php tools.
+$rest_path = U::rest_path();
+$launchId = is_object($rest_path) ? $rest_path->extra : '';
+if ( $launchId === 'plus' || $launchId === 'privacy' ) {
+    $install = $launchId;
+    require __DIR__ . '/other-detail.php';
+    return;
+}
 
 if ( ! ( $registrations ) ) {
     echo("<p>No tools found.</p>");

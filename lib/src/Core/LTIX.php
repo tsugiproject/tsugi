@@ -2585,6 +2585,12 @@ class LTIX {
             if (isset($LTI['key_title']) ) $TSUGI_KEY->title = $LTI['key_title'];
             if (isset($LTI['key_key']) ) $TSUGI_KEY->key = $LTI['key_key'];
             if (isset($LTI['secret']) ) $TSUGI_KEY->secret = $LTI['secret'];
+        }
+        // route.php calls requireData, then the routed script calls it again.
+        // The second call makes a new launch. The key object is already built,
+        // so the block above does not run, and the new launch has no key.
+        if ( isset($LTI['key_id']) && is_object($TSUGI_KEY) && (int) $TSUGI_KEY->id === (int) $LTI['key_id'] ) {
+            $TSUGI_KEY->launch = $TSUGI_LAUNCH;
             $TSUGI_LAUNCH->key = $TSUGI_KEY;
         }
 

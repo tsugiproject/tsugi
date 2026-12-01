@@ -286,40 +286,17 @@ if ( $allow_lti ) {
     $registrations = false;
 }
 
-// Privacy is offered when $CFG->privacy_url is set. Plus is a tenant flag.
+// Privacy is offered when $CFG->privacy_url is set. Plus is a tenant flag
+// and a deep-link placement only. Content Item cannot launch /plus.
 // An LMS that only places the deep-link message can still place these as
-// resource links. Privacy accepts a resource link.
+// resource links. Privacy accepts a resource link. The same catalog feeds
+// the details pages. These launches have no register.php.
+require_once __DIR__ . '/other-launches.php';
 $otherLaunches = array();
-$privacyUrl = (isset($CFG->privacy_url) && is_string($CFG->privacy_url)) ? trim($CFG->privacy_url) : '';
 if ( $allow_lti ) {
-    if ( $privacyUrl !== '' ) {
-        $otherLaunches[] = array(
-            'id' => 'privacy',
-            'title' => __('Privacy'),
-            'text' => __('Place a link that opens the privacy page.'),
-            'url' => $privacyUrl,
-            'fa_icon' => 'fa-user-secret',
-        );
-    }
-    $plusOn = false;
-    $keyId = (isset($LAUNCH->key) && isset($LAUNCH->key->id)) ? (int) $LAUNCH->key->id : 0;
-    if ( $keyId > 0 ) {
-        $PDOX = LTIX::getConnection();
-        $plusRow = $PDOX->rowDie(
-            "SELECT plus FROM {$CFG->dbprefix}lti_key WHERE key_id = :id",
-            array(':id' => $keyId)
-        );
-        $plusOn = is_array($plusRow) && (int) ($plusRow['plus'] ?? 0) === 1;
-    }
-    if ( $plusOn ) {
-        $otherLaunches[] = array(
-            'id' => 'plus',
-            'title' => __('Tsugi Plus'),
-            'text' => __('Place a link that opens this course in Tsugi Plus.'),
-            'url' => $CFG->wwwroot . '/plus',
-            'fa_icon' => 'fa-graduation-cap',
-        );
-    }
+    $privacyUrl = (isset($CFG->privacy_url) && is_string($CFG->privacy_url)) ? trim($CFG->privacy_url) : '';
+    $plusOn = storeTenantPlusOn($LAUNCH);
+    $otherLaunches = storeOtherLaunches($deeplink, $plusOn, $privacyUrl);
 }
 
 $OUTPUT->bodyStart();
@@ -1099,6 +1076,7 @@ function renderOtherLaunchCard($item, $deeplink) {
     echo('<div class="panel-body">');
     echo('<div class="panel-description"><p>'.htmlent_utf8($text).'</p></div>');
     echo('<div style="text-align: center;">');
+    echo('<a href="details/'.urlencode($id).'" class="action-button" role="button">'.__('More Details').'</a> ');
     echo('<button type="button" class="btn btn-primary action-button" role="button" data-toggle="modal" data-target="#'.$modal.'"><span class="fa fa-plus" aria-hidden="true"></span> '.__('Install').'</button>');
     echo('</div></div></div></div>');
     ?>
