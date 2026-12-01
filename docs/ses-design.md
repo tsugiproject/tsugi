@@ -1,5 +1,9 @@
 # Amazon SES outbound mail
 
+AWS account, DNS, configuration set, SNS, and IAM steps are in
+[set-aws-setup-notes.md](set-aws-setup-notes.md). Start at [ses.md](ses.md).
+Set `$CFG->ses_region` to the region where you verified the domain.
+
 Tsugi can send outbound mail through Amazon SES using the SES-only
 [`async-aws/ses`](https://async-aws.com/clients/ses.html/) client. When SES is
 not configured, mail falls back to PHP `mail()` and the host MTA.
@@ -141,9 +145,8 @@ Events only fire when sends include a Configuration Set.
 1. In SES, create a **Configuration Set** (e.g. `tsugi-mail`)
 2. Add an event destination for at least **Bounce** and **Complaint**
    (Delivery optional) that publishes to an **SNS topic**
-3. Subscribe the SNS topic to HTTPS at the LMS Controllers home
-   (same base as Stripe — `$CFG->apphome` when set, otherwise `$CFG->wwwroot`):
-   `{apphome}/ses/sns`  
+3. Set `$CFG->ses_region` before you subscribe. The route is not registered until then.
+   Subscribe the SNS topic to HTTPS at `$CFG->wwwroot/ses/sns` (the folder that contains `tsugi.php`).
    Examples: `https://example.com/ses/sns` or `https://example.com/tsugi/ses/sns`
 4. Confirm the subscription (Tsugi auto-GETs `SubscribeURL` when SNS posts
    `SubscriptionConfirmation`)
