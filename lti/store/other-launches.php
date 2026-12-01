@@ -18,6 +18,8 @@ function storeOtherLaunches($deeplink, $plusOn, $privacyUrl)
     if ( is_string($privacyUrl) && trim($privacyUrl) !== '' ) {
         $items['privacy'] = array(
             'id' => 'privacy',
+            // Not the tool key. details/privacy belongs to a register.php named privacy.
+            'route' => 'launch/privacy',
             'title' => __('Privacy'),
             'text' => __('Place a link that opens the privacy page.'),
             'url' => trim($privacyUrl),
@@ -36,6 +38,8 @@ function storeOtherLaunches($deeplink, $plusOn, $privacyUrl)
     if ( $deeplink && $plusOn ) {
         $items['plus'] = array(
             'id' => 'plus',
+            // Not the tool key. details/plus belongs to a register.php named plus.
+            'route' => 'launch/plus',
             'title' => __('Tsugi Plus'),
             'text' => __('Place a link that opens this LMS course in Tsugi Plus. The first launch creates the course. Another link in the same LMS course opens that same course.'),
             'url' => $CFG->wwwroot . '/plus',
@@ -54,6 +58,26 @@ function storeOtherLaunches($deeplink, $plusOn, $privacyUrl)
         );
     }
     return $items;
+}
+
+/**
+ * Catalog id for a built-in details path, or null when this is a tool route.
+ *
+ * Tool keys are a single directory name. These paths have a slash, so they
+ * cannot be a register.php key.
+ *
+ * @param string $route
+ * @return string|null
+ */
+function storeOtherLaunchFromRoute($route)
+{
+    if ( $route === 'launch/plus' ) {
+        return 'plus';
+    }
+    if ( $route === 'launch/privacy' ) {
+        return 'privacy';
+    }
+    return null;
 }
 
 /**

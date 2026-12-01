@@ -1076,7 +1076,8 @@ function renderOtherLaunchCard($item, $deeplink) {
     echo('<div class="panel-body">');
     echo('<div class="panel-description"><p>'.htmlent_utf8($text).'</p></div>');
     echo('<div style="text-align: center;">');
-    echo('<a href="details/'.urlencode($id).'" class="action-button" role="button">'.__('More Details').'</a> ');
+    $route = isset($item['route']) && is_string($item['route']) ? $item['route'] : $id;
+    echo('<a href="details/'.htmlspecialchars($route, ENT_QUOTES, 'UTF-8').'" class="action-button" role="button">'.__('More Details').'</a> ');
     echo('<button type="button" class="btn btn-primary action-button" role="button" data-toggle="modal" data-target="#'.$modal.'"><span class="fa fa-plus" aria-hidden="true"></span> '.__('Install').'</button>');
     echo('</div></div></div></div>');
     ?>
@@ -1091,17 +1092,17 @@ function renderOtherLaunchCard($item, $deeplink) {
                     <form method="get">
                         <input type="hidden" name="other" value="<?= htmlspecialchars($id, ENT_QUOTES, 'UTF-8') ?>">
                         <div class="form-group">
-                            <label><?= __('Title') ?></label>
-                            <input type="text" class="form-control" name="title" value="<?= htmlent_utf8($title) ?>">
+                            <label for="<?= $modal ?>_title"><?= __('Title') ?></label>
+                            <input type="text" class="form-control" id="<?= $modal ?>_title" name="title" value="<?= htmlent_utf8($title) ?>">
                         </div>
                         <div class="form-group">
-                            <label><?= __('Description') ?></label>
-                            <textarea class="form-control" rows="5" name="description"><?= htmlent_utf8($text) ?></textarea>
+                            <label for="<?= $modal ?>_description"><?= __('Description') ?></label>
+                            <textarea class="form-control" id="<?= $modal ?>_description" rows="5" name="description"><?= htmlent_utf8($text) ?></textarea>
                         </div>
 <?php if ( ! $deeplink ) { ?>
                         <div class="form-group">
-                            <label><?= __('Link Target') ?></label> (<?= __('Not all LMS\'s support all options') ?>)
-                            <select name="presentationDocumentTarget">
+                            <label for="<?= $modal ?>_target"><?= __('Link Target') ?></label> (<?= __('Not all LMS\'s support all options') ?>)
+                            <select id="<?= $modal ?>_target" name="presentationDocumentTarget">
                                 <option value="none"><?= __('Any') ?></option>
                                 <option value="iframe"><?= __('iFrame') ?></option>
                                 <option value="window"><?= __('New Window') ?></option>

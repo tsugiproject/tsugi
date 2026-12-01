@@ -74,17 +74,17 @@ $modal = 'other_' . preg_replace('/[^a-z0-9_]/', '', $item['id']) . '_modal';
                 <form method="get" action="../index.php">
                     <input type="hidden" name="other" value="<?= htmlspecialchars($item['id'], ENT_QUOTES, 'UTF-8') ?>">
                     <div class="form-group">
-                        <label><?= __('Title') ?></label>
-                        <input type="text" class="form-control" name="title" value="<?= htmlent_utf8($title) ?>">
+                        <label for="<?= $modal ?>_title"><?= __('Title') ?></label>
+                        <input type="text" class="form-control" id="<?= $modal ?>_title" name="title" value="<?= htmlent_utf8($title) ?>">
                     </div>
                     <div class="form-group">
-                        <label><?= __('Description') ?></label>
-                        <textarea class="form-control" rows="5" name="description"><?= htmlent_utf8($text) ?></textarea>
+                        <label for="<?= $modal ?>_description"><?= __('Description') ?></label>
+                        <textarea class="form-control" id="<?= $modal ?>_description" rows="5" name="description"><?= htmlent_utf8($text) ?></textarea>
                     </div>
 <?php if ( ! $deeplink ) { ?>
                     <div class="form-group">
-                        <label><?= __('Link Target') ?></label> (<?= __('Not all LMS\'s support all options') ?>)
-                        <select name="presentationDocumentTarget">
+                        <label for="<?= $modal ?>_target"><?= __('Link Target') ?></label> (<?= __('Not all LMS\'s support all options') ?>)
+                        <select id="<?= $modal ?>_target" name="presentationDocumentTarget">
                             <option value="none"><?= __('Any') ?></option>
                             <option value="iframe"><?= __('iFrame') ?></option>
                             <option value="window"><?= __('New Window') ?></option>

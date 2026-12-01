@@ -197,11 +197,14 @@ $OUTPUT->bodyStart();
 $OUTPUT->topNav();
 $OUTPUT->flashMessages();
 
-// Plus and Privacy are launches, not register.php tools.
+// Plus and Privacy are launches, not register.php tools. The path is
+// details/launch/plus so a tool directory named plus keeps details/plus.
+require_once __DIR__ . '/other-launches.php';
 $rest_path = U::rest_path();
 $launchId = is_object($rest_path) ? $rest_path->extra : '';
-if ( $launchId === 'plus' || $launchId === 'privacy' ) {
-    $install = $launchId;
+$builtin = storeOtherLaunchFromRoute($launchId);
+if ( $builtin !== null ) {
+    $install = $builtin;
     require __DIR__ . '/other-detail.php';
     return;
 }
