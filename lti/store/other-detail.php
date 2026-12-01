@@ -31,7 +31,8 @@ $modal = 'other_' . preg_replace('/[^a-z0-9_]/', '', $item['id']) . '_modal';
 ?>
 <div class="header-back-nav">
     <ol class="breadcrumb">
-        <li><a href="../index.php"><?= __('Store') ?></a></li>
+        <?php // details/launch/{id} is one level deeper than details/{tool}. ?>
+        <li><a href="../../index.php"><?= __('Store') ?></a></li>
         <li class="active"><?= htmlent_utf8($title) ?></li>
     </ol>
 </div>
@@ -71,7 +72,7 @@ $modal = 'other_' . preg_replace('/[^a-z0-9_]/', '', $item['id']) . '_modal';
                 <h4 class="modal-title"><?= __('Install Learning App') ?></h4>
             </div>
             <div class="modal-body">
-                <form method="get" action="../index.php">
+                <form method="get" action="../../index.php">
                     <input type="hidden" name="other" value="<?= htmlspecialchars($item['id'], ENT_QUOTES, 'UTF-8') ?>">
                     <div class="form-group">
                         <label for="<?= $modal ?>_title"><?= __('Title') ?></label>
