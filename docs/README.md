@@ -8,6 +8,7 @@ their code (for example `tool/`, `admin/`).
 | [composer.md](composer.md) | Composer updates, committed `vendor/`, pre-commit checks |
 | [mcp.md](mcp.md) | MCP server at `/mcp`: public `ping`, user bearer token, `whoami`, shared `courses`, student `pages`, `files`, `outline`, and `due_dates` |
 | [mailpit.md](mailpit.md) | Catch local dev mail with Mailpit on macOS and Linux |
+| [ses.md](ses.md) | Amazon SES for a Tsugi install: AWS walkthrough and mail config |
 | [vapid.md](vapid.md) | Web push notification VAPID keys |
 | [stripe.md](stripe.md) | Stripe Checkout supporter payments |
 | [badges-assertions.md](badges-assertions.md) | Open Badges 2.0 / 3.0 assertion endpoints and config |

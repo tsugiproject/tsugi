@@ -24,6 +24,41 @@ The concrete setup described here uses:
 
 > **Important:** SES resources are regional. The domain identity, production access, configuration sets, sending quotas, and related SES resources described here are in `us-east-2`. The web/application server itself may be in another AWS Region; that is fine. The application must explicitly use the SES `us-east-2` endpoint/region.
 
+Tsugi `config.php`, the mail tables, and the admin test are in [ses-design.md](ses-design.md). [ses.md](ses.md) is the short index.
+
+The domain, region, and resource names below are from one installation. Substitute your own domain and names. Create the identity, configuration set, and SNS topic in the region where you request production access, and set `$CFG->ses_region` to that region.
+
+Each Tsugi installation gets its own configuration set and SNS topic. Subscribe the topic to that installation's `{apphome}/ses/sns`. Bounce and complaint events then update that installation's `mail_suppress` table. Installations that share an AWS account still keep separate configuration sets and topics.
+
+The From address has to be on the domain identity you verify. Verify the DNS domain (`example.com`), not the `www` hostname. A common MAIL FROM name is `bounce.example.com`.
+
+## Where the work happens
+
+The steps below move between three places. They are often three different companies. Do them in this order.
+
+1. **Your mail provider, first.** Whoever receives mail for the domain: IONOS, Google Workspace, Fastmail, the ISP, or someone else. Create the address you will send from, such as `no-reply@example.com`. You use that same address in the SES identity and in `$CFG->mail_from`. SES does not create this mailbox.
+
+   If people should reply somewhere else, create that mailbox too and put it in `$CFG->mail_reply_to`.
+
+   Leave the domain's MX records pointed at this mail provider. Do not create a mailbox for the bounce subdomain (`bounce.example.com`). That name is only DNS, added later.
+
+2. **Amazon Management Console → Amazon SES.** Verify the domain of the address you just created, copy the DNS values SES shows you, create the configuration set, and request production access. Stay in the region you chose. The region control is in the console header.
+
+   Two other AWS screens are easy to miss because they are not inside SES:
+
+   - **Amazon SNS** — the topic that receives delivery, bounce, and complaint events, and the HTTPS subscription to this Tsugi installation's `{apphome}/ses/sns`. Same AWS account, same region as SES.
+   - **IAM** — the instance role, or the send-only user and access key, that the PHP app uses to call SES. IAM is its own service in the console.
+
+3. **Your DNS provider.** Whoever hosts the DNS zone: DreamHost, Cloudflare, the registrar, or someone else. SES displays the records. You publish them here. This writeup's panel notes use Cloudflare because that is where the example zone lived. DreamHost and other panels take the same type, name, and value.
+
+   Publish here:
+
+   - Three Easy DKIM CNAMEs
+   - The MAIL FROM MX and SPF TXT on the bounce subdomain
+   - The DMARC TXT
+
+   The SES feedback MX belongs only on the bounce subdomain. The domain's own MX stays pointed at the mail provider.
+
 ---
 
 ## 1. Mental model
@@ -64,7 +99,45 @@ No Lambda is required for this architecture.
 
 # Part I — SES account and domain setup
 
+## Create the address first
+
+**Where:** Your mail provider (IONOS, Google Workspace, Fastmail, the ISP). Do this before you open Amazon SES.
+
+Create the address you will send from, such as `no-reply@example.com`. That address is what you put in `$CFG->mail_from`, and its domain is the identity you verify in SES. If replies should land somewhere else, create that mailbox as well and put it in `$CFG->mail_reply_to`.
+
+The domain's MX records already point at this mail provider. That is what delivers mail to the mailbox.
+
+If you verify a single email address in SES instead of the whole domain, SES sends a confirmation link to this mailbox. The mailbox has to exist or that link never arrives. Verifying the domain with Easy DKIM uses DNS and does not send that link. Create the address first either way.
+
+Once the mailbox exists, point Tsugi at it in `config.php`:
+
+```php
+$CFG->mail_from = 'cc4e@dr-chuck.com';
+$CFG->mail_reply_to = 'cc4e@dr-chuck.com';
+$CFG->owneremail = 'cc4e@dr-chuck.com';
+```
+
+One mailbox can fill all three. Set `$CFG->mail_reply_to` to another address only when replies should go somewhere other than `$CFG->mail_from`.
+
+On a [tsugi-build](https://github.com/tsugiproject/tsugi-build) multi-host server, each vhost has its own mailbox. Set `ServerAdmin` once. `common/multi-config.sh` writes that value onto the Apache virtual host, and the site script can write the same address into `config.php`:
+
+```bash
+export ServerAdmin=nightly@dr-chuck.com
+
+cat ...
+
+\$CFG->owneremail = '$ServerAdmin';
+\$CFG->mail_from = '$ServerAdmin';
+\$CFG->mail_reply_to = '$ServerAdmin';
+
+EOF
+```
+
+Do not create a mailbox, website, or hosting account for the bounce subdomain. That name is only the MX and SPF records you add later at the DNS provider. Nothing about it goes in `config.php`. SES applies it to mail from the verified domain on its own.
+
 ## 2. Choose the AWS Region first
+
+**Where:** Amazon Management Console → Amazon SES. Select the region before you create anything.
 
 Before creating anything, select the SES AWS Region.
 
@@ -105,6 +178,8 @@ AWS pricing changes, so check the SES console/pricing page rather than treating 
 
 ## 4. Create the sending domain identity
 
+**Where:** Amazon Management Console → Amazon SES.
+
 In SES:
 
 ```text
@@ -137,119 +212,73 @@ cc4e@cc4e.com
 noreply@cc4e.com
 ```
 
----
+On that same screen, SES offers three options:
 
-## 5. Configure Easy DKIM
-
-SES supplies **three CNAME records** for Easy DKIM.
-
-### FAQ: Why are there three DKIM CNAMEs?
-
-Because SES manages DKIM keys/selectors and key rotation. Three CNAME records are normal for SES Easy DKIM. Add all three.
-
-Do not invent the values. Copy the records currently displayed by SES.
-
-Typical shape:
-
-```text
-<selector1>._domainkey.cc4e.com  CNAME  <selector1>.dkim.amazonses.com
-<selector2>._domainkey.cc4e.com  CNAME  <selector2>.dkim.amazonses.com
-<selector3>._domainkey.cc4e.com  CNAME  <selector3>.dkim.amazonses.com
-```
-
-### Cloudflare note
-
-When editing DNS inside the `cc4e.com` zone, Cloudflare may display or accept only:
-
-```text
-<selector>._domainkey
-```
-
-instead of:
-
-```text
-<selector>._domainkey.cc4e.com
-```
-
-That is normal. Cloudflare appends the zone name.
-
-The CNAME target remains the full Amazon hostname.
-
-These records must be ordinary DNS records, not HTTP-proxied records.
+| Option | What to do |
+|---|---|
+| Assign a default configuration set | Leave it off for now. The configuration set does not exist yet. Tsugi sends the set name on each message when `$CFG->ses_configuration_set` is set. After you create this installation's set (section 14), you can come back and assign that set as the default so a send that omits the name still publishes events. Do not assign another installation's set. |
+| Assign to a tenant | Leave it off. This setup does not use SES tenants. |
+| Use a custom MAIL FROM domain | Turn it on. The fields for it are section 5, on this same screen, before you save. |
 
 ---
 
-## 6. Configure a custom MAIL FROM domain
+## 5. Fill in the create-identity form
 
-Use:
+**Where:** Amazon SES, on the create-identity screen, before you save. The bounce name is not a mailbox, a website, or a hosting account.
 
-```text
-bounce.cc4e.com
-```
+1. **MAIL FROM domain.** The box shows the verified domain as a suffix, such as `.tsugi.org`. Type only `bounce`. SES saves `bounce.tsugi.org`. It has to be a subdomain of the identity you are verifying.
 
-### FAQ: Do I have to create `bounce.cc4e.com` as a website or hosting account?
+2. **Behavior on MX failure.** Choose **Use default MAIL FROM domain**. If the bounce MX record is missing or wrong, SES still sends and uses an `amazonses.com` MAIL FROM address. **Reject message** drops the mail.
 
-**No.**
+3. **Publish DNS records to Route 53.** Leave this off unless the domain's name servers are Route 53. `tsugi.org` is on Cloudflare (`abby.ns.cloudflare.com` and `isaac.ns.cloudflare.com`). Cloudflare and DreamHost need the switch off. Check another domain with `dig NS example.com` before turning it on.
 
-There is no separate website, mailbox, A record, or application required. The subdomain exists for SES MAIL FROM behavior through its DNS records.
+4. **Advanced DKIM settings.** **Identity type** is **Easy DKIM**. Leave **Deterministic Easy DKIM** and **BYODKIM** unselected. Deterministic Easy DKIM reuses another region's DNS. BYODKIM asks you for your own private key. **DKIM signatures** stays **Enabled**. Turning it off sends unsigned mail.
 
-### FAQ: Do I create `bounce` in Cloudflare?
-
-Yes, but only by adding the SES-provided DNS records. There is no separate “create subdomain” operation.
-
-SES gives two records:
-
-```text
-MX   bounce.cc4e.com   10 feedback-smtp.us-east-2.amazonses.com
-TXT  bounce.cc4e.com   "v=spf1 include:amazonses.com ~all"
-```
-
-Use the **exact values SES shows**.
-
-### FAQ: In this MX value, what is the `10`?
-
-```text
-10 feedback-smtp.us-east-2.amazonses.com
-```
-
-`10` is the **MX priority**.
-
-In Cloudflare enter approximately:
-
-```text
-Type:       MX
-Name:       bounce
-Mail server: feedback-smtp.us-east-2.amazonses.com
-Priority:   10
-```
-
-Do not put `10` into the server-name field.
-
-### Important
-
-SES requires exactly one MX record for the custom MAIL FROM domain. Do not add unrelated MX records to `bounce.cc4e.com`.
+Create the identity. The next page has two **Publish DNS records** blocks, sections 6 and 7. Each has **Download .csv record set**. SES can take up to 72 hours to see the records.
 
 ---
 
-## 7. MAIL FROM failure behavior
+## 6. Publish the Easy DKIM records
 
-SES asks:
+**Where:** Your DNS provider. This is the first **Publish DNS records** block on the identity page.
 
-> What should SES do if the custom MAIL FROM MX record is not configured correctly?
-
-We chose:
+SES shows three CNAME records. There are three because SES manages the DKIM keys and rotates them. Copy the Name and Value from the page. A different identity gets different tokens. For `tsugi.org` the page showed:
 
 ```text
-Use default MAIL FROM domain
+Type   Name                                                     Value
+CNAME  cvdnwqerektf4mvy7vmlnceb4n5r3xhv._domainkey.tsugi.org   cvdnwqerektf4mvy7vmlnceb4n5r3xhv.dkim.amazonses.com
+CNAME  37yvcbg2nqpex4w3ljtarlkmhlsp56kn._domainkey.tsugi.org   37yvcbg2nqpex4w3ljtarlkmhlsp56kn.dkim.amazonses.com
+CNAME  3jmjxnzagu3uxd3rwgeqqg52h5ykhorb._domainkey.tsugi.org   3jmjxnzagu3uxd3rwgeqqg52h5ykhorb.dkim.amazonses.com
 ```
 
-That allows SES to fall back to an `amazonses.com` MAIL FROM domain instead of rejecting the outgoing message.
+In Cloudflare or DreamHost, the name is the token plus `._domainkey`. The panel appends `.tsugi.org`. The target is the full `dkim.amazonses.com` hostname. On Cloudflare, leave the proxy off (DNS only).
 
-For this application, graceful fallback is preferable to refusing to send.
+---
+
+## 7. Publish the MAIL FROM records
+
+**Where:** Your DNS provider. This is the next block on the identity page, **Custom MAIL FROM domain**.
+
+Messages sent through SES are marked as coming from your domain instead of a subdomain of `amazonses.com`. **MAIL FROM configuration** stays **Pending** until SES sees these records.
+
+For `tsugi.org` the page showed:
+
+```text
+MAIL FROM domain          bounce.tsugi.org
+Behavior on MX failure    Use default MAIL FROM domain
+
+Type  Name                Value
+MX    bounce.tsugi.org    10 feedback-smtp.us-east-2.amazonses.com
+TXT   bounce.tsugi.org    "v=spf1 include:amazonses.com ~all"
+```
+
+In Cloudflare or DreamHost the name is `bounce`. For the MX, the mail server is `feedback-smtp.us-east-2.amazonses.com` and the priority is `10`. Do not put `10` in the server field. The TXT value is the SPF string. On Cloudflare, leave the proxy off. There is still no mailbox for `bounce`. SES requires exactly one MX on that name. The `feedback-smtp` hostname uses the SES region you selected. A domain verified in another region shows that region's host.
 
 ---
 
 ## 8. Add DMARC
+
+**Where:** Your DNS provider. SES may suggest the value. You publish the TXT record in the domain's zone.
 
 SES may suggest a DMARC record such as:
 
@@ -267,23 +296,29 @@ Do not casually change to a stricter DMARC policy until the domain's legitimate 
 
 ## 9. Wait for verification
 
-After the DNS records are published, SES checks them.
+**Where:** Watch the identity in Amazon Management Console → Amazon SES. The records it is checking are the ones you published at the DNS provider.
 
-The domain eventually shows:
+After the DNS records are published, SES checks them. The identity page says detection can take up to 72 hours. **Custom MAIL FROM domain** stays **Pending** until the MX and TXT are visible.
 
-```text
-Verified
-```
+A reload button sits at the top of the identity page, next to the domain name. After you publish the records at the DNS provider, press it. When the records have propagated, the page shows:
 
-The custom MAIL FROM domain should also show successfully configured.
+- Identity status: **Verified**
+- DKIM configuration: **Successful**
+- MAIL FROM configuration: **Successful**
 
-Cloudflare/DNS propagation is often quick but AWS notes that DNS verification can sometimes take substantially longer.
+The time it takes for things to be checked and verified depend on how your DNS provider caches its DNS entries.  SO if at first you don't get all clear, be patient.
 
 ---
 
 # Part II — Deliverability options and optional SES features
 
 ## 10. Virtual Deliverability Manager
+
+**Where:** Amazon SES console, left navigation, **Virtual Deliverability Manager**. This is not on the create-identity page. It is an account setting in the same region as the identity.
+
+Choose **Get started with Virtual Deliverability Manager**. The wizard asks two questions. On **Select engagement tracking**, choose **Turn off engagement tracking**. On **Select optimized shared delivery**, leave it on. Then **Enable Virtual Deliverability Manager**.
+
+After that, the same left-nav item opens **Settings**. **Subscription overview** shows whether Virtual Deliverability Manager is on. **Additional settings** shows engagement tracking and optimized shared delivery. The **Dashboard** item under Virtual Deliverability Manager appears only after it is enabled.
 
 VDM can expose deliverability information and optimized shared delivery.
 
@@ -362,6 +397,8 @@ A tenant is a logical isolation mechanism inside SES, not something that must be
 
 ## 14. Create a configuration set
 
+**Where:** Amazon Management Console → Amazon SES.
+
 A configuration set is a named bundle of SES rules/options applied to outgoing messages.
 
 Use a meaningful name such as:
@@ -404,6 +441,8 @@ Tenant:                       none
 Tags:                         optional
 ```
 
+When finish, press "Create Set".
+
 ### FAQ: What is Maximum delivery duration?
 
 It is the amount of time SES should continue retrying when a receiving server temporarily refuses mail.
@@ -436,23 +475,16 @@ We do not need SES to archive a copy of every outgoing message for this system.
 
 ## 16. Add an Event Destination to the configuration set
 
-Inside the configuration set:
+**Where:** Amazon Management Console → Amazon SES, inside the configuration set.
 
 ```text
 Event destinations
 → Add destination
-→ Amazon SNS
 ```
 
-Name:
+The wizard asks for the events first, then the destination.
 
-```text
-cc4e-sns-events
-```
-
-Enable event publishing.
-
-Select at least:
+1. Select the events and turn on event publishing. Select at least:
 
 ```text
 Rejects
@@ -465,11 +497,17 @@ Subscriptions
 
 Open and Click events are not needed unless engagement tracking is intentionally enabled.
 
+2. Choose the destination type **Amazon SNS**, and give the destination a name. The example name is `cc4e-sns-events`. Then choose the SNS topic, or create one. The destination name and the topic name can be the same string. They are different objects: the destination name lives on the configuration set, and the topic name lives in SNS. Using one name, such as `cc4e-ses-events`, for both is fine. The example in section 17 uses a different topic name only so the two are easy to tell apart in this writeup.
+
+This screen does not ask for a subscriber. SES only publishes to the topic. The HTTPS subscriber is added on the topic itself, in Amazon SNS. That is section 19.
+
 ---
 
 ## 17. Create the SNS topic
 
-SNS topics live in **Amazon Simple Notification Service**, not inside SES.
+**Where:** The SNS destination step in section 16 can create the topic. You can also open **Amazon SNS** from the console service list. SNS is not a page inside the SES configuration set.
+
+SNS topics live in **Amazon Simple Notification Service**, not inside SES. The topic name can match the event-destination name from section 16.
 
 Create:
 
@@ -585,14 +623,56 @@ Store/configure the expected SNS topic ARN rather than accepting messages from a
 
 ---
 
-## 19. SNS subscription handshake
+## Set `$CFG->ses_region` before you subscribe
 
-Once the webhook is deployed:
+**Where:** The Tsugi `config.php` next to `tsugi.php`. Do this before **Create subscription** in section 19.
+
+`/ses/sns` is registered only when `$CFG->ses_region` is set. Until then a POST returns Tsugi's HTML Not Found page, and SNS cannot confirm. Access keys are not required for this. They are for sending, in section 33.
+
+```php
+$CFG->ses_region = 'us-east-2';
+$CFG->ses_configuration_set = 'cc4e-mail';
+```
+
+Use the region where you verified the domain, and the configuration set from section 14.
+
+The endpoint is `$CFG->wwwroot` plus `/ses/sns`. `wwwroot` is the URL of the folder that contains `tsugi.php`. On an embedded install that includes `/tsugi`:
 
 ```text
-SNS
+https://nightly.tsugi.org/tsugi/ses/sns
+```
+
+When `tsugi.php` is the document root, there is no `/tsugi` prefix: `https://example.com/ses/sns`. Do not use `$CFG->apphome`. The outer site rewrites to `koseu.php`, which does not register this route.
+
+POST an empty body to that URL before you create the subscription. Substitute your own `$CFG->wwwroot`:
+
+```bash
+curl -sS -D - -X POST "https://nightly.tsugi.org/tsugi/ses/sns" \
+  -H "Content-Type: application/json" \
+  --data ''
+```
+
+A live route answers with plain text, not an HTML page:
+
+```text
+HTTP/2 400
+content-type: text/plain; charset=UTF-8
+
+Empty body
+```
+
+`Invalid SNS JSON` is the same success for this check: the route ran and rejected a body that is not an SNS envelope. An HTML **Not Found** page means `$CFG->ses_region` is not set, or the URL is not `$CFG->wwwroot`.
+
+## 19. SNS subscription handshake
+
+**Where:** Amazon Management Console → **Amazon SNS**, same region as SES. Not inside the SES configuration set.
+
+Open **Topics**, click the topic, and choose **Create subscription**. The endpoint is `$CFG->wwwroot/ses/sns` from the section above. That URL has to answer before you create the subscription.
+
+```text
+Amazon SNS
 → Topics
-→ cc4e-ses-events
+→ the topic from section 16
 → Create subscription
 ```
 
@@ -600,18 +680,21 @@ Use:
 
 ```text
 Protocol: HTTPS
-Endpoint: https://www.cc4e.com/ses/sns
+Endpoint: https://nightly.tsugi.org/tsugi/ses/sns
+Enable raw message delivery: off
 ```
+
+Leave **Enable raw message delivery** off. Tsugi reads the SNS envelope (`Type`, `Message`, and the signature). Raw delivery posts only the inner SES event, and the webhook rejects it.
 
 SNS immediately sends a `SubscriptionConfirmation` POST.
 
-The endpoint must verify the SNS message and then confirm the supplied subscription (for example by following the verified `SubscribeURL`).
+The endpoint must verify the SNS message and then confirm the supplied subscription (for example by following the verified `SubscribeURL`).  Good thing you pre-checked the URL in the previous step.
 
 SNS will not send ordinary notifications to the HTTP endpoint until the subscription is confirmed.
 
 ### FAQ: SNS subscription stays Pending / webhook mysteriously fails behind Cloudflare?
 
-If the site is behind a **Cloudflare proxy** and SNS confirmation or event POSTs fail (subscription stuck **Pending**, 403s, or challenge HTML instead of the app’s plain-text response), check **Bot Fight Mode** (Cloudflare → Security → Bots).
+If the site is behind a **Cloudflare proxy** and SNS confirmation or event POSTs fail (subscription stuck **Pending**, 403s, or challenge HTML instead of the app’s plain-text response), check **Bot Fight Mode** (Cloudflare → Security → Settings).
 
 Bot Fight Mode can block Amazon SNS’s machine POSTs. Turn it off for the zone, or add a WAF/firewall exception so `/ses/sns` accepts SNS without a bot challenge.
 
@@ -813,6 +896,12 @@ Verify one or two email addresses you control and use those to test initial send
 
 ## 27. Request production access
 
+**Where:** Amazon SES console, same region as the identity. Left navigation → **Account dashboard**. This is not the identity page and not the configuration set.
+
+At the top of that page, the sandbox warning says your account is in the sandbox. Choose **View Get set up page**, then **Request production access**. If you already have a verified domain, **Get set up** offers the same request.
+
+Production access is per account and per region, not per domain. A new host in a region that is already out of the sandbox does not need another request. Verify the new domain in that same region. `tsugi.org` was verified in `us-east-2`, which already has production access, so no new request is required. A new region starts in the sandbox even when another region is already in production.
+
 Once:
 
 - domain verification works,
@@ -925,6 +1014,8 @@ Yes. They should immediately suppress future sending. Good bounce/complaint hand
 
 # Part X — IAM credentials for the application
 
+**Where:** Amazon Management Console → IAM. Then put the region and, if you use a key, the key and secret in the Tsugi server's `config.php`. Never commit them.
+
 This is intentionally the **last step**. Do not create application credentials until the SES configuration itself is ready.
 
 ## 29. First choice: use an IAM role if possible
@@ -985,7 +1076,11 @@ cc4e-ses-send
 
 ## 31. Create a dedicated IAM user
 
-If using long-lived credentials:
+One IAM user can be used for all the hosts in a region. If you already have a send-only IAM user set up, reuse it. Put that same access key and secret in each host's `config.php`. Do not create a new user for each host.
+
+The secret is shown only when the key is created, so copy it from a host that already sends. If the secret is lost, create a second access key on that same user. An IAM user can hold two keys.
+
+Skip the rest of this section when that user already exists. If you do not have one yet, create it:
 
 ```text
 IAM
@@ -1058,37 +1153,28 @@ An IAM user can have at most two access keys at a time, which supports key rotat
 
 ## 33. Application configuration
 
-Conceptually the application needs:
+**Where:** The Tsugi `config.php` next to `tsugi.php`. Do not commit the key or the secret.
 
-```text
-AWS region:             us-east-2
-AWS access key ID:      <secret configuration>
-AWS secret access key:  <secret configuration>
-SES configuration set:  cc4e-mail
-```
-
-Example AWS SDK client shape:
+`$CFG->ses_region` is already set. It had to be set before the SNS subscription in section 19, or `/ses/sns` was not a route. This section adds the sending credentials and the configuration set name. Mail stays off until `$CFG->maildomain` is also set.
 
 ```php
-$client = new Aws\SesV2\SesV2Client([
-    'version' => 'latest',
-    'region' => 'us-east-2',
-    // Prefer the SDK credential-provider chain.
-    // Do not hard-code credentials in source.
-]);
+$CFG->maildomain = 'tsugi.org';
+$CFG->ses_region = 'us-east-2';
+$CFG->ses_key = 'AKIA...';              // AWS access key ID
+$CFG->ses_secret = '...';               // AWS secret access key
+$CFG->ses_configuration_set = 'cc4e-mail';
 ```
 
-Prefer the AWS SDK credential-provider chain/environment/instance role over embedding credentials directly in PHP source.
+| What you have | `config.php` |
+|---|---|
+| AWS region `us-east-2` | `$CFG->ses_region` |
+| AWS access key ID | `$CFG->ses_key` |
+| AWS secret access key | `$CFG->ses_secret` |
+| SES configuration set `cc4e-mail` | `$CFG->ses_configuration_set` |
 
-If using environment variables, common AWS SDK variables are:
+Leave `$CFG->ses_key` and `$CFG->ses_secret` unset (`false`) when the server uses an IAM role or the default AWS credential chain. Tsugi sends those two values only when both are non-empty. The configuration set name is the one from section 14. A second set for bulk mail is `$CFG->ses_configuration_set_bulk`. The From and Reply-To addresses were set earlier, in **Create the address first**.
 
-```text
-AWS_ACCESS_KEY_ID
-AWS_SECRET_ACCESS_KEY
-AWS_REGION=us-east-2
-```
-
-Protect the process environment and deployment secrets appropriately.
+One IAM user covers every host in the region. If a send-only user is already set up, reuse its access key and secret here. Each host still has its own configuration set.
 
 ---
 
@@ -1151,22 +1237,22 @@ These are the AWS documentation areas most directly relevant to this runbook:
 If everything else in this README is forgotten, remember this:
 
 ```text
-1. Pick SES Region.
-2. Verify cc4e.com.
-3. Add all three DKIM CNAMEs.
-4. Configure bounce.cc4e.com MAIL FROM MX + SPF.
-5. Add DMARC.
+1. At the mail provider, create the address you will send from.
+2. In Amazon SES, pick the region and verify that address's domain. On that form, set the bounce subdomain and choose Use default MAIL FROM domain before Easy DKIM.
+3. At the DNS provider, add the bounce MX and SPF. Do not make a mailbox for it.
+4. At the DNS provider, add all three DKIM CNAMEs.
+5. At the DNS provider, add DMARC.
 6. Use shared IPs; skip dedicated IP and tenant.
-7. Create cc4e-mail configuration set.
-8. Publish Delivery/Bounce/Complaint/etc. events to SNS.
-9. Create cc4e-ses-events SNS topic.
-10. Deploy HTTPS /ses/sns webhook with signature + TopicArn validation.
-11. Subscribe webhook to SNS and confirm it.
+7. In Amazon SES, create the configuration set.
+8. In Amazon SES, publish Delivery/Bounce/Complaint events to SNS.
+9. In Amazon SNS, create the topic.
+10. On the Tsugi server, deploy the /ses/sns webhook.
+11. In Amazon SNS, subscribe that webhook and confirm it.
 12. Suppress permanent bounce, complaint, unsubscribe; log soft bounce.
 13. Gate every bulk send.
 14. Add standards-compliant one-click unsubscribe.
 15. Request production access.
-16. Prefer an IAM role; otherwise create a send-only IAM user.
+16. In IAM, prefer a role; otherwise create a send-only user.
 17. Create access key/secret once, save securely, never commit them.
 18. Send a small test batch before the big one.
 ```
