@@ -372,8 +372,8 @@ $CFG->noncetime = 1800;
 // See LTIX::getCompositeKey() for detail on how this operates.
 $CFG->sessionsalt = "warning:please-change-sessionsalt-89b543";
 
-// Timezone
-$CFG->timezone = 'Pacific/Honolulu'; // Nice for due dates
+// UTC matches the CI runner. Panther's date('Y-m-d') has to be the day the calendar is showing.
+$CFG->timezone = 'UTC';
 
 // Effectively an "airplane mode" for the application.
 // Setting this to true makes it so that when you are completely

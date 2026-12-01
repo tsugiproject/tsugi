@@ -10,7 +10,7 @@ The concrete setup described here uses:
 - AWS Region: `us-east-2` (Ohio)
 - Custom MAIL FROM domain: `bounce.cc4e.com`
 - Configuration set: `cc4e-mail` (or the existing configuration set if already created under another name)
-- SES event destination: `cc4e-sns-events`
+- SES event destination: `cc4e-ses-events`
 - SNS topic: `cc4e-ses-events`
 - HTTPS webhook: `https://www.cc4e.com/ses/sns`
 - DNS provider: Cloudflare
@@ -314,11 +314,11 @@ The time it takes for things to be checked and verified depend on how your DNS p
 
 ## 10. Virtual Deliverability Manager
 
-**Where:** Amazon SES console, left navigation, **Virtual Deliverability Manager**. This is not on the create-identity page. It is an account setting in the same region as the identity.
+**Where:** Amazon SES console, left navigation, **Virtual Deliverability Manager**. This is not on the create-identity page. It is an account setting for the region you have selected, not a setting on each domain. Another region starts with it off. After it is on, a configuration set can override engagement tracking and optimized shared delivery for the mail that uses that set.
 
-Choose **Get started with Virtual Deliverability Manager**. The wizard asks two questions. On **Select engagement tracking**, choose **Turn off engagement tracking**. On **Select optimized shared delivery**, leave it on. Then **Enable Virtual Deliverability Manager**.
+If it is already on in this region, skip the wizard. A new domain or host does not turn it on again. Open **Settings** under **Virtual Deliverability Manager**. **Subscription overview** shows that it is on. **Additional settings** shows engagement tracking and optimized shared delivery. For this setup those should be engagement tracking off and optimized shared delivery on. Choose **Edit** in **Additional settings** if they are not, then **Submit settings**.
 
-After that, the same left-nav item opens **Settings**. **Subscription overview** shows whether Virtual Deliverability Manager is on. **Additional settings** shows engagement tracking and optimized shared delivery. The **Dashboard** item under Virtual Deliverability Manager appears only after it is enabled.
+If it is off, choose **Get started with Virtual Deliverability Manager**. The wizard asks two questions. On **Select engagement tracking**, choose **Turn off engagement tracking**. On **Select optimized shared delivery**, leave it on. Then **Enable Virtual Deliverability Manager**. The same left-nav item then opens **Settings**, and the **Dashboard** item appears only after it is enabled.
 
 VDM can expose deliverability information and optimized shared delivery.
 
@@ -497,7 +497,7 @@ Subscriptions
 
 Open and Click events are not needed unless engagement tracking is intentionally enabled.
 
-2. Choose the destination type **Amazon SNS**, and give the destination a name. The example name is `cc4e-sns-events`. Then choose the SNS topic, or create one. The destination name and the topic name can be the same string. They are different objects: the destination name lives on the configuration set, and the topic name lives in SNS. Using one name, such as `cc4e-ses-events`, for both is fine. The example in section 17 uses a different topic name only so the two are easy to tell apart in this writeup.
+2. Choose the destination type **Amazon SNS**, and give the destination a name. The example name is `cc4e-ses-events`. Then choose the SNS topic, or create one. The destination name and the topic name can be the same string. They are different objects: the destination name lives on the configuration set, and the topic name lives in SNS. This writeup uses `cc4e-ses-events` for both.
 
 This screen does not ask for a subscriber. SES only publishes to the topic. The HTTPS subscriber is added on the topic itself, in Amazon SNS. That is section 19.
 
