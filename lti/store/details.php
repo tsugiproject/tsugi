@@ -174,6 +174,13 @@ $OUTPUT->header();
             body .bx-wrapper .bx-pager.bx-default-pager a {
                 border: 1px solid var(--text);
             }
+            .other-detail-copy p {
+                font-size: large;
+                margin-bottom: 1rem;
+            }
+            .other-detail-url {
+                word-break: break-all;
+            }
     </style>
 <?php
 
@@ -189,6 +196,18 @@ $OUTPUT->bodyStart();
 <?php
 $OUTPUT->topNav();
 $OUTPUT->flashMessages();
+
+// Plus and Privacy are launches, not register.php tools. The path is
+// details/launch/plus so a tool directory named plus keeps details/plus.
+require_once __DIR__ . '/other-launches.php';
+$rest_path = U::rest_path();
+$launchId = is_object($rest_path) ? $rest_path->extra : '';
+$builtin = storeOtherLaunchFromRoute($launchId);
+if ( $builtin !== null ) {
+    $install = $builtin;
+    require __DIR__ . '/other-detail.php';
+    return;
+}
 
 if ( ! ( $registrations ) ) {
     echo("<p>No tools found.</p>");

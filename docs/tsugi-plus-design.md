@@ -20,7 +20,7 @@ Checking Tsugi Plus while creating or editing a tenant shows the configuration n
 
 When `lti_key.plus` is 1, dynamic registration adds one `LtiResourceLinkRequest` titled Tsugi Plus, aimed at `$CFG->wwwroot/plus`. A tenant with `plus` 0 does not include that message. The registration still asks for the same five scopes.
 
-The store deep-link screen has an Other launches tab when there is something to place. Privacy is listed only when `$CFG->privacy_url` is set, and the placed URL is that privacy URL. Tsugi Plus is listed only when `lti_key.plus` is 1. Both are resource links with no line item. If neither is available, the tab is omitted.
+The store deep-link screen has an Other launches tab when there is something to place. Privacy is listed only when `$CFG->privacy_url` is set, and the placed URL is that privacy URL. Tsugi Plus is listed only on a deep-link launch when `lti_key.plus` is 1. A Content Item launch does not list it. The card says the first launch creates the course for this LMS course, and another link in the same LMS course opens that same course. Each card links to a details page at `details/launch/plus` or `details/launch/privacy`, so a tool directory named plus or privacy keeps `details/plus`. The page has the longer explanation and Install. Those pages are hard-coded. There is no `register.php`, and neither page offers Try It. Both are resource links with no line item. If neither is available, the tab is omitted.
 
 ### Launch
 
