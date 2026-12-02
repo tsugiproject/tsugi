@@ -53,6 +53,12 @@ class PageRepositoryMediaTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('title="Embedded video"', $html);
     }
 
+    public function testUnquotedTitleIsLeftAlone()
+    {
+        $html = '<iframe src="https://www.youtube.com/embed/abcdef" title=Lecture></iframe>';
+        $this->assertSame($html, PageRepository::renderEmbeddedMedia($html));
+    }
+
     public function testExistingTitleIsLeftAlone()
     {
         $html = PageRepository::renderEmbeddedMedia(

@@ -350,14 +350,20 @@ class PageRepository {
     /**
      * True when title or aria-label is present and not blank.
      * An empty aria-label does not hide a later title.
+     * Quoted and unquoted values both count.
      *
      * @param string $attrs
      * @return bool
      */
     private static function iframeHasAccessibleName($attrs) {
         foreach ( array('title', 'aria-label') as $name ) {
-            $pattern = '/(?:^|\s)' . preg_quote($name, '/') . '\s*=\s*(["\'])(.*?)\1/i';
-            if ( preg_match($pattern, $attrs, $label) && trim($label[2]) !== '' ) {
+            $pattern = '/(?:^|\s)' . preg_quote($name, '/') . '\s*=\s*(?:(["\'])(.*?)\1|([^\s"\'=<>`]+))/i';
+            if ( ! preg_match($pattern, $attrs, $label) ) {
+                continue;
+            }
+            $quoted = isset($label[1]) && $label[1] !== '';
+            $value = $quoted ? (string) ($label[2] ?? '') : (string) ($label[3] ?? '');
+            if ( trim($value) !== '' ) {
                 return true;
             }
         }
