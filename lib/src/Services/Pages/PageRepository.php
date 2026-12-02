@@ -193,27 +193,33 @@ class PageRepository {
     /**
      * Turn a semantic oEmbed tag into an iframe so a saved video plays on the page.
      * The editor stores <oembed url="...">, which a browser does not render.
+     * Video iframes with no accessible name get one, including previews the editor saved.
      *
      * @param string $html
      * @return string
      */
     public static function renderEmbeddedMedia($html) {
-        if ( ! is_string($html) || stripos($html, '<oembed') === false ) {
+        if ( ! is_string($html) ) {
             return $html;
         }
-        $rendered = preg_replace_callback(
-            '/<oembed\b([^>]*)\/?>(?:\s*<\/oembed>)?/i',
-            function ($match) {
-                $url = self::oembedUrlAttribute($match[1]);
-                $preview = $url === null ? null : self::mediaIframe($url);
-                if ( $preview === null ) {
-                    return $match[0];
-                }
-                return '<div data-oembed-url="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' . $preview . '</div>';
-            },
-            $html
-        );
-        return is_string($rendered) ? $rendered : $html;
+        if ( stripos($html, '<oembed') !== false ) {
+            $rendered = preg_replace_callback(
+                '/<oembed\b([^>]*)\/?>(?:\s*<\/oembed>)?/i',
+                function ($match) {
+                    $url = self::oembedUrlAttribute($match[1]);
+                    $preview = $url === null ? null : self::mediaIframe($url);
+                    if ( $preview === null ) {
+                        return $match[0];
+                    }
+                    return '<div data-oembed-url="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' . $preview . '</div>';
+                },
+                $html
+            );
+            if ( is_string($rendered) ) {
+                $html = $rendered;
+            }
+        }
+        return self::titleVideoIframes($html);
     }
 
     /**
@@ -306,7 +312,39 @@ class PageRepository {
      */
     private static function videoIframe($src) {
         $src = htmlspecialchars($src, ENT_QUOTES, 'UTF-8');
-        return '<div><iframe src="' . $src . '" width="1280" height="720" style="width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; display: block;" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>';
+        return '<div><iframe src="' . $src . '" title="Embedded video" width="1280" height="720" style="width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; display: block;" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>';
+    }
+
+    /**
+     * Give a YouTube, Vimeo, or Dailymotion iframe a name when it has none.
+     * The editor's saved preview omits title, and a blank frame fails WCAG.
+     *
+     * @param string $html
+     * @return string
+     */
+    private static function titleVideoIframes($html) {
+        if ( stripos($html, '<iframe') === false ) {
+            return $html;
+        }
+        $titled = preg_replace_callback(
+            '/<iframe\b([^>]*)>/i',
+            function ($match) {
+                $attrs = $match[1];
+                if ( ! preg_match('/\bsrc\s*=\s*(["\'])([^"\']+)\1/i', $attrs, $src) ) {
+                    return $match[0];
+                }
+                $url = html_entity_decode($src[2], ENT_QUOTES, 'UTF-8');
+                if ( ! preg_match('#(youtube(?:-nocookie)?\.com|vimeo\.com|dailymotion\.com)#i', $url) ) {
+                    return $match[0];
+                }
+                if ( preg_match('/\b(title|aria-label)\s*=\s*(["\'])(.*?)\2/i', $attrs, $label) && trim($label[3]) !== '' ) {
+                    return $match[0];
+                }
+                return '<iframe title="Embedded video"' . $attrs . '>';
+            },
+            $html
+        );
+        return is_string($titled) ? $titled : $html;
     }
 
     /**

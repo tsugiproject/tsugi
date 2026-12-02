@@ -43,6 +43,7 @@ class Pages extends Tool {
         $app->router->get($prefix.'/history/{id}', 'Pages@history');
         $app->router->post($prefix.'/history/restore', 'Pages@historyRestore');
         $app->router->get($prefix.'/analytics', 'Pages@analytics');
+        $app->router->post($prefix.'/a11y-html', 'Pages@a11yHtml');
         // Parameterized route must come LAST
         $app->router->get($prefix.'/{logical_key}', 'Pages@index');
     }
@@ -487,8 +488,10 @@ class Pages extends Tool {
                 <p>
                     <button type="submit" class="btn btn-primary">Create Page</button>
                     <a href="<?= $manage_url ?>" class="btn btn-default">Cancel</a>
+                    <?php $this->a11yCheckButton(); ?>
                 </p>
             </form>
+            <?php $this->a11yCheckPanel(); ?>
         </main>
         <?php
         $OUTPUT->footerStart();
@@ -517,6 +520,7 @@ class Pages extends Tool {
         <?php \Tsugi\UI\CKEditor::renderLinkPickerScript(); ?>
         </script>
         <?php \Tsugi\UI\CKEditor::renderPagesEditorModule(); ?>
+        <?php $this->a11yCheckScript(); ?>
         <?php
         $OUTPUT->footerEnd();
     }
@@ -653,8 +657,10 @@ class Pages extends Tool {
                 <p>
                 <button type="submit" class="btn btn-primary">Update Page</button>
                 <a href="<?= $manage_url ?>" class="btn btn-default">Cancel</a>
+                <?php $this->a11yCheckButton(); ?>
                 </p>
             </form>
+            <?php $this->a11yCheckPanel(); ?>
         </main>
         <?php
         $OUTPUT->footerStart();
@@ -684,6 +690,7 @@ class Pages extends Tool {
         <?php \Tsugi\UI\CKEditor::renderLinkPickerScript(); ?>
         </script>
         <?php \Tsugi\UI\CKEditor::renderPagesEditorModule(); ?>
+        <?php $this->a11yCheckScript(); ?>
         <?php
         $OUTPUT->footerEnd();
     }
@@ -1088,5 +1095,98 @@ class Pages extends Tool {
     public function analytics(Request $request)
     {
         return $this->showAnalytics(self::ROUTE, self::NAME);
+    }
+
+    /**
+     * Render editor HTML the way the student page does, so the checker
+     * sees video iframes instead of oembed tags.
+     */
+    public function a11yHtml(Request $request)
+    {
+        $this->requireInstructor('/pages');
+        $csrf = self::requireCsrfJson();
+        if ( $csrf ) {
+            return $csrf;
+        }
+        $body = U::get($_POST, 'body', '');
+        if ( ! is_string($body) ) {
+            $body = '';
+        }
+        if ( strlen($body) > 500000 ) {
+            return new JsonResponse(array('error' => 'Page is too large to check'), 413);
+        }
+        return new JsonResponse(array(
+            'html' => PageRepository::renderEmbeddedMedia($body),
+        ));
+    }
+
+    private function a11yCheckButton()
+    {
+        ?>
+        <button type="button" class="btn btn-default" id="tsugi-a11y-check">
+            <span class="fas fa-universal-access" aria-hidden="true"></span>
+            Check accessibility
+        </button>
+        <?php
+    }
+
+    private function a11yCheckPanel()
+    {
+        ?>
+        <section id="tsugi-a11y-panel" class="tsugi-a11y-panel" hidden aria-labelledby="tsugi-a11y-heading">
+            <div class="tsugi-a11y-head">
+                <h2 id="tsugi-a11y-heading">Accessibility check</h2>
+                <button type="button" class="btn btn-default btn-sm" id="tsugi-a11y-close">Close</button>
+            </div>
+            <p id="tsugi-a11y-summary" role="status">Checking this page…</p>
+            <p class="help-block">This checks the page as a student would see it, including unsaved edits. The title is the page heading.</p>
+            <div class="row">
+                <div class="col-md-5">
+                    <div id="tsugi-a11y-results"></div>
+                </div>
+                <div class="col-md-7">
+                    <iframe id="tsugi-a11y-frame" title="Preview of this page"></iframe>
+                </div>
+            </div>
+        </section>
+        <style>
+        .tsugi-a11y-panel { margin-top: 1.5em; padding-top: 0.5em; border-top: 1px solid #ddd; }
+        .tsugi-a11y-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .tsugi-a11y-head h2 { margin: 0; }
+        .tsugi-a11y-panel iframe { width: 100%; height: 560px; border: 1px solid #ccc; background: #fff; }
+        #tsugi-a11y-results { max-height: 560px; overflow: auto; }
+        .tsugi-a11y-group { margin: 0 0 8px; font-size: 14px; }
+        .tsugi-a11y-item { border: 1px solid #ddd; border-radius: 4px; background: #fff; margin: 0 0 8px; padding: 8px 10px; }
+        .tsugi-a11y-item.is-active { border-color: #c2410c; box-shadow: 0 0 0 2px rgba(194, 65, 12, 0.25); }
+        .tsugi-a11y-show { display: block; width: 100%; text-align: left; background: transparent; border: 0; padding: 0; }
+        .tsugi-a11y-help { display: block; margin-top: 4px; color: #555; white-space: pre-wrap; font-weight: normal; }
+        .tsugi-a11y-snippet { display: block; margin-top: 4px; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tsugi-a11y-rule { display: inline-block; margin-top: 4px; }
+        .tsugi-a11y-label { margin-right: 6px; }
+        </style>
+        <?php
+    }
+
+    private function a11yCheckScript()
+    {
+        global $CFG;
+        $base = rtrim($CFG->wwwroot, '/') . '/lib/src/Controllers/static/Pages/';
+        $lang = (isset($CFG->lang) && is_string($CFG->lang) && $CFG->lang !== '') ? $CFG->lang : 'en';
+        ob_start();
+        \Tsugi\UI\CKEditor::renderStyles(array('includeLinkPicker' => false));
+        $pageCss = ob_get_clean();
+        $config = json_encode(array(
+            'axeUrl' => $base . 'axe.min.js',
+            'renderUrl' => $this->toolHome(self::ROUTE) . '/a11y-html',
+            'lang' => $lang,
+            'cssLinks' => \Tsugi\UI\Output::headerCss(),
+            'pageCss' => is_string($pageCss) ? $pageCss : '',
+        ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+        ?>
+        <script>
+        window.tsugiPagesA11y = <?= $config ?>;
+        </script>
+        <script src="<?= htmlspecialchars($base . 'tsugi-pages-a11y.js?v=2026120101', ENT_QUOTES, 'UTF-8') ?>"></script>
+        <?php
     }
 }
