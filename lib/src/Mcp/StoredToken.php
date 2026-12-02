@@ -12,6 +12,31 @@ use Tsugi\Core\LTIX;
 class StoredToken {
 
     /**
+     * The presented bearer token is the current row for this user.
+     *
+     * Delete removes the row. Generate replaces it. Either one rejects
+     * the previous token on the next call.
+     */
+    public static function accepts(
+        int $userId,
+        #[\SensitiveParameter]
+        string $jwt
+    ) {
+        if ( $userId < 1 || $jwt === '' ) {
+            return false;
+        }
+        $stored = self::current($userId);
+        if ( $stored === null ) {
+            return false;
+        }
+        $token = $stored['token'];
+        if ( strlen($token) !== strlen($jwt) ) {
+            return false;
+        }
+        return hash_equals($token, $jwt);
+    }
+
+    /**
      * @return array{token: string, expires_at: int}|null
      */
     public static function current(int $userId) {

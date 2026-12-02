@@ -14,7 +14,8 @@ use Tsugi\Core\ReqScope;
  * by the holder, so it carries ids only.
  *
  * The token names a user. It does not name a course. Which courses
- * that user has shared live in lti_mcp_access. jti is unused for now.
+ * that user has shared live in lti_mcp_access. jti is unused.
+ * Identity accepts the token only when it is the current lti_mcp_token row.
  */
 class Token {
 

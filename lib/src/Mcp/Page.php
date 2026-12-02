@@ -53,7 +53,7 @@ class Page {
             }
             StoredToken::delete((int) $subject['user_id']);
             unset($_SESSION['mcp_token_reveal']);
-            $_SESSION['success'] = __('The stored token was deleted. A copy you already made keeps working until it expires.');
+            $_SESSION['success'] = __('The stored token was deleted. Copies of it stop working immediately.');
             return $returnUrl;
         }
 
@@ -78,7 +78,7 @@ class Page {
                 } else {
                     unset($_SESSION['mcp_token_reveal']);
                     $_SESSION['success'] = $replacing
-                        ? __('New token created. It expires in seven days.')
+                        ? __('New token created. It expires in seven days. The previous token stops working immediately.')
                         : __('Token created. It expires in seven days.');
                 }
                 return $returnUrl;
@@ -193,7 +193,7 @@ class Page {
                 echo '<p><button type="submit" class="btn btn-default" id="mcp-show" name="show" value="1" data-mcp-guard>' . htmlent_utf8(__('Show token')) . '</button> ' . "\n";
                 echo '<button type="submit" class="btn btn-primary" id="mcp-issue" name="issue" value="1" data-mcp-guard>' . htmlent_utf8(__('Generate new token')) . '</button></p>' . "\n";
                 echo '<p><button type="submit" class="btn btn-default" id="mcp-delete" name="delete" value="1">' . htmlent_utf8(__('Delete token')) . '</button></p>' . "\n";
-                echo '<p>' . htmlent_utf8(__('A token is stored for this account. Show token displays it. Generate new token replaces it. Delete token removes it. Tokens you already copied keep working until they expire.')) . '</p>' . "\n";
+                echo '<p>' . htmlent_utf8(__('A token is stored for this account. Show token displays it. Generate new token replaces it, and the previous token stops working immediately. Delete token removes it and stops it immediately.')) . '</p>' . "\n";
             } else {
                 echo '<p><button type="submit" class="btn btn-primary" id="mcp-issue" name="issue" value="1" data-mcp-guard>' . htmlent_utf8(__('Generate token')) . '</button></p>' . "\n";
             }

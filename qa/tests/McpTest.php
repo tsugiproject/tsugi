@@ -572,7 +572,8 @@ final class McpTest extends ApiTestCase
         $this->assertNotSame($first, $second);
 
         $stillFirst = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $first);
-        $this->assertFalse($stillFirst['result']['isError'] ?? true);
+        $this->assertTrue($stillFirst['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $stillFirst['result']['content'][0]['text'] ?? null);
         $nowSecond = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $second);
         $this->assertFalse($nowSecond['result']['isError'] ?? true);
 
@@ -589,7 +590,8 @@ final class McpTest extends ApiTestCase
         $this->assertStringNotContainsString('name="delete"', $deleted->body);
         $this->assertStringContainsString('>Generate token<', $deleted->body);
         $afterDelete = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $second);
-        $this->assertFalse($afterDelete['result']['isError'] ?? true);
+        $this->assertTrue($afterDelete['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $afterDelete['result']['content'][0]['text'] ?? null);
     }
 
     /**
