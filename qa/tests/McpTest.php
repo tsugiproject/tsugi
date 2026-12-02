@@ -594,6 +594,145 @@ final class McpTest extends ApiTestCase
         $this->assertSame('Authentication required.', $afterDelete['result']['content'][0]['text'] ?? null);
     }
 
+    public function testExpiredTokenIsClearedAndThePageNamesTheDate(): void
+    {
+        $launch = ApiFixtures::storeLaunch($this, 'mcp', ['identity' => 'learner1']);
+        $launch['html'] = $this->withoutStoredToken($launch);
+        $action = '';
+        $phrase = '';
+        if ( preg_match('/<form method="post" action="([^"]+)"/', $launch['html'], $match) ) {
+            $action = html_entity_decode($match[1], ENT_QUOTES, 'UTF-8');
+        }
+        if ( preg_match('/id="mcp-acknowledge-phrase"[^>]*>([^<]*)</', $launch['html'], $match) ) {
+            $phrase = html_entity_decode(trim($match[1]), ENT_QUOTES, 'UTF-8');
+        }
+        $csrf = $this->csrfToken($launch['html']);
+        $this->assertNotSame('', $action);
+        $this->assertSame('I will protect this token', $phrase);
+
+        $created = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'issue' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($created->body, 'issue before expiry');
+        $shown = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'show' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($shown->body, 'show before expiry');
+        $token = $this->tokenOnPage($shown->body);
+        $who = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $token);
+        $this->assertFalse($who['result']['isError'] ?? true);
+        $claims = $this->claims($token);
+        $planted = $this->plantExpiredToken(
+            (int) $claims['uid'],
+            (string) $claims['idt'],
+            (int) $claims['kid'],
+            (string) ($claims['dep'] ?? '')
+        );
+
+        $dead = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $planted['token']);
+        $this->assertTrue($dead['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $dead['result']['content'][0]['text'] ?? null);
+
+        $page = $launch['http']->request('GET', $action);
+        $this->assertPageHasNoPhpError($page->body, 'expired token page');
+        $this->assertStringContainsString('id="mcp-expired"', $page->body);
+        $this->assertStringContainsString(
+            'Your MCP token expired on ' . $planted['date'] . '. It has stopped working. Generate a new token and put it into your MCP client.',
+            $page->body
+        );
+        $this->assertStringNotContainsString('name="show"', $page->body);
+        $this->assertStringNotContainsString($planted['token'], $page->body);
+
+        $again = $launch['http']->request('GET', $action);
+        $this->assertStringContainsString('id="mcp-expired"', $again->body);
+        $stillDead = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $planted['token']);
+        $this->assertSame('Authentication required.', $stillDead['result']['content'][0]['text'] ?? null);
+
+        $csrf = $this->csrfToken($again->body);
+        $replaced = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'issue' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($replaced->body, 'generate after expiry');
+        $this->assertStringContainsString('Token created. It expires in seven days.', $replaced->body);
+        $this->assertStringNotContainsString('id="mcp-expired"', $replaced->body);
+    }
+
+    /**
+     * @return array{date: string, token: string}
+     */
+    private function plantExpiredToken(int $userId, string $sessionType, int $keyId, string $deployment): array
+    {
+        $root = dirname(__DIR__, 2);
+        $file = tempnam(sys_get_temp_dir(), 'mcp-exp-');
+        $this->assertNotFalse($file);
+        $phpFile = $file . '.php';
+        $this->assertTrue(rename($file, $phpFile));
+        $job = var_export(array(
+            'root' => $root,
+            'userId' => $userId,
+            'sessionType' => $sessionType,
+            'keyId' => $keyId,
+            'deployment' => $deployment,
+        ), true);
+        $code = <<<PHP
+<?php
+\$job = {$job};
+require \$job['root'] . '/config.php';
+\$now = time() - \\Tsugi\\Mcp\\Token::TTL - 120;
+\$token = \\Tsugi\\Mcp\\Token::issue(\$job['sessionType'], \$job['userId'], \$job['keyId'], \$job['deployment'], \$now);
+if ( ! is_string(\$token) ) {
+    fwrite(STDERR, "issue failed\\n");
+    exit(1);
+}
+\$claims = \\Tsugi\\Mcp\\Token::expiredClaims(\$token);
+if ( ! is_array(\$claims) ) {
+    fwrite(STDERR, "not expired\\n");
+    exit(1);
+}
+if ( ! \\Tsugi\\Mcp\\StoredToken::save(\$job['userId'], \$token, \$claims['expires_at']) ) {
+    fwrite(STDERR, "save failed\\n");
+    exit(1);
+}
+echo 'MCP_EXPIRED_DATE' . "\\t" . date('F j, Y', \$claims['expires_at']) . "\\n";
+echo 'MCP_EXPIRED_TOKEN' . "\\t" . \$token . "\\n";
+PHP;
+        $this->assertNotFalse(file_put_contents($phpFile, $code));
+        $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($phpFile);
+        $output = array();
+        $status = 0;
+        exec($command . ' 2>&1', $output, $status);
+        unlink($phpFile);
+        $date = '';
+        $token = '';
+        foreach ( $output as $line ) {
+            if ( str_starts_with($line, 'MCP_EXPIRED_DATE' . "\t") ) {
+                $date = substr($line, strlen('MCP_EXPIRED_DATE' . "\t"));
+            }
+            if ( str_starts_with($line, 'MCP_EXPIRED_TOKEN' . "\t") ) {
+                $token = substr($line, strlen('MCP_EXPIRED_TOKEN' . "\t"));
+            }
+        }
+        $this->assertSame(0, $status, "Could not plant an expired token.\n" . implode("\n", $output));
+        $this->assertNotSame('', $date);
+        $this->assertNotSame('', $token);
+        return array(
+            'date' => $date,
+            'token' => $token,
+        );
+    }
+
     /**
      * @param array{http: mixed, html: string} $launch
      */

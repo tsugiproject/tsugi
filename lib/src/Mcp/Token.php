@@ -2,6 +2,7 @@
 
 namespace Tsugi\Mcp;
 
+use Firebase\JWT\ExpiredException;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use Tsugi\Core\ReqScope;
@@ -123,7 +124,7 @@ class Token {
     /**
      * Verify signature, algorithm, issuer, audience, scope, and lifetime.
      *
-     * Returns null on every failure. Does not look up the user.
+     * Returns null on every failure, including expiry. Does not look up the user.
      *
      * A token that still carries a course id is rejected.
      *
@@ -141,6 +142,58 @@ class Token {
         string $jwt,
         ?int $now = null
     ) {
+        $read = self::read($jwt, $now);
+        if ( $read === null || $read['expired'] ) {
+            return null;
+        }
+        return $read['claims'];
+    }
+
+    /**
+     * A signature-valid token that is past exp.
+     *
+     * The other checks match verify(). A bad signature, a bad claim, or a
+     * token that is still in date returns null. Does not look up the user.
+     *
+     * @return array{
+     *   jti: string,
+     *   session_type: string,
+     *   user_id: int,
+     *   key_id: int,
+     *   deployment: string,
+     *   expires_at: int
+     * }|null
+     */
+    public static function expiredClaims(
+        #[\SensitiveParameter]
+        string $jwt,
+        ?int $now = null
+    ) {
+        $read = self::read($jwt, $now);
+        if ( $read === null || ! $read['expired'] ) {
+            return null;
+        }
+        return $read['claims'];
+    }
+
+    /**
+     * @return array{
+     *   expired: bool,
+     *   claims: array{
+     *     jti: string,
+     *     session_type: string,
+     *     user_id: int,
+     *     key_id: int,
+     *     deployment: string,
+     *     expires_at: int
+     *   }
+     * }|null
+     */
+    private static function read(
+        #[\SensitiveParameter]
+        string $jwt,
+        ?int $now = null
+    ) {
         $secret = self::secret();
         $issuer = self::issuer();
         $audience = self::audience();
@@ -150,12 +203,18 @@ class Token {
         if ( $jwt === '' || strlen($jwt) > 8192 || substr_count($jwt, '.') !== 2 ) {
             return null;
         }
-        $previous = JWT::$timestamp;
-        if ( $now !== null ) {
-            JWT::$timestamp = $now;
+        $now = $now ?? time();
+        if ( $now < 1 ) {
+            return null;
         }
+        $previous = JWT::$timestamp;
+        JWT::$timestamp = $now;
+        $expired = false;
         try {
             $payload = JWT::decode($jwt, new Key($secret, self::ALG));
+        } catch ( ExpiredException $ex ) {
+            $payload = $ex->getPayload();
+            $expired = true;
         } catch ( \Throwable ) {
             return null;
         } finally {
@@ -207,13 +266,19 @@ class Token {
         if ( $userId === null || $keyId === null ) {
             return null;
         }
+        if ( $exp <= $now ) {
+            $expired = true;
+        }
         return array(
-            'jti' => $jti,
-            'session_type' => $sessionType,
-            'user_id' => $userId,
-            'key_id' => $keyId,
-            'deployment' => $dep,
-            'expires_at' => $exp,
+            'expired' => $expired,
+            'claims' => array(
+                'jti' => $jti,
+                'session_type' => $sessionType,
+                'user_id' => $userId,
+                'key_id' => $keyId,
+                'deployment' => $dep,
+                'expires_at' => $exp,
+            ),
         );
     }
 

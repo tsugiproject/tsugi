@@ -8,6 +8,8 @@ use Tsugi\Core\LTIX;
  * The current MCP bearer token for one user.
  *
  * One row in lti_mcp_token. The PHP session does not hold the token.
+ * An expired secret is cleared as soon as this class sees it. expires_at
+ * stays so the student page can say when the token expired.
  */
 class StoredToken {
 
@@ -53,18 +55,95 @@ class StoredToken {
         }
         $token = $row['token'] ?? null;
         $exp = $row['expires_at'] ?? null;
-        if ( ! is_string($token) || $token === '' || strlen($token) > 8192 || ! is_numeric($exp) ) {
+        if ( ! is_string($token) || strlen($token) > 8192 || ! is_numeric($exp) ) {
             self::deleteObserved($userId, $token, $exp);
             return null;
         }
         $expiresAt = (int) $exp;
-        if ( $expiresAt <= time() ) {
+        if ( $expiresAt < 1 ) {
             self::deleteObserved($userId, $token, $expiresAt);
+            return null;
+        }
+        if ( $token === '' ) {
+            return null;
+        }
+        if ( $expiresAt <= time() ) {
+            self::clearExpired($userId, $token, $expiresAt);
             return null;
         }
         return array(
             'token' => $token,
             'expires_at' => $expiresAt,
+        );
+    }
+
+    /**
+     * When the stored secret expired, the calendar date to tell the student.
+     *
+     * A live token and a deleted row return null. Calling this clears an
+     * expired secret before it reads the date.
+     *
+     * @return int|null Unix time the token expired
+     */
+    public static function expiredOn(int $userId) {
+        if ( $userId < 1 ) {
+            return null;
+        }
+        self::current($userId);
+        global $CFG;
+        $row = self::row(
+            "SELECT token, expires_at FROM {$CFG->dbprefix}lti_mcp_token WHERE user_id = :UID",
+            array(':UID' => $userId)
+        );
+        if ( $row === null ) {
+            return null;
+        }
+        $token = $row['token'] ?? null;
+        $exp = $row['expires_at'] ?? null;
+        if ( ! is_string($token) || $token !== '' || ! is_numeric($exp) ) {
+            return null;
+        }
+        $expiresAt = (int) $exp;
+        if ( $expiresAt < 1 || $expiresAt > time() ) {
+            return null;
+        }
+        return $expiresAt;
+    }
+
+    /**
+     * Site-local calendar date for an expiry timestamp.
+     */
+    public static function expiredOnDate(int $expiresAt) {
+        if ( $expiresAt < 1 ) {
+            return '';
+        }
+        $text = date('F j, Y', $expiresAt);
+        return is_string($text) ? $text : '';
+    }
+
+    /**
+     * Remove the secret and keep expires_at. A newer token for this user stays.
+     */
+    public static function clearExpired(
+        int $userId,
+        #[\SensitiveParameter]
+        string $jwt,
+        int $expiresAt
+    ) {
+        if ( $userId < 1 || $jwt === '' || strlen($jwt) > 8192 || $expiresAt < 1 || $expiresAt > time() ) {
+            return;
+        }
+        global $CFG, $PDOX;
+        $PDOX = LTIX::getConnection();
+        $PDOX->queryDie(
+            "UPDATE {$CFG->dbprefix}lti_mcp_token
+             SET token = ''
+             WHERE user_id = :UID AND token = :TOK AND expires_at = :EXP",
+            array(
+                ':UID' => $userId,
+                ':TOK' => $jwt,
+                ':EXP' => $expiresAt,
+            )
         );
     }
 

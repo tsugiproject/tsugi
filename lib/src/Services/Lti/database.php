@@ -866,6 +866,8 @@ array( "{$CFG->dbprefix}lti_membership",
 
 // The current MCP bearer token for one user. One row. Generate replaces it.
 // Delete removes the row. A bearer token works only while it is this row.
+// When the token expires, token is cleared and expires_at stays so the
+// student page can say the date it expired.
 array( "{$CFG->dbprefix}lti_mcp_token",
 "create table {$CFG->dbprefix}lti_mcp_token (
     mcp_token_id        INTEGER NOT NULL AUTO_INCREMENT,

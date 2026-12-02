@@ -72,7 +72,14 @@ class Identity {
         }
         try {
             $claims = Token::verify($jwt);
-            if ( $claims === null || ! StoredToken::accepts($claims['user_id'], $jwt) ) {
+            if ( $claims === null ) {
+                $expired = Token::expiredClaims($jwt);
+                if ( is_array($expired) ) {
+                    StoredToken::clearExpired($expired['user_id'], $jwt, $expired['expires_at']);
+                }
+                return;
+            }
+            if ( ! StoredToken::accepts($claims['user_id'], $jwt) ) {
                 return;
             }
             self::$current = self::loadUser(

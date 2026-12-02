@@ -76,7 +76,19 @@ class TokenTest extends \PHPUnit\Framework\TestCase
         $token = Token::issue(ReqScope::SESSION_GOOGLE, 5, 8, '', $now);
         $this->assertIsString($token);
         $this->assertIsArray(Token::verify($token, $now + Token::TTL - 5));
+        $this->assertNull(Token::expiredClaims($token, $now + Token::TTL - 5));
         $this->assertNull(Token::verify($token, $now + Token::TTL));
+        $expired = Token::expiredClaims($token, $now + Token::TTL);
+        $this->assertIsArray($expired);
+        $this->assertSame(5, $expired['user_id']);
+        $this->assertSame(8, $expired['key_id']);
+        $this->assertSame($now + Token::TTL, $expired['expires_at']);
+
+        $parts = explode('.', $token);
+        $body = $this->payload($token);
+        $body['uid'] = 99;
+        $parts[1] = $this->encode($body);
+        $this->assertNull(Token::expiredClaims(implode('.', $parts), $now + Token::TTL));
     }
 
     public function testOtherInstallationIsRejected(): void

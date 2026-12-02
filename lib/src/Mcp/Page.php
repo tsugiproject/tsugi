@@ -145,6 +145,10 @@ class Page {
 
         $stored = self::savedToken($subject);
         $issued = self::takeReveal() ? $stored : null;
+        $expiredOn = null;
+        if ( is_array($subject) && ! is_array($stored) ) {
+            $expiredOn = StoredToken::expiredOn((int) $subject['user_id']);
+        }
 
         if ( is_array($subject) ) {
             echo '<p><strong>' . htmlent_utf8(__('This token is for')) . '</strong><br>' . "\n";
@@ -153,6 +157,17 @@ class Page {
             echo htmlent_utf8($subject['title']) . '</p>' . "\n";
         } else {
             echo '<div class="alert alert-warning">' . htmlent_utf8(__('Open this page from a course you belong to. A token needs your account in that course.')) . '</div>' . "\n";
+        }
+
+        if ( is_int($expiredOn) ) {
+            $when = StoredToken::expiredOnDate($expiredOn);
+            if ( $when !== '' ) {
+                $message = sprintf(
+                    __('Your MCP token expired on %s. It has stopped working. Generate a new token and put it into your MCP client.'),
+                    $when
+                );
+                echo '<div class="alert alert-warning" id="mcp-expired" role="status">' . htmlent_utf8($message) . '</div>' . "\n";
+            }
         }
 
         $canIssue = $secretReady && is_array($subject);
