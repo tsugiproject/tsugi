@@ -670,65 +670,51 @@ final class McpTest extends ApiTestCase
     }
 
     /**
+     * Replace this user's stored token with one that is already expired.
+     *
+     * Signed with the Docker QA secret and written through ApiFixtures::pdo(),
+     * the same database the Panther web container uses. The Docker app clock
+     * is UTC, so the date string is UTC too.
+     *
      * @return array{date: string, token: string}
      */
     private function plantExpiredToken(int $userId, string $sessionType, int $keyId, string $deployment): array
     {
-        $root = dirname(__DIR__, 2);
-        $file = tempnam(sys_get_temp_dir(), 'mcp-exp-');
-        $this->assertNotFalse($file);
-        $phpFile = $file . '.php';
-        $this->assertTrue(rename($file, $phpFile));
-        $job = var_export(array(
-            'root' => $root,
-            'userId' => $userId,
-            'sessionType' => $sessionType,
-            'keyId' => $keyId,
-            'deployment' => $deployment,
-        ), true);
-        $code = <<<PHP
-<?php
-\$job = {$job};
-require \$job['root'] . '/config.php';
-\$now = time() - \\Tsugi\\Mcp\\Token::TTL - 120;
-\$token = \\Tsugi\\Mcp\\Token::issue(\$job['sessionType'], \$job['userId'], \$job['keyId'], \$job['deployment'], \$now);
-if ( ! is_string(\$token) ) {
-    fwrite(STDERR, "issue failed\\n");
-    exit(1);
-}
-\$claims = \\Tsugi\\Mcp\\Token::expiredClaims(\$token);
-if ( ! is_array(\$claims) ) {
-    fwrite(STDERR, "not expired\\n");
-    exit(1);
-}
-if ( ! \\Tsugi\\Mcp\\StoredToken::save(\$job['userId'], \$token, \$claims['expires_at']) ) {
-    fwrite(STDERR, "save failed\\n");
-    exit(1);
-}
-echo 'MCP_EXPIRED_DATE' . "\\t" . date('F j, Y', \$claims['expires_at']) . "\\n";
-echo 'MCP_EXPIRED_TOKEN' . "\\t" . \$token . "\\n";
-PHP;
-        $this->assertNotFalse(file_put_contents($phpFile, $code));
-        $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($phpFile);
-        $output = array();
-        $status = 0;
-        exec($command . ' 2>&1', $output, $status);
-        unlink($phpFile);
-        $date = '';
-        $token = '';
-        foreach ( $output as $line ) {
-            if ( str_starts_with($line, 'MCP_EXPIRED_DATE' . "\t") ) {
-                $date = substr($line, strlen('MCP_EXPIRED_DATE' . "\t"));
-            }
-            if ( str_starts_with($line, 'MCP_EXPIRED_TOKEN' . "\t") ) {
-                $token = substr($line, strlen('MCP_EXPIRED_TOKEN' . "\t"));
-            }
+        global $CFG;
+        $saved = $CFG ?? null;
+        $wwwroot = getenv('TSUGI_WWWROOT');
+        if ( ! is_string($wwwroot) || $wwwroot === '' ) {
+            $wwwroot = 'http://localhost:8888/tsugi';
         }
-        $this->assertSame(0, $status, "Could not plant an expired token.\n" . implode("\n", $output));
-        $this->assertNotSame('', $date);
-        $this->assertNotSame('', $token);
+        $CFG = new \Tsugi\Config\ConfigInfo(dirname(__DIR__, 2), rtrim($wwwroot, '/'));
+        $CFG->mcp_secret = ApiFixtures::dockerConfigValue('mcp_secret');
+        $CFG->cookiesecret = ApiFixtures::dockerConfigValue('cookiesecret');
+        try {
+            $now = time() - Token::TTL - 120;
+            $token = Token::issue($sessionType, $userId, $keyId, $deployment, $now);
+            $this->assertIsString($token);
+            $claims = Token::expiredClaims($token);
+            $this->assertIsArray($claims);
+            $expiresAt = (int) $claims['expires_at'];
+            $stmt = ApiFixtures::pdo()->prepare(
+                'INSERT INTO lti_mcp_token (user_id, token, expires_at)
+                 VALUES (:uid, :tok, :exp)
+                 ON DUPLICATE KEY UPDATE token = :tok2, expires_at = :exp2, created_at = CURRENT_TIMESTAMP'
+            );
+            $stmt->execute(array(
+                ':uid' => $userId,
+                ':tok' => $token,
+                ':exp' => $expiresAt,
+                ':tok2' => $token,
+                ':exp2' => $expiresAt,
+            ));
+        } finally {
+            $CFG = $saved;
+        }
+        $this->assertIsString($token);
+        $this->assertGreaterThan(0, $expiresAt);
         return array(
-            'date' => $date,
+            'date' => gmdate('F j, Y', $expiresAt),
             'token' => $token,
         );
     }
