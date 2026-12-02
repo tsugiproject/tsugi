@@ -1229,6 +1229,7 @@ class CKEditor {
 
         function tsugiBindEditor(ed) {
             editor = ed;
+            window.tsugiPageEditor = ed;
             setTimeout(function() {
                 addPageLinkButtonToToolbar();
             }, 500);
