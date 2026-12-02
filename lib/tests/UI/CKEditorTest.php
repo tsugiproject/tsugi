@@ -76,5 +76,6 @@ class CKEditorTest extends \PHPUnit\Framework\TestCase
         $js = ob_get_clean();
         $this->assertStringContainsString('window.tsugiPagesEditor', $js);
         $this->assertStringContainsString('window.tsugiBindEditor', $js);
+        $this->assertStringContainsString('window.tsugiPageEditor', $js);
     }
 }
