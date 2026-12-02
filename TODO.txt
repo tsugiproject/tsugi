@@ -1,8 +1,10 @@
 LTActivity - A software free way to build an LTI Activity
-MCP
 I18N
-OAuth Based Login in additoiin to Google (i.e. github)
+OAuth Based Login in addition to Google (i.e. github)
 DIG4E Evolution
+Roster / Invite / Create
+GB <-> Excel
+Course Series
 
 Review and check due date code in manifest based courses
 SAK-52917 Multi return
