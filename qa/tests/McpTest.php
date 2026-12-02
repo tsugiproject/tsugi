@@ -523,6 +523,9 @@ final class McpTest extends ApiTestCase
         $this->assertStringNotContainsString($first, $hidden->body);
         $this->assertStringContainsString('name="show"', $hidden->body);
         $this->assertStringContainsString('Generate new token', $hidden->body);
+        // A second launch of this same student reuses the LTI session and rotates CSRF.
+        $csrf = $this->csrfToken($hidden->body);
+        $this->assertNotSame('', $csrf);
 
         $blocked = $launch['http']->request('POST', $action, [
             'form' => [

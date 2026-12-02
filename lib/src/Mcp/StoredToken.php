@@ -29,12 +29,12 @@ class StoredToken {
         $token = $row['token'] ?? null;
         $exp = $row['expires_at'] ?? null;
         if ( ! is_string($token) || $token === '' || strlen($token) > 8192 || ! is_numeric($exp) ) {
-            self::delete($userId);
+            self::deleteObserved($userId, $token, $exp);
             return null;
         }
         $expiresAt = (int) $exp;
         if ( $expiresAt <= time() ) {
-            self::delete($userId);
+            self::deleteObserved($userId, $token, $expiresAt);
             return null;
         }
         return array(
@@ -56,6 +56,29 @@ class StoredToken {
             array(':UID' => $userId, ':TOK' => $token, ':EXP' => $expiresAt)
         );
         return true;
+    }
+
+    /**
+     * Remove the row current() just read. A newer token for this user stays.
+     *
+     * @param mixed $token
+     * @param mixed $expiresAt
+     */
+    private static function deleteObserved(int $userId, $token, $expiresAt) {
+        if ( $userId < 1 ) {
+            return;
+        }
+        global $CFG, $PDOX;
+        $PDOX = LTIX::getConnection();
+        $PDOX->queryDie(
+            "DELETE FROM {$CFG->dbprefix}lti_mcp_token
+             WHERE user_id = :UID AND token <=> :TOK AND expires_at <=> :EXP",
+            array(
+                ':UID' => $userId,
+                ':TOK' => is_scalar($token) ? (string) $token : null,
+                ':EXP' => is_numeric($expiresAt) ? (string) $expiresAt : null,
+            )
+        );
     }
 
     public static function delete(int $userId) {
