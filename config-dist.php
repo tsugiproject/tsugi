@@ -182,6 +182,9 @@ $CFG->adminpw = getenv('TSUGI_ADMIN_PW') ?: false;
 // create and point to a lessons.json file
 // $CFG->lessons = $CFG->dirroot.'/../lessons.json';
 
+// Student View inbox. {user} is the inbox name, such as nancy-drew-11565.
+// $CFG->mailinator_template = 'https://www.mailinator.com/v4/public/inboxes.jsp?to={user}';
+
 // Lessons discussion links open the discussions controller.
 // Set true in dev to send those links through an LTI launch of tool/tdiscus instead.
 // $CFG->setExtension('discussion_lti_launch', true);

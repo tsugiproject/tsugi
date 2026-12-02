@@ -18,9 +18,13 @@ use Tsugi\Util\U;
  *
  * Four named learners live on this course's tenant key. The user_key
  * includes the course id, so Nancy Drew in another course is a different
- * account. Entering creates the user, enrolls them as a learner, and
- * swaps the session onto that account. The instructor identity stays in
- * the session so Leave Student View can put it back.
+ * account. Each one has a Mailinator address of
+ * {slug}-{contextId}@mailinator.com. The inbox link comes from
+ * $CFG->mailinator_template, with {user} replaced by that inbox name.
+ * Entering creates the user, enrolls
+ * them as a learner, and swaps the session onto that account. The
+ * instructor identity stays in the session so Leave Student View can
+ * put it back.
  *
  * Reset deletes that lti_user row. Foreign keys cascade the membership,
  * results, discussion posts, and the other linked rows. Badges have no
@@ -98,6 +102,66 @@ class StudentView {
      */
     public static function userKey($contextId, $slug) {
         return 'student-view:'.(int) $contextId.':'.$slug;
+    }
+
+    /**
+     * Mailinator local part for this course's copy of the test student.
+     *
+     * @param int $contextId
+     * @param string $slug
+     * @return string
+     */
+    public static function inboxLocal($contextId, $slug) {
+        $slug = is_string($slug) ? $slug : '';
+        if ( self::nameFor($slug) === '' ) {
+            return '';
+        }
+        return $slug.'-'.(int) $contextId;
+    }
+
+    /**
+     * Mailinator address for this course's copy of the test student.
+     *
+     * @param int $contextId
+     * @param string $slug
+     * @return string
+     */
+    public static function emailFor($contextId, $slug) {
+        $local = self::inboxLocal($contextId, $slug);
+        if ( $local === '' ) {
+            return '';
+        }
+        return $local.'@mailinator.com';
+    }
+
+    /**
+     * Inbox link from $CFG->mailinator_template. {user} is the inbox name.
+     *
+     * @param int $contextId
+     * @param string $slug
+     * @return string
+     */
+    public static function inboxUrl($contextId, $slug) {
+        $local = self::inboxLocal($contextId, $slug);
+        if ( $local === '' ) {
+            return '';
+        }
+        $template = self::mailinatorTemplate();
+        if ( $template === '' || strpos($template, '{user}') === false ) {
+            return '';
+        }
+        return str_replace('{user}', rawurlencode($local), $template);
+    }
+
+    /**
+     * @return string
+     */
+    private static function mailinatorTemplate() {
+        global $CFG;
+        if ( ! is_object($CFG) || ! isset($CFG->mailinator_template) || ! is_string($CFG->mailinator_template) ) {
+            return '';
+        }
+        return trim($CFG->mailinator_template);
     }
 
     /**
@@ -245,15 +309,18 @@ body.tsugi-student-view::before {
      * One row per test student for the instructor page.
      *
      * @param int $contextId
-     * @return array<int, array{slug:string,name:string,user_id:int}>
+     * @return array<int, array{slug:string,name:string,email:string,inbox_url:string,user_id:int}>
      */
     public static function rows($contextId) {
         $out = array();
+        $contextId = (int) $contextId;
         foreach ( self::roster() as $slug => $name ) {
-            $user = self::findUser((int) $contextId, $slug);
+            $user = self::findUser($contextId, $slug);
             $out[] = array(
                 'slug' => $slug,
                 'name' => $name,
+                'email' => self::emailFor($contextId, $slug),
+                'inbox_url' => self::inboxUrl($contextId, $slug),
                 'user_id' => is_array($user) ? (int) $user['user_id'] : 0,
             );
         }
@@ -468,7 +535,7 @@ body.tsugi-student-view::before {
         }
 
         $userKey = self::userKey($contextId, $slug);
-        $email = $slug.'@student-view.test';
+        $email = self::emailFor($contextId, $slug);
         $user = self::findUser($contextId, $slug);
         if ( ! is_array($user) ) {
             $user = self::insertUser($keyId, $userKey, $name, $email);
