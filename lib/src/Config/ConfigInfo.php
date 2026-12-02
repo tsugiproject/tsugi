@@ -812,6 +812,15 @@ class ConfigInfo {
     public $lessons = false;
 
     /*
+     * Public inbox URL for a Student View test learner.
+     * {user} is the inbox name, such as nancy-drew-11565.
+     * An empty value or a template without {user} leaves the address as plain text.
+     *
+     * $CFG->mailinator_template = 'https://www.mailinator.com/v4/public/inboxes.jsp?to={user}';
+     */
+    public $mailinator_template = 'https://www.mailinator.com/v4/public/inboxes.jsp?to={user}';
+
+    /*
      * If we are going to use the Topics section, we need to create and
      * point to the topics.json file
      *

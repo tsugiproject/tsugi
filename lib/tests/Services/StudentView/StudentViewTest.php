@@ -76,6 +76,39 @@ class StudentViewTest extends \PHPUnit\Framework\TestCase
     {
         $this->assertSame('student-view:42:nancy-drew', StudentView::userKey(42, 'nancy-drew'));
         $this->assertNotSame(StudentView::userKey(42, 'nancy-drew'), StudentView::userKey(7, 'nancy-drew'));
+        $this->assertSame('nancy-drew-42@mailinator.com', StudentView::emailFor(42, 'nancy-drew'));
+        $this->assertSame(
+            'https://www.mailinator.com/v4/public/inboxes.jsp?to=nancy-drew-42',
+            StudentView::inboxUrl(42, 'nancy-drew')
+        );
+        $this->assertSame(
+            'https://www.mailinator.com/v4/public/inboxes.jsp?to=nancy-drew-11565',
+            StudentView::inboxUrl(11565, 'nancy-drew')
+        );
+        $this->assertSame('', StudentView::inboxUrl(42, 'test-student'));
+        $this->assertSame('sue-bruno-7@mailinator.com', StudentView::emailFor(7, 'sue-bruno'));
+        $this->assertSame('jane-ford-42@mailinator.com', StudentView::emailFor(42, 'jane-ford'));
+        $this->assertSame('scott-land-42@mailinator.com', StudentView::emailFor(42, 'scott-land'));
+        $this->assertSame('', StudentView::emailFor(42, 'test-student'));
+    }
+
+    public function testInboxUrlUsesMailinatorTemplate()
+    {
+        global $CFG;
+        $CFG->mailinator_template = 'https://inbox.example.test/go/{user}/view';
+        $this->assertSame(
+            'https://inbox.example.test/go/nancy-drew-11565/view',
+            StudentView::inboxUrl(11565, 'nancy-drew')
+        );
+        $CFG->mailinator_template = '  https://inbox.example.test/go/{user}  ';
+        $this->assertSame(
+            'https://inbox.example.test/go/sue-bruno-7',
+            StudentView::inboxUrl(7, 'sue-bruno')
+        );
+        $CFG->mailinator_template = 'https://inbox.example.test/plain';
+        $this->assertSame('', StudentView::inboxUrl(11565, 'nancy-drew'));
+        $CFG->mailinator_template = false;
+        $this->assertSame('', StudentView::inboxUrl(11565, 'nancy-drew'));
     }
 
     public function testSwitchAndRestoreRoundTrip()
@@ -101,7 +134,7 @@ class StudentViewTest extends \PHPUnit\Framework\TestCase
         $switched = StudentView::switchTo(array(
             'user_id' => 55,
             'user_key' => 'student-view:42:nancy-drew',
-            'email' => 'nancy-drew@student-view.test',
+            'email' => 'nancy-drew-42@mailinator.com',
             'name' => 'Nancy Drew',
             'membership_id' => 80,
             'context_id' => 42,
@@ -112,6 +145,7 @@ class StudentViewTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('Nancy Drew', StudentView::activeName());
         $this->assertSame(55, $_SESSION['id']);
         $this->assertSame('Nancy Drew', $_SESSION['displayname']);
+        $this->assertSame('nancy-drew-42@mailinator.com', $_SESSION['email']);
         $avatar = rawurldecode($_SESSION['avatar']);
         $this->assertStringStartsWith('data:image/svg+xml,', $_SESSION['avatar']);
         $this->assertStringContainsString('ND', $avatar);
@@ -133,7 +167,7 @@ class StudentViewTest extends \PHPUnit\Framework\TestCase
         $again = StudentView::switchTo(array(
             'user_id' => 56,
             'user_key' => 'student-view:42:sue-bruno',
-            'email' => 'sue-bruno@student-view.test',
+            'email' => 'sue-bruno-42@mailinator.com',
             'name' => 'Sue Bruno',
             'membership_id' => 81,
             'context_id' => 42,
