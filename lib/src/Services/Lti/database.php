@@ -27,6 +27,7 @@ $DATABASE_UNINSTALL = array(
 "drop table if exists {$CFG->dbprefix}lti_context_plus_log",
 "drop table if exists {$CFG->dbprefix}lti_result",
 "drop table if exists {$CFG->dbprefix}lti_service",
+"drop table if exists {$CFG->dbprefix}lti_mcp_token",
 "drop table if exists {$CFG->dbprefix}lti_mcp_access",
 "drop table if exists {$CFG->dbprefix}lti_membership",
 "drop table if exists {$CFG->dbprefix}lti_link",
@@ -861,6 +862,20 @@ array( "{$CFG->dbprefix}lti_membership",
 
     CONSTRAINT `{$CFG->dbprefix}lti_membership_const_1` UNIQUE(context_id, user_id),
     CONSTRAINT `{$CFG->dbprefix}lti_membership_const_pk` PRIMARY KEY (membership_id)
+) ENGINE = InnoDB DEFAULT CHARSET=utf8"),
+
+// The current MCP bearer token for one user. One row. Generate replaces it.
+// Delete removes the row. A copied JWT keeps working until it expires.
+array( "{$CFG->dbprefix}lti_mcp_token",
+"create table {$CFG->dbprefix}lti_mcp_token (
+    mcp_token_id        INTEGER NOT NULL AUTO_INCREMENT,
+    user_id             INTEGER NOT NULL,
+    token               TEXT NOT NULL,
+    expires_at          BIGINT NOT NULL,
+    created_at          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT `{$CFG->dbprefix}lti_mcp_token_const_pk` PRIMARY KEY (mcp_token_id),
+    CONSTRAINT `{$CFG->dbprefix}lti_mcp_token_const_1` UNIQUE (user_id)
 ) ENGINE = InnoDB DEFAULT CHARSET=utf8"),
 
 // Courses a student has explicitly shared with MCP.

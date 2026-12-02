@@ -407,8 +407,223 @@ final class McpTest extends ApiTestCase
         $launch = ApiFixtures::storeLaunch($this, 'mcp', ['identity' => 'instructor']);
         $this->assertStringContainsString('Instructors do not create tokens here.', $launch['html']);
         $this->assertStringNotContainsString('name="issue"', $launch['html']);
+        $this->assertStringNotContainsString('name="show"', $launch['html']);
+        $this->assertStringNotContainsString('name="acknowledge"', $launch['html']);
         $this->assertStringNotContainsString('name="save_share"', $launch['html']);
+        $this->assertStringNotContainsString('name="share"', $launch['html']);
+        $this->assertStringNotContainsString('name="unshare"', $launch['html']);
+        $this->assertStringNotContainsString('name="delete"', $launch['html']);
         $this->assertStringNotContainsString('id="mcp-token"', $launch['html']);
+    }
+
+    public function testIssueRequiresTypedAcknowledgement(): void
+    {
+        $launch = ApiFixtures::storeLaunch($this, 'mcp', ['identity' => 'learner1']);
+        $launch['html'] = $this->withoutStoredToken($launch);
+        $this->assertStringContainsString('This token is a password for your account across all of your courses.', $launch['html']);
+        $this->assertStringNotContainsString('name="share"', $launch['html']);
+        $this->assertStringNotContainsString('type="checkbox"', $launch['html']);
+        if ( strpos($launch['html'], 'name="unshare"') === false ) {
+            $this->assertStringContainsString('Generate a token before you can share this course.', $launch['html']);
+        }
+        $this->assertStringNotContainsString('name="save_share"', $launch['html']);
+        $this->assertStringNotContainsString('name="delete"', $launch['html']);
+        $this->assertStringContainsString('Anyone who has it can read the courses you share, as you, until it expires.', $launch['html']);
+        $this->assertStringContainsString('id="mcp-acknowledge"', $launch['html']);
+        $this->assertStringContainsString('Generate token', $launch['html']);
+        $this->assertStringNotContainsString('name="show"', $launch['html']);
+        $this->assertStringNotContainsString('id="mcp-token"', $launch['html']);
+
+        $action = '';
+        if ( preg_match('/<form method="post" action="([^"]+)"/', $launch['html'], $match) ) {
+            $action = html_entity_decode($match[1], ENT_QUOTES, 'UTF-8');
+        }
+        $csrf = $this->csrfToken($launch['html']);
+        $this->assertNotSame('', $action);
+        $this->assertNotSame('', $csrf);
+
+        $refused = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'share' => '1',
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($refused->body, 'share without a token');
+        $this->assertStringContainsString('Generate a token before you can share this course.', $refused->body);
+        $this->assertStringNotContainsString('name="share"', $refused->body);
+        $this->assertStringNotContainsString('id="mcp-token"', $refused->body);
+
+        $missing = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'issue' => '1',
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($missing->body, 'issue without acknowledgement');
+        $this->assertStringContainsString('Type the acknowledgement exactly. A token was not created.', $missing->body);
+        $this->assertStringNotContainsString('id="mcp-token"', $missing->body);
+
+        $wrong = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'issue' => '1',
+                'acknowledge' => 'i will protect this token',
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($wrong->body, 'issue with wrong acknowledgement');
+        $this->assertStringContainsString('Type the acknowledgement exactly. A token was not created.', $wrong->body);
+        $this->assertStringNotContainsString('id="mcp-token"', $wrong->body);
+    }
+
+    public function testShowDisplaysStoredTokenAndGenerateReplacesIt(): void
+    {
+        $launch = ApiFixtures::storeLaunch($this, 'mcp', ['identity' => 'learner1']);
+        $launch['html'] = $this->withoutStoredToken($launch);
+        $action = '';
+        $phrase = '';
+        if ( preg_match('/<form method="post" action="([^"]+)"/', $launch['html'], $match) ) {
+            $action = html_entity_decode($match[1], ENT_QUOTES, 'UTF-8');
+        }
+        if ( preg_match('/id="mcp-acknowledge-phrase"[^>]*>([^<]*)</', $launch['html'], $match) ) {
+            $phrase = html_entity_decode(trim($match[1]), ENT_QUOTES, 'UTF-8');
+        }
+        $csrf = $this->csrfToken($launch['html']);
+        $this->assertNotSame('', $action);
+        $this->assertSame('I will protect this token', $phrase);
+
+        $created = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'issue' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($created->body, 'first token');
+        $this->assertStringContainsString('Token created. It expires in seven days.', $created->body);
+        $this->assertStringNotContainsString('id="mcp-token"', $created->body);
+
+        $shown = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'show' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($shown->body, 'show token');
+        $this->assertStringContainsString('This is your token. Copy it now.', $shown->body);
+        $first = $this->tokenOnPage($shown->body);
+        $fresh = ApiFixtures::storeLaunch($this, 'mcp', ['identity' => 'learner1']);
+        $this->assertStringContainsString('name="show"', $fresh['html']);
+        $this->assertStringNotContainsString('id="mcp-token"', $fresh['html']);
+        $this->assertStringNotContainsString($first, $fresh['html']);
+
+        $hidden = $launch['http']->request('GET', $action);
+        $this->assertPageHasNoPhpError($hidden->body, 'reload hides token');
+        $this->assertStringNotContainsString('id="mcp-token"', $hidden->body);
+        $this->assertStringNotContainsString($first, $hidden->body);
+        $this->assertStringContainsString('name="show"', $hidden->body);
+        $this->assertStringContainsString('Generate new token', $hidden->body);
+
+        $blocked = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'show' => '1',
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($blocked->body, 'show without acknowledgement');
+        $this->assertStringContainsString('Type the acknowledgement exactly. The token was not shown.', $blocked->body);
+        $this->assertStringNotContainsString('id="mcp-token"', $blocked->body);
+        $this->assertStringNotContainsString($first, $blocked->body);
+
+        $again = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'show' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($again->body, 'show token again');
+        $this->assertSame($first, $this->tokenOnPage($again->body));
+
+        $replaced = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'issue' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($replaced->body, 'replace token');
+        $this->assertStringContainsString('New token created. It expires in seven days.', $replaced->body);
+        $this->assertStringNotContainsString('id="mcp-token"', $replaced->body);
+        $this->assertStringNotContainsString($first, $replaced->body);
+
+        $shownNew = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'show' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($shownNew->body, 'show replaced token');
+        $second = $this->tokenOnPage($shownNew->body);
+        $this->assertNotSame($first, $second);
+
+        $stillFirst = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $first);
+        $this->assertFalse($stillFirst['result']['isError'] ?? true);
+        $nowSecond = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $second);
+        $this->assertFalse($nowSecond['result']['isError'] ?? true);
+
+        $deleted = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'delete' => '1',
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($deleted->body, 'delete token');
+        $this->assertStringContainsString('The stored token was deleted.', $deleted->body);
+        $this->assertStringNotContainsString('id="mcp-token"', $deleted->body);
+        $this->assertStringNotContainsString('name="show"', $deleted->body);
+        $this->assertStringNotContainsString('name="delete"', $deleted->body);
+        $this->assertStringContainsString('>Generate token<', $deleted->body);
+        $afterDelete = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $second);
+        $this->assertFalse($afterDelete['result']['isError'] ?? true);
+    }
+
+    /**
+     * @param array{http: mixed, html: string} $launch
+     */
+    private function withoutStoredToken(array $launch): string
+    {
+        if ( strpos($launch['html'], 'name="delete"') === false ) {
+            return $launch['html'];
+        }
+        $action = '';
+        $csrf = '';
+        if ( preg_match('/<form method="post" action="([^"]+)"/', $launch['html'], $match) ) {
+            $action = html_entity_decode($match[1], ENT_QUOTES, 'UTF-8');
+        }
+        if ( preg_match('/name="CSRF_TOKEN" value="([^"]+)"/', $launch['html'], $match) ) {
+            $csrf = $match[1];
+        }
+        $this->assertNotSame('', $action);
+        $this->assertNotSame('', $csrf);
+        $deleted = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'delete' => '1',
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($deleted->body, 'clear stored token');
+        $this->assertStringNotContainsString('name="show"', $deleted->body);
+        return $deleted->body;
+    }
+
+    private function tokenOnPage(string $html): string
+    {
+        if ( ! preg_match('/id="mcp-token"[^>]*>\s*([^<]+)\s*<\/textarea>/', $html, $match) ) {
+            $this->fail('Token was not shown.');
+        }
+        return trim($match[1]);
     }
 
     /**
@@ -465,22 +680,29 @@ final class McpTest extends ApiTestCase
         ]);
         $this->assertStringContainsString($title, $launch['html'], $launch['html']);
         $this->assertStringContainsString('name="issue"', $launch['html']);
+        $this->assertStringContainsString('name="acknowledge"', $launch['html']);
 
         $action = '';
         $csrf = '';
+        $phrase = '';
         if ( preg_match('/<form method="post" action="([^"]+)"/', $launch['html'], $match) ) {
             $action = html_entity_decode($match[1], ENT_QUOTES, 'UTF-8');
         }
         if ( preg_match('/name="CSRF_TOKEN" value="([^"]+)"/', $launch['html'], $match) ) {
             $csrf = $match[1];
         }
+        if ( preg_match('/id="mcp-acknowledge-phrase"[^>]*>([^<]*)</', $launch['html'], $match) ) {
+            $phrase = html_entity_decode(trim($match[1]), ENT_QUOTES, 'UTF-8');
+        }
         $this->assertNotSame('', $action);
         $this->assertNotSame('', $csrf);
+        $this->assertSame('I will protect this token', $phrase);
 
         $issued = $launch['http']->request('POST', $action, [
             'form' => [
                 'CSRF_TOKEN' => $csrf,
                 'issue' => '1',
+                'acknowledge' => $phrase,
                 'user_id' => '1',
                 'context_id' => '2',
                 'key_id' => '3',
@@ -488,8 +710,18 @@ final class McpTest extends ApiTestCase
         ]);
         $this->assertPageHasNoPhpError($issued->body, 'issue token');
         $this->assertStringNotContainsString('could not be issued', $issued->body, $issued->excerpt());
-        if ( ! preg_match('/id="mcp-token"[^>]*>\s*([^<]+)\s*<\/textarea>/', $issued->body, $match) ) {
-            $this->fail('Token was not shown. ' . $issued->excerpt());
+        $this->assertStringNotContainsString('id="mcp-token"', $issued->body);
+
+        $shown = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'show' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($shown->body, 'show token');
+        if ( ! preg_match('/id="mcp-token"[^>]*>\s*([^<]+)\s*<\/textarea>/', $shown->body, $match) ) {
+            $this->fail('Token was not shown. ' . $shown->excerpt());
         }
         $token = trim($match[1]);
         $who = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $token);
@@ -501,7 +733,7 @@ final class McpTest extends ApiTestCase
             'who' => $structured,
             'http' => $launch['http'],
             'action' => $action,
-            'html' => $issued->body,
+            'html' => $shown->body,
         ];
     }
 
@@ -518,13 +750,21 @@ final class McpTest extends ApiTestCase
         $saved = $student['http']->request('POST', $student['action'], [
             'form' => [
                 'CSRF_TOKEN' => $csrf,
-                'save_share' => '1',
-                'share' => $on ? '1' : '0',
+                $on ? 'share' : 'unshare' => '1',
             ],
         ]);
         $this->assertPageHasNoPhpError($saved->body, 'share course');
         $needle = $on ? 'This course is shared with MCP.' : 'This course is no longer shared with MCP.';
         $this->assertStringContainsString($needle, $saved->body, $saved->excerpt());
+        if ( $on ) {
+            $this->assertStringContainsString('name="unshare"', $saved->body);
+            $this->assertStringContainsString('>Unshare<', $saved->body);
+            $this->assertStringNotContainsString('name="share"', $saved->body);
+        } else {
+            $this->assertStringContainsString('name="share"', $saved->body);
+            $this->assertStringContainsString('>Share<', $saved->body);
+            $this->assertStringNotContainsString('name="unshare"', $saved->body);
+        }
     }
 
     /**
