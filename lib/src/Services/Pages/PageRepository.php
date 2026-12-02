@@ -330,14 +330,14 @@ class PageRepository {
             '/<iframe\b([^>]*)>/i',
             function ($match) {
                 $attrs = $match[1];
-                if ( ! preg_match('/\bsrc\s*=\s*(["\'])([^"\']+)\1/i', $attrs, $src) ) {
+                if ( ! preg_match('/(?:^|\s)src\s*=\s*(["\'])([^"\']+)\1/i', $attrs, $src) ) {
                     return $match[0];
                 }
                 $url = html_entity_decode($src[2], ENT_QUOTES, 'UTF-8');
-                if ( ! preg_match('#(youtube(?:-nocookie)?\.com|vimeo\.com|dailymotion\.com)#i', $url) ) {
+                if ( ! self::isKnownVideoUrl($url) ) {
                     return $match[0];
                 }
-                if ( preg_match('/\b(title|aria-label)\s*=\s*(["\'])(.*?)\2/i', $attrs, $label) && trim($label[3]) !== '' ) {
+                if ( preg_match('/(?:^|\s)(title|aria-label)\s*=\s*(["\'])(.*?)\2/i', $attrs, $label) && trim($label[3]) !== '' ) {
                     return $match[0];
                 }
                 return '<iframe title="Embedded video"' . $attrs . '>';
@@ -345,6 +345,25 @@ class PageRepository {
             $html
         );
         return is_string($titled) ? $titled : $html;
+    }
+
+    /**
+     * True when the URL host is YouTube, Vimeo, or Dailymotion.
+     * A query string that merely mentions the name does not count.
+     *
+     * @param string $url
+     * @return bool
+     */
+    private static function isKnownVideoUrl($url) {
+        $parts = parse_url($url);
+        if ( ! is_array($parts) || empty($parts['host']) ) {
+            return false;
+        }
+        $host = strtolower((string) $parts['host']);
+        return self::hostIs($host, 'youtube.com')
+            || self::hostIs($host, 'youtube-nocookie.com')
+            || self::hostIs($host, 'vimeo.com')
+            || self::hostIs($host, 'dailymotion.com');
     }
 
     /**

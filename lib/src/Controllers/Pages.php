@@ -1186,7 +1186,7 @@ class Pages extends Tool {
         <script>
         window.tsugiPagesA11y = <?= $config ?>;
         </script>
-        <script src="<?= htmlspecialchars($base . 'tsugi-pages-a11y.js?v=2026120101', ENT_QUOTES, 'UTF-8') ?>"></script>
+        <script src="<?= htmlspecialchars($base . 'tsugi-pages-a11y.js?v=2026120102', ENT_QUOTES, 'UTF-8') ?>"></script>
         <?php
     }
 }
