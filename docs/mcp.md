@@ -22,9 +22,9 @@ Seven tools are advertised. `pages`, `files`, `outline`, and `due_dates` are rea
 
 There are two doors onto the same page. An LTI launch, including the store Try It and a tool placed in Canvas, opens `tool/mcp`. A Google login or a Plus launch opens `/courses/{id}/mcp` for that course. `/mcp-token` forwards a logged-in course session to that course URL. Manifest courses and file-based `$CFG->lessons` courses use the same door. `/mcp` stays the protocol endpoint.
 
-The page shows the user and the course they are standing in. A button signs a token for that user. A checkbox, Share this course with MCP, writes or deletes a row in `lti_mcp_access`. Checking the box does not sign a new token. A token the student already has starts seeing that course on the next call. Unchecking deletes the row.
+The page shows the user and the course they are standing in. The current token is one row in `lti_mcp_token` for that user. The PHP session does not hold it. Share is shown only when that row exists and the course is not shared. It writes a row in `lti_mcp_access`. A share with no stored token is refused. Unshare is shown when the course is shared, including after the stored token is deleted, and it deletes that row. Neither button signs a token or asks for the acknowledgement. The token value is not on the page until the student types `I will protect this token` exactly and then presses Show token. Generate stores a new token in `lti_mcp_token` and does not display it. Show token displays the token stored for the account. A new launch of the same account still has Show token. Generate does not change the share row. Delete token removes the row and does not ask for the acknowledgement. A missing or different acknowledgement does not show or sign a token. Reloading the page hides the token again. A token already copied keeps working until it expires; this page does not revoke it. A token the student already has starts seeing a newly shared course on the next call.
 
-The token is the user. It does not name a course. An assistant can see a course only when that user has a row for it, still belongs to it, and the course still belongs to the same tenant as the token. Google login and an LTI login stay separate users, so they stay separate tokens. A Plus visit for the Google user signs the same kind of token as a Google login. A Plus visit for any other key signs an LTI token. A token that still carries a course id is rejected.
+The token is the user. It does not name a course. The student shares each course separately. An assistant can see a course only when that user has a row for it, still belongs to it, and the course still belongs to the same tenant as the token. Google login and an LTI login stay separate users, so they stay separate tokens. A Plus visit for the Google user signs the same kind of token as a Google login. A Plus visit for any other key signs an LTI token. A token that still carries a course id is rejected.
 
 The token is an HS256 JWT from [firebase/php-jwt](https://github.com/firebase/php-jwt), the library Tsugi already uses for OIDC state. The signing key is `$CFG->mcp_secret`. It is not `cookiesecret`. A missing secret, a secret shorter than 32 characters, a secret that starts with `warning:`, or a secret equal to `cookiesecret` is refused.
 
@@ -42,7 +42,7 @@ The signed claims are:
 | `iat`, `nbf`, `exp` | issued now, expires seven days later |
 | `scope` | `mcp:read` |
 
-The user id and tenant come from the session that opened the page, then are checked against `lti_user` and `lti_key`. Posted user, course, or tenant ids are ignored. The student must belong to the course they are standing in before a token is signed or a share row is written. Instructors do not get a token or a checkbox on this page.
+The user id and tenant come from the session that opened the page, then are checked against `lti_user` and `lti_key`. Posted user, course, or tenant ids are ignored. The student must belong to the course they are standing in before a token is signed or a share row is written. Instructors do not get a token or a share button on this page.
 
 On every authenticated call the server checks the signature, the `HS256` algorithm, issuer, audience, scope, and expiration, then loads that user again. `dep` must still match the key. A Google token must belong to the `google.com` key. An LTI token must not. A token with a `ctx` claim is rejected. Anything that fails leaves the request anonymous. It does not fall back to another user or to a PHP session.
 
@@ -112,7 +112,7 @@ export TSUGI_MCP_TOKEN='paste-the-token-here'
 
 The URL is `$CFG->wwwroot` with `/mcp` on the end. Reload MCP servers, then ask who you are and which courses you have shared. The agent should call `whoami` and `courses`. A question about a course's modules, lessons, content area, table of contents, manifest, topics, or outline should call `outline` once. Pages, files, and due dates are different: `pages`, `files`, and `due_dates`, each with that course's `context_id`.
 
-The token is a password for that user. It can see only the courses they have shared. Do not share it, commit it, or paste it into an AI conversation. A token created before this change, one that names a course, no longer works. Generate a new one and check the course.
+The token is a password for that user. It can see only the courses they have shared. Do not share it, commit it, or paste it into an AI conversation. A token created before this change, one that names a course, no longer works. Generate a new one and share the course.
 
 ## Later: grants, revoke, and renewal
 
