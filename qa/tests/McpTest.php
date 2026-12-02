@@ -572,7 +572,8 @@ final class McpTest extends ApiTestCase
         $this->assertNotSame($first, $second);
 
         $stillFirst = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $first);
-        $this->assertFalse($stillFirst['result']['isError'] ?? true);
+        $this->assertTrue($stillFirst['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $stillFirst['result']['content'][0]['text'] ?? null);
         $nowSecond = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $second);
         $this->assertFalse($nowSecond['result']['isError'] ?? true);
 
@@ -589,7 +590,133 @@ final class McpTest extends ApiTestCase
         $this->assertStringNotContainsString('name="delete"', $deleted->body);
         $this->assertStringContainsString('>Generate token<', $deleted->body);
         $afterDelete = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $second);
-        $this->assertFalse($afterDelete['result']['isError'] ?? true);
+        $this->assertTrue($afterDelete['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $afterDelete['result']['content'][0]['text'] ?? null);
+    }
+
+    public function testExpiredTokenIsClearedAndThePageNamesTheDate(): void
+    {
+        $launch = ApiFixtures::storeLaunch($this, 'mcp', ['identity' => 'learner1']);
+        $launch['html'] = $this->withoutStoredToken($launch);
+        $action = '';
+        $phrase = '';
+        if ( preg_match('/<form method="post" action="([^"]+)"/', $launch['html'], $match) ) {
+            $action = html_entity_decode($match[1], ENT_QUOTES, 'UTF-8');
+        }
+        if ( preg_match('/id="mcp-acknowledge-phrase"[^>]*>([^<]*)</', $launch['html'], $match) ) {
+            $phrase = html_entity_decode(trim($match[1]), ENT_QUOTES, 'UTF-8');
+        }
+        $csrf = $this->csrfToken($launch['html']);
+        $this->assertNotSame('', $action);
+        $this->assertSame('I will protect this token', $phrase);
+
+        $created = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'issue' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($created->body, 'issue before expiry');
+        $shown = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'show' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($shown->body, 'show before expiry');
+        $token = $this->tokenOnPage($shown->body);
+        $who = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $token);
+        $this->assertFalse($who['result']['isError'] ?? true);
+        $claims = $this->claims($token);
+        $planted = $this->plantExpiredToken(
+            (int) $claims['uid'],
+            (string) $claims['idt'],
+            (int) $claims['kid'],
+            (string) ($claims['dep'] ?? '')
+        );
+
+        $dead = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $planted['token']);
+        $this->assertTrue($dead['result']['isError'] ?? false);
+        $this->assertSame('Authentication required.', $dead['result']['content'][0]['text'] ?? null);
+
+        $page = $launch['http']->request('GET', $action);
+        $this->assertPageHasNoPhpError($page->body, 'expired token page');
+        $this->assertStringContainsString('id="mcp-expired"', $page->body);
+        $this->assertStringContainsString(
+            'Your MCP token expired on ' . $planted['date'] . '. It has stopped working. Generate a new token and put it into your MCP client.',
+            $page->body
+        );
+        $this->assertStringNotContainsString('name="show"', $page->body);
+        $this->assertStringNotContainsString($planted['token'], $page->body);
+
+        $again = $launch['http']->request('GET', $action);
+        $this->assertStringContainsString('id="mcp-expired"', $again->body);
+        $stillDead = $this->mcp('tools/call', ['name' => 'whoami', 'arguments' => []], $planted['token']);
+        $this->assertSame('Authentication required.', $stillDead['result']['content'][0]['text'] ?? null);
+
+        $csrf = $this->csrfToken($again->body);
+        $replaced = $launch['http']->request('POST', $action, [
+            'form' => [
+                'CSRF_TOKEN' => $csrf,
+                'issue' => '1',
+                'acknowledge' => $phrase,
+            ],
+        ]);
+        $this->assertPageHasNoPhpError($replaced->body, 'generate after expiry');
+        $this->assertStringContainsString('Token created. It expires in seven days.', $replaced->body);
+        $this->assertStringNotContainsString('id="mcp-expired"', $replaced->body);
+    }
+
+    /**
+     * Replace this user's stored token with one that is already expired.
+     *
+     * Signed with the Docker QA secret and written through ApiFixtures::pdo(),
+     * the same database the Panther web container uses. The Docker app clock
+     * is UTC, so the date string is UTC too.
+     *
+     * @return array{date: string, token: string}
+     */
+    private function plantExpiredToken(int $userId, string $sessionType, int $keyId, string $deployment): array
+    {
+        global $CFG;
+        $saved = $CFG ?? null;
+        $wwwroot = getenv('TSUGI_WWWROOT');
+        if ( ! is_string($wwwroot) || $wwwroot === '' ) {
+            $wwwroot = 'http://localhost:8888/tsugi';
+        }
+        $CFG = new \Tsugi\Config\ConfigInfo(dirname(__DIR__, 2), rtrim($wwwroot, '/'));
+        $CFG->mcp_secret = ApiFixtures::dockerConfigValue('mcp_secret');
+        $CFG->cookiesecret = ApiFixtures::dockerConfigValue('cookiesecret');
+        try {
+            $now = time() - Token::TTL - 120;
+            $token = Token::issue($sessionType, $userId, $keyId, $deployment, $now);
+            $this->assertIsString($token);
+            $claims = Token::expiredClaims($token);
+            $this->assertIsArray($claims);
+            $expiresAt = (int) $claims['expires_at'];
+            $stmt = ApiFixtures::pdo()->prepare(
+                'INSERT INTO lti_mcp_token (user_id, token, expires_at)
+                 VALUES (:uid, :tok, :exp)
+                 ON DUPLICATE KEY UPDATE token = :tok2, expires_at = :exp2, created_at = CURRENT_TIMESTAMP'
+            );
+            $stmt->execute(array(
+                ':uid' => $userId,
+                ':tok' => $token,
+                ':exp' => $expiresAt,
+                ':tok2' => $token,
+                ':exp2' => $expiresAt,
+            ));
+        } finally {
+            $CFG = $saved;
+        }
+        $this->assertIsString($token);
+        $this->assertGreaterThan(0, $expiresAt);
+        return array(
+            'date' => gmdate('F j, Y', $expiresAt),
+            'token' => $token,
+        );
     }
 
     /**

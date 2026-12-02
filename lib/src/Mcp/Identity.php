@@ -58,7 +58,7 @@ class Identity {
     /**
      * Establish the request identity from a bearer header.
      *
-     * A missing, expired, or altered token leaves the request anonymous.
+     * A missing, expired, altered, deleted, or replaced token leaves the request anonymous.
      * It does not fall back to a session or to any other user.
      */
     public static function authenticate(
@@ -73,6 +73,13 @@ class Identity {
         try {
             $claims = Token::verify($jwt);
             if ( $claims === null ) {
+                $expired = Token::expiredClaims($jwt);
+                if ( is_array($expired) ) {
+                    StoredToken::clearExpired($expired['user_id'], $jwt, $expired['expires_at']);
+                }
+                return;
+            }
+            if ( ! StoredToken::accepts($claims['user_id'], $jwt) ) {
                 return;
             }
             self::$current = self::loadUser(
