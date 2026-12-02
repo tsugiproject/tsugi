@@ -1,6 +1,6 @@
 <?php
 
-require_once "src/Services/Pages/PageRepository.php";
+require_once __DIR__ . '/../../../src/Services/Pages/PageRepository.php';
 
 use Tsugi\Services\Pages\PageRepository;
 
@@ -34,6 +34,23 @@ class PageRepositoryMediaTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('youtube.com/embed/dQw4w9WgXcQ', $html);
         $this->assertStringContainsString('title="Embedded video"', $html);
         $this->assertStringNotContainsString('<oembed', $html);
+    }
+
+    public function testEmptyAriaLabelDoesNotHideARealTitle()
+    {
+        $html = PageRepository::renderEmbeddedMedia(
+            '<iframe src="https://www.youtube.com/embed/abcdef" aria-label="" title="Lecture introduction"></iframe>'
+        );
+        $this->assertStringContainsString('title="Lecture introduction"', $html);
+        $this->assertStringNotContainsString('Embedded video', $html);
+    }
+
+    public function testBlankAriaLabelStillGetsATitle()
+    {
+        $html = PageRepository::renderEmbeddedMedia(
+            '<iframe src="https://www.youtube.com/embed/abcdef" aria-label=""></iframe>'
+        );
+        $this->assertStringContainsString('title="Embedded video"', $html);
     }
 
     public function testExistingTitleIsLeftAlone()

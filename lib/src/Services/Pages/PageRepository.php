@@ -337,7 +337,7 @@ class PageRepository {
                 if ( ! self::isKnownVideoUrl($url) ) {
                     return $match[0];
                 }
-                if ( preg_match('/(?:^|\s)(title|aria-label)\s*=\s*(["\'])(.*?)\2/i', $attrs, $label) && trim($label[3]) !== '' ) {
+                if ( self::iframeHasAccessibleName($attrs) ) {
                     return $match[0];
                 }
                 return '<iframe title="Embedded video"' . $attrs . '>';
@@ -345,6 +345,23 @@ class PageRepository {
             $html
         );
         return is_string($titled) ? $titled : $html;
+    }
+
+    /**
+     * True when title or aria-label is present and not blank.
+     * An empty aria-label does not hide a later title.
+     *
+     * @param string $attrs
+     * @return bool
+     */
+    private static function iframeHasAccessibleName($attrs) {
+        foreach ( array('title', 'aria-label') as $name ) {
+            $pattern = '/(?:^|\s)' . preg_quote($name, '/') . '\s*=\s*(["\'])(.*?)\1/i';
+            if ( preg_match($pattern, $attrs, $label) && trim($label[2]) !== '' ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
