@@ -65,15 +65,27 @@ function visiturl_ensure_grade_default() {
 
 /**
  * Seconds that must elapse after they visit the URL before "I watched this" is accepted.
+ * Students wait until the 2x mark, half the estimated length.
  * Instructors always wait one minute so they can try the flow without the student delay.
  */
 function visiturl_unlock_seconds($minutes) {
     global $USER;
     if ( $minutes <= 0 ) return 0;
+    $half = (int) ceil($minutes * 60.0 / 2.0);
     if ( isset($USER) && $USER->instructor ) {
         return 60;
     }
-    return (int) ceil($minutes * 60.0 / 3.0);
+    return $half;
+}
+
+/**
+ * Seconds from the visit until the 2x mark: half the estimated length.
+ * The progress bar runs to this mark, enables the button, then runs the other half.
+ */
+function visiturl_half_seconds($minutes) {
+    if ( $minutes <= 0 ) return 0;
+    $half = (int) ceil($minutes * 60.0 / 2.0);
+    return $half > 0 ? $half : 1;
 }
 
 /**
