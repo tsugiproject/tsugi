@@ -45,11 +45,6 @@ if ( isset($_POST['watched']) ) {
         header('Location: '.addSession('index.php'));
         return;
     }
-    if ( ! visiturl_watch_unlocked($url) ) {
-        $_SESSION['error'] = __('Please come back after you have finished watching.');
-        header('Location: '.addSession('index.php'));
-        return;
-    }
     visiturl_mark_watched($url);
     visiturl_send_grade();
     $_SESSION['success'] = __('Thanks for watching.');
@@ -84,12 +79,10 @@ $visited = $timer
     : (visiturl_valid_url($url) && visiturl_has_visit($url));
 $started_at = 0;
 $half_seconds = 0;
-$unlock_seconds = 0;
 $unlock_at = 0;
 $watch_ready = false;
 if ( $timer && visiturl_valid_url($url) && ! $already ) {
     $half_seconds = visiturl_half_seconds(visiturl_minutes());
-    $unlock_seconds = (int) visiturl_unlock_seconds(visiturl_minutes());
     $started_at = visiturl_watch_started_at($url);
     $unlock_at = visiturl_unlock_at($url);
     $two_x_at = $started_at > 0 ? $started_at + $half_seconds : 0;
@@ -376,13 +369,11 @@ function tsugiCloseLinkModal(id) {
     }
     if ( $timer && ! $already ) {
         $half_seconds_js = json_encode($half_seconds);
-        $unlock_seconds_js = json_encode($unlock_seconds);
         $start_msg_js = json_encode($start_msg);
 ?>
 <script>
 (function () {
     var halfSeconds = <?= $half_seconds_js ?>;
-    var unlockSeconds = <?= $unlock_seconds_js ?>;
     var startMsg = <?= $start_msg_js ?>;
     var progress = document.getElementById('visiturl-progress');
     if ( progress && progress.parentNode !== document.body ) {
@@ -459,20 +450,19 @@ function tsugiCloseLinkModal(id) {
             visiturlButtonTimerId = null;
         }
     }
-    // The button turns on at the 2x mark. If the server unlock is later, wait for that too.
+    // The button turns on at the 2x mark. The server accepts an earlier press.
     function visiturlArmButton(clockStartMs) {
         if ( visiturlButtonTimerId ) {
             window.clearTimeout(visiturlButtonTimerId);
             visiturlButtonTimerId = null;
         }
-        var twoXAt = clockStartMs + halfSeconds * 1000;
-        var serverAt = clockStartMs + unlockSeconds * 1000;
-        var readyAt = twoXAt > serverAt ? twoXAt : serverAt;
+        var readyAt = clockStartMs + halfSeconds * 1000;
         var wait = readyAt - Date.now();
         if ( wait <= 0 ) {
             visiturlEnableWatched();
             return;
         }
+        visiturlDisableIfEnabled();
         console.log('I watched this button waits ' + Math.round(wait / 1000) + 's.');
         visiturlButtonTimerId = window.setTimeout(function () {
             visiturlButtonTimerId = null;
@@ -514,7 +504,7 @@ function tsugiCloseLinkModal(id) {
             visiturlArmButton(visiturlClockStartMs);
             console.log('Watch timer second half started. ' + halfSeconds + 's.');
             visiturlSetProgress(0);
-            visiturlBeginPhase(2, Date.now(), halfSeconds * 1000);
+            visiturlBeginPhase(2, visiturlClockStartMs + halfSeconds * 1000, halfSeconds * 1000);
             return;
         }
         console.log('Watch timer second half finished.');
