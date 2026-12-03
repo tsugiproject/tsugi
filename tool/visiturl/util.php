@@ -64,16 +64,27 @@ function visiturl_ensure_grade_default() {
 }
 
 /**
- * Seconds that must elapse after they visit the URL before "I watched this" is accepted.
- * Instructors always wait one minute so they can try the flow without the student delay.
+ * Logged unlock time after a visit. Students use half the estimated length.
+ * Instructors use one minute. Submitting "I watched this" does not wait for this.
  */
 function visiturl_unlock_seconds($minutes) {
     global $USER;
     if ( $minutes <= 0 ) return 0;
+    $half = (int) ceil($minutes * 60.0 / 2.0);
     if ( isset($USER) && $USER->instructor ) {
         return 60;
     }
-    return (int) ceil($minutes * 60.0 / 3.0);
+    return $half;
+}
+
+/**
+ * Seconds from the visit until the 2x mark: half the estimated length.
+ * The progress bar runs to this mark, enables the button, then runs the other half.
+ */
+function visiturl_half_seconds($minutes) {
+    if ( $minutes <= 0 ) return 0;
+    $half = (int) ceil($minutes * 60.0 / 2.0);
+    return $half > 0 ? $half : 1;
 }
 
 /**
@@ -173,22 +184,14 @@ function visiturl_watch_started_at($url) {
 }
 
 /**
- * Unix time when the watched button may be accepted, or 0 if the clock has not started.
+ * Unix time of the logged unlock, or 0 if the clock has not started.
+ * The watched submit does not wait for this time.
  */
 function visiturl_unlock_at($url) {
     $minutes = visiturl_minutes();
     $started = visiturl_watch_started_at($url);
     if ( $minutes <= 0 || $started <= 0 ) return 0;
     return $started + visiturl_unlock_seconds($minutes);
-}
-
-/**
- * True when they have visited and enough time has passed to accept "I watched this".
- */
-function visiturl_watch_unlocked($url) {
-    $unlock = visiturl_unlock_at($url);
-    if ( $unlock <= 0 ) return false;
-    return time() >= $unlock;
 }
 
 /**

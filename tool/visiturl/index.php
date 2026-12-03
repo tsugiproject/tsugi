@@ -45,11 +45,6 @@ if ( isset($_POST['watched']) ) {
         header('Location: '.addSession('index.php'));
         return;
     }
-    if ( ! visiturl_watch_unlocked($url) ) {
-        $_SESSION['error'] = __('Please come back after you have finished watching.');
-        header('Location: '.addSession('index.php'));
-        return;
-    }
     visiturl_mark_watched($url);
     visiturl_send_grade();
     $_SESSION['success'] = __('Thanks for watching.');
@@ -82,11 +77,16 @@ if ( $timer && visiturl_valid_url($url) && ! $already ) {
 $visited = $timer
     ? (visiturl_valid_url($url) && visiturl_has_session_visit($url))
     : (visiturl_valid_url($url) && visiturl_has_visit($url));
+$started_at = 0;
+$half_seconds = 0;
 $unlock_at = 0;
 $watch_ready = false;
 if ( $timer && visiturl_valid_url($url) && ! $already ) {
+    $half_seconds = visiturl_half_seconds(visiturl_minutes());
+    $started_at = visiturl_watch_started_at($url);
     $unlock_at = visiturl_unlock_at($url);
-    $watch_ready = $visited && visiturl_watch_unlocked($url);
+    $two_x_at = $started_at > 0 ? $started_at + $half_seconds : 0;
+    $watch_ready = $visited && $two_x_at > 0 && time() >= $two_x_at;
 }
 
 $menu = false;
@@ -135,6 +135,11 @@ if ( ! visiturl_valid_url($url) ) {
 }
 
 echo('<div style="clear:both;">'."\n");
+if ( $timer && ! $already ) {
+    echo('<div id="visiturl-progress" aria-hidden="true" style="position:fixed;top:0;left:0;width:100%;height:2px;z-index:2147483000;pointer-events:none;">');
+    echo('<div id="visiturl-progress-bar" style="height:2px;width:0%;background:#0b6bcb;"></div>');
+    echo("</div>\n");
+}
 echo('<h3>'.htmlentities($title)."</h3>\n");
 
 if ( is_string($instructions) && strlen(trim($instructions)) > 0 ) {
@@ -156,11 +161,11 @@ if ( $already ) {
 $wait_minutes = 0;
 if ( $timer && ! $already ) {
     $minutes = visiturl_minutes();
-    $wait_minutes = (int) round(visiturl_unlock_seconds($minutes) / 60.0);
+    $wait_minutes = (int) round($half_seconds / 60.0);
     if ( $wait_minutes < 1 ) $wait_minutes = 1;
     echo('<p>');
     if ( $modal ) {
-        $watch_help = __('This is a %s video. Keep this window open while watching the video. Watch it in the window that opens, then close that window and press I watched this.');
+        $watch_help = __('This is a %s video. Keep this window open while watching the video. Watch it in the modal dialog that opens, then close that dialog and press I watched this.');
     } else {
         $watch_help = __('This is a %s video. Keep this window open while watching the video. Open the video in a new tab, then come back here and press I watched this.');
     }
@@ -190,10 +195,7 @@ if ( $modal ) {
 } else {
     echo('<a class="btn btn-primary" href="'.U::safe_href(addSession('go.php')).'"');
     echo(' target="_blank" rel="noopener noreferrer"');
-    $onclick = 'setTimeout(function(){ window.location.href='.$reload_js.'; }, 1500);';
-    if ( $start_msg !== '' ) {
-        $onclick = 'console.log('.htmlspecialchars(json_encode($start_msg), ENT_QUOTES).');'.$onclick;
-    }
+    $onclick = 'if(window.visiturlOnVisit)visiturlOnVisit();setTimeout(function(){ window.location.href='.$reload_js.'; }, 1500);';
     echo(' onclick="'.$onclick.'"');
     echo('>');
     echo(__('Visit URL'));
@@ -217,6 +219,8 @@ if ( $timer && ! $already ) {
         echo(' disabled="disabled" style="pointer-events:none;"');
     }
     echo(' data-unlock-at="'.htmlentities((string) $unlock_at).'"');
+    echo(' data-started-at="'.htmlentities((string) $started_at).'"');
+    echo(' data-half-seconds="'.htmlentities((string) $half_seconds).'"');
     echo(' data-visited="'.($visited ? '1' : '0').'"');
     echo(' data-minutes="'.htmlentities((string) $wait_minutes).'"');
     echo('>');
@@ -234,7 +238,7 @@ if ( $USER->instructor ) {
 
 echo("</div>\n");
 
-if ( $modal || ( $timer && ! $already && $visited ) ) {
+if ( $modal || ( $timer && ! $already ) ) {
     $OUTPUT->footerStart();
     if ( $modal ) {
         $start_js = json_encode($start_msg);
@@ -255,7 +259,7 @@ function visiturlSetBackgroundInert(overlay) {
     while (node.parentElement) {
         var parent = node.parentElement;
         Array.prototype.forEach.call(parent.children, function (kid) {
-            if (kid !== node && !kid.hasAttribute('inert')) {
+            if (kid !== node && kid.id !== 'visiturl-progress' && !kid.hasAttribute('inert')) {
                 kid.setAttribute('inert', '');
                 visiturlInertNodes.push(kid);
             }
@@ -320,9 +324,13 @@ function tsugiOpenLinkModal(id) {
     if (closeBtn) {
         closeBtn.focus();
     }
-    var startMsg = <?= $start_js ?>;
-    if (startMsg) {
-        console.log(startMsg);
+    if (window.visiturlOnVisit) {
+        visiturlOnVisit();
+    } else {
+        var startMsg = <?= $start_js ?>;
+        if (startMsg) {
+            console.log(startMsg);
+        }
     }
 }
 function tsugiCloseLinkModal(id) {
@@ -359,17 +367,50 @@ function tsugiCloseLinkModal(id) {
 </script>
 <?php
     }
-    if ( $timer && ! $already && $visited ) {
+    if ( $timer && ! $already ) {
+        $half_seconds_js = json_encode($half_seconds);
+        $start_msg_js = json_encode($start_msg);
 ?>
 <script>
 (function () {
-    var btn = document.getElementById('visiturl-watched');
-    if ( ! btn || btn.getAttribute('data-visited') !== '1' ) return;
-    var unlock = parseInt(btn.getAttribute('data-unlock-at'), 10);
-    if ( ! unlock ) return;
-    var minutes = parseInt(btn.getAttribute('data-minutes'), 10) || 0;
-    if ( minutes < 1 ) minutes = 1;
-    function enableWatched() {
+    var halfSeconds = <?= $half_seconds_js ?>;
+    var startMsg = <?= $start_msg_js ?>;
+    var progress = document.getElementById('visiturl-progress');
+    if ( progress && progress.parentNode !== document.body ) {
+        document.body.appendChild(progress);
+    }
+    var visiturlProgressTimer = null;
+    var visiturlFinishTimerId = null;
+    var visiturlPhase = 0;
+    var visiturlLoggedMarks = {};
+    var visiturlButtonTimerId = null;
+    function visiturlSetProgress(pct) {
+        var bar = document.getElementById('visiturl-progress-bar');
+        if ( ! bar ) return;
+        if ( pct < 0 ) pct = 0;
+        if ( pct > 100 ) pct = 100;
+        bar.style.width = pct + '%';
+    }
+    function visiturlSeedMarks(pct) {
+        [25, 50, 75].forEach(function (mark) {
+            if ( pct >= mark ) visiturlLoggedMarks[mark] = true;
+        });
+    }
+    function visiturlLogMark(pct, label) {
+        [25, 50, 75].forEach(function (mark) {
+            if ( pct >= mark && ! visiturlLoggedMarks[mark] ) {
+                visiturlLoggedMarks[mark] = true;
+                console.log('Watch timer ' + label + ' ' + mark + '% complete.');
+            }
+        });
+    }
+    function visiturlEnableWatched() {
+        var btn = document.getElementById('visiturl-watched');
+        if ( ! btn ) {
+            console.log('I watched this button not found.');
+            return;
+        }
+        var wasDisabled = btn.hasAttribute('disabled');
         btn.removeAttribute('disabled');
         btn.style.pointerEvents = 'auto';
         var wrap = document.getElementById('visiturl-watched-wrap');
@@ -377,18 +418,161 @@ function tsugiCloseLinkModal(id) {
             wrap.removeAttribute('title');
             wrap.style.cursor = '';
         }
+        if ( wasDisabled ) {
+            console.log('I watched this button enabled.');
+        } else {
+            console.log('I watched this button already enabled.');
+        }
     }
-    var wait = (unlock * 1000) - Date.now();
-    if ( wait <= 0 ) {
-        enableWatched();
-        console.log('Watch timer already expired; enabling I watched this.');
+    function visiturlDisableIfEnabled() {
+        var btn = document.getElementById('visiturl-watched');
+        if ( ! btn || btn.hasAttribute('disabled') ) return;
+        btn.setAttribute('disabled', 'disabled');
+        btn.style.pointerEvents = 'none';
+        var wrap = document.getElementById('visiturl-watched-wrap');
+        if ( wrap ) wrap.style.cursor = 'not-allowed';
+        console.log('I watched this button disabled. Timer restarted.');
+    }
+    function visiturlClearBar() {
+        if ( visiturlProgressTimer ) {
+            window.clearInterval(visiturlProgressTimer);
+            visiturlProgressTimer = null;
+        }
+        if ( visiturlFinishTimerId ) {
+            window.clearTimeout(visiturlFinishTimerId);
+            visiturlFinishTimerId = null;
+        }
+    }
+    function visiturlClearClocks() {
+        visiturlClearBar();
+        if ( visiturlButtonTimerId ) {
+            window.clearTimeout(visiturlButtonTimerId);
+            visiturlButtonTimerId = null;
+        }
+    }
+    // The button turns on at the 2x mark. The server accepts an earlier press.
+    function visiturlArmButton(clockStartMs) {
+        if ( visiturlButtonTimerId ) {
+            window.clearTimeout(visiturlButtonTimerId);
+            visiturlButtonTimerId = null;
+        }
+        var readyAt = clockStartMs + halfSeconds * 1000;
+        var wait = readyAt - Date.now();
+        if ( wait <= 0 ) {
+            visiturlEnableWatched();
+            return;
+        }
+        visiturlDisableIfEnabled();
+        console.log('I watched this button waits ' + Math.round(wait / 1000) + 's.');
+        visiturlButtonTimerId = window.setTimeout(function () {
+            visiturlButtonTimerId = null;
+            visiturlEnableWatched();
+        }, wait);
+    }
+    function visiturlBeginPhase(phase, startedMs, totalMs) {
+        visiturlClearBar();
+        visiturlPhase = phase;
+        visiturlLoggedMarks = {};
+        if ( !(totalMs > 0) ) totalMs = 1;
+        var label = phase === 1 ? 'first half' : 'second half';
+        function paint() {
+            if ( visiturlPhase !== phase ) return;
+            var pct = ((Date.now() - startedMs) / totalMs) * 100;
+            visiturlSetProgress(pct);
+            visiturlLogMark(pct, label);
+            if ( pct >= 100 ) visiturlPhaseComplete(phase);
+        }
+        var pctNow = ((Date.now() - startedMs) / totalMs) * 100;
+        visiturlSeedMarks(pctNow);
+        paint();
+        if ( visiturlPhase !== phase ) return;
+        visiturlProgressTimer = window.setInterval(paint, 100);
+        var remaining = totalMs - (Date.now() - startedMs);
+        if ( remaining < 0 ) remaining = 0;
+        console.log('Watch timer ' + label + ' finishes in ' + Math.round(remaining / 1000) + 's.');
+        visiturlFinishTimerId = window.setTimeout(function () {
+            visiturlPhaseComplete(phase);
+        }, remaining);
+    }
+    function visiturlPhaseComplete(phase) {
+        if ( visiturlPhase !== phase ) return;
+        visiturlPhase = 0;
+        visiturlClearBar();
+        visiturlSetProgress(100);
+        if ( phase === 1 ) {
+            console.log('Watch timer reached the 2x mark. First half finished.');
+            visiturlArmButton(visiturlClockStartMs);
+            console.log('Watch timer second half started. ' + halfSeconds + 's.');
+            visiturlSetProgress(0);
+            visiturlBeginPhase(2, visiturlClockStartMs + halfSeconds * 1000, halfSeconds * 1000);
+            return;
+        }
+        console.log('Watch timer second half finished.');
+        visiturlPhase = 3;
+    }
+    var visiturlClockStartMs = 0;
+    function visiturlStartFirstHalf(clockStartMs) {
+        visiturlClockStartMs = clockStartMs;
+        if ( !(halfSeconds > 0) ) {
+            console.log('Watch timer not started. Half is 0s.');
+            return;
+        }
+        console.log('Watch timer started. First half to the 2x mark: ' + halfSeconds + 's, then a second half of ' + halfSeconds + 's.');
+        visiturlBeginPhase(1, clockStartMs, halfSeconds * 1000);
+    }
+    window.visiturlOnVisit = function () {
+        visiturlClearClocks();
+        visiturlPhase = 0;
+        visiturlLoggedMarks = {};
+        if ( startMsg ) {
+            console.log(startMsg);
+        } else {
+            console.log('Visit URL pressed; watch timer restarted.');
+        }
+        visiturlDisableIfEnabled();
+        visiturlSetProgress(0);
+        visiturlStartFirstHalf(Date.now());
+    };
+    var btn = document.getElementById('visiturl-watched');
+    if ( ! btn ) {
+        console.log('Watch timer: I watched this button not found.');
         return;
     }
-    console.log('Visit URL pressed; ' + minutes + '-minute timer started.');
-    window.setTimeout(function () {
-        enableWatched();
-        console.log('Watch timer expired; enabling I watched this.');
-    }, wait);
+    if ( btn.getAttribute('data-visited') !== '1' ) {
+        console.log('Watch timer waiting for Visit URL. I watched this stays disabled.');
+        return;
+    }
+    var started = parseInt(btn.getAttribute('data-started-at'), 10);
+    var unlock = parseInt(btn.getAttribute('data-unlock-at'), 10);
+    if ( ! started ) {
+        console.log('Watch timer missing start. I watched this stays disabled.');
+        return;
+    }
+    if ( !(halfSeconds > 0) ) {
+        console.log('Watch timer missing the 2x mark. I watched this stays disabled.');
+        return;
+    }
+    visiturlClockStartMs = started * 1000;
+    var halfMs = halfSeconds * 1000;
+    var elapsed = Date.now() - visiturlClockStartMs;
+    console.log('Watch timer clock. Started at ' + started + ', unlock at ' + unlock + ', 2x mark ' + (started + halfSeconds) + ', client now ' + Math.round(Date.now() / 1000) + '.');
+    if ( elapsed >= halfMs * 2 ) {
+        visiturlSetProgress(100);
+        visiturlPhase = 3;
+        visiturlArmButton(visiturlClockStartMs);
+        console.log('Watch timer second half finished. Already complete on page load.');
+        return;
+    }
+    if ( elapsed >= halfMs ) {
+        console.log('Watch timer reached the 2x mark. Already passed on page load.');
+        visiturlArmButton(visiturlClockStartMs);
+        var into = elapsed - halfMs;
+        console.log('Watch timer second half resumed. ' + halfSeconds + 's total, ' + Math.max(0, Math.round((halfMs - into) / 1000)) + 's remaining, ' + Math.round(into / halfMs * 100) + '% complete.');
+        visiturlBeginPhase(2, visiturlClockStartMs + halfMs, halfMs);
+        return;
+    }
+    console.log('Watch timer first half resumed. ' + halfSeconds + 's total, ' + Math.round((halfMs - elapsed) / 1000) + 's remaining, ' + Math.round(elapsed / halfMs * 100) + '% complete.');
+    visiturlBeginPhase(1, visiturlClockStartMs, halfMs);
 })();
 </script>
 <?php
