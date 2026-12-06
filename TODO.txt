@@ -1,5 +1,13 @@
 Demo Script
 Passkeys for edmodo
+Docker setup for production
+Student theme choice.
+Improve the high contrast Black/White themes
+Live question tool
+Broader use of analytics / time on task work (i.e. from the youtube tools)
+Content marketplace - tips
+Switch to AGPL
+
 LTActivity - A software free way to build an LTI Activity
 I18N
 OAuth Based Login in addition to Google (i.e. github)
