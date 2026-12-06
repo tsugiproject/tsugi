@@ -99,15 +99,12 @@ class AdminService {
         return false;
     }
 
-    // One small APCu int per wwwroot (any IP). Session is only used if APCu is off.
-    public static function adminUnlockCacheKey() {
-        global $CFG;
-        return 'admin_unlock_'.md5((string) $CFG->wwwroot);
-    }
-
+    // One small APCu int. U::appCache* stores it as serverPrefix:admin_unlock,
+    // the same way Keyset stores serverPrefix:keyset_privkey.
+    // Session is only used if APCu is off.
     public static function adminUnlockCount() {
         if ( U::apcuAvailable() ) {
-            return (int) U::appCacheGet(self::adminUnlockCacheKey(), 0);
+            return (int) U::appCacheGet('admin_unlock', 0);
         }
         $until = $_SESSION['_admin_unlock_exp'] ?? 0;
         if ( ! is_int($until) || $until < time() ) {
@@ -125,7 +122,7 @@ class AdminService {
         $n = self::adminUnlockCount() + 1;
         $ttl = ($n >= 2) ? 300 : 600;
         if ( U::apcuAvailable() ) {
-            U::appCacheSet(self::adminUnlockCacheKey(), $n, $ttl);
+            U::appCacheSet('admin_unlock', $n, $ttl);
         } else {
             $_SESSION['_admin_unlock'] = $n;
             $_SESSION['_admin_unlock_exp'] = time() + $ttl;
@@ -135,7 +132,7 @@ class AdminService {
 
     public static function adminUnlockClearFails() {
         if ( U::apcuAvailable() ) {
-            U::appCacheDelete(self::adminUnlockCacheKey());
+            U::appCacheDelete('admin_unlock');
         }
         unset($_SESSION['_admin_unlock'], $_SESSION['_admin_unlock_exp']);
     }
