@@ -513,6 +513,44 @@ class LessonsControllerTest extends \PHPUnit\Framework\TestCase
         $this->assertStringNotContainsString('header_${moduleIndex}_${itemIndex}_collapsed', $html);
     }
 
+    public function testAuthorPageOffersACatalogPicker() {
+        $lessons_title = 'Course';
+        $lessons_file_escaped = 'manifest';
+        $lessons_json = '{"title":"Course","modules":[]}';
+        $export_url = '/export';
+        $export_v2_url = '/export-v2';
+        ob_start();
+        include dirname(__DIR__, 2).'/src/Controllers/templates/Lessons/author_interface.inc.php';
+        $html = ob_get_clean();
+        $this->assertStringContainsString('id="edit-catalog-open"', $html);
+        $this->assertStringContainsString('function openCatalogSearch()', $html);
+        $this->assertStringContainsString('function catalogSearchButtonHtml()', $html);
+        $this->assertStringContainsString('${catalogSearchButtonHtml()}', $html);
+        $this->assertStringContainsString('function applyCatalogPick(', $html);
+        $this->assertStringContainsString("action: 'catalog'", $html);
+        $this->assertStringContainsString('courseCatalogs', $html);
+        $this->assertStringContainsString('hrefEl.value = url', $html);
+        $this->assertStringContainsString('function openTargetFieldsHtml(', $html);
+        $this->assertStringContainsString('${openTargetFieldsHtml(item)}', $html);
+        $openFn = strpos($html, 'function openTargetFieldsHtml');
+        $openChunk = substr($html, $openFn, 1400);
+        $modalPos = strpos($openChunk, 'value="modal"');
+        $newPos = strpos($openChunk, 'value="_blank"');
+        $inlinePos = strpos($openChunk, 'value="embed"');
+        $samePos = strpos($openChunk, 'value="_self"');
+        $this->assertNotFalse($modalPos);
+        $this->assertNotFalse($newPos);
+        $this->assertNotFalse($inlinePos);
+        $this->assertNotFalse($samePos);
+        $this->assertLessThan($newPos, $modalPos);
+        $this->assertLessThan($inlinePos, $newPos);
+        $this->assertLessThan($samePos, $inlinePos);
+        $this->assertStringContainsString("item.target = 'modal'", $openChunk);
+        $this->assertStringContainsString('Embedded inline', $html);
+        $this->assertStringNotContainsString('id="edit-catalog-url"', $html);
+        $this->assertStringNotContainsString('item.catalog', $html);
+    }
+
     public function testHiddenOnlyModulesAreEmpty() {
         $json = json_encode(array(
             'title' => 'Hidden',
@@ -524,6 +562,69 @@ class LessonsControllerTest extends \PHPUnit\Framework\TestCase
         $this->assertTrue($lessons->isEmpty());
         $html = \Tsugi\Controllers\Lessons::render($lessons, true);
         $this->assertStringContainsString('There is no Lessons content.', $html);
+    }
+
+    public function testLessonSaveReadsCatalogsFromTheActiveManifest() {
+        global $CFG, $PDOX;
+        $hadPdo = isset($PDOX);
+        $savedPdo = $hadPdo ? $PDOX : null;
+        $savedSession = isset($_SESSION) && is_array($_SESSION) ? $_SESSION : array();
+        $CFG->dbprefix = 'test_';
+        $_SESSION = array(
+            'manifest_id' => 17,
+            'lti' => array('manifest_id' => 17),
+        );
+        $PDOX = new class {
+            public function rowDie($sql, $params) {
+                return array('manifest_id' => 99);
+            }
+        };
+        $active = json_encode(array(
+            'title' => 'Course',
+            'catalogs' => array(array(
+                'name' => 'New',
+                'url' => 'https://video.example/new/catalog.json',
+            )),
+        ));
+        $sessionCopy = json_encode(array(
+            'title' => 'Course',
+            'catalogs' => array(array(
+                'name' => 'Old',
+                'url' => 'https://video.example/old/catalog.json',
+            )),
+        ));
+        $cache = new class {
+            public $store = array();
+            public function isEnabled() {
+                return true;
+            }
+            public function get($key) {
+                return $this->store[$key] ?? null;
+            }
+        };
+        $cache->store[\Tsugi\Core\Manifest::cacheKey(99)] = $active;
+        $cache->store[\Tsugi\Core\Manifest::cacheKey(17)] = $sessionCopy;
+        \Tsugi\Core\Manifest::resetRequestCache();
+        \Tsugi\Core\Manifest::setMCache($cache);
+
+        try {
+            $this->assertSame(17, \Tsugi\Core\Manifest::activeId());
+            $this->assertSame(99, \Tsugi\Core\Manifest::idForContext(42));
+            $stored = new \ReflectionMethod(Lessons::class, 'storedCatalogs');
+            $this->assertSame(array(array(
+                'name' => 'New',
+                'url' => 'https://video.example/new/catalog.json',
+            )), $stored->invoke(null, 42));
+        } finally {
+            \Tsugi\Core\Manifest::resetRequestCache();
+            \Tsugi\Core\Manifest::setMCache(null);
+            $_SESSION = $savedSession;
+            if ( $hadPdo ) {
+                $PDOX = $savedPdo;
+            } else {
+                unset($PDOX);
+            }
+        }
     }
 
 }

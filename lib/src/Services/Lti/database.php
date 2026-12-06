@@ -1407,7 +1407,8 @@ array( "{$CFG->dbprefix}lti_content",
     -- How the launch opens. Sakai newpage is this column. New rows open in a new window.
     -- window: a new window.
     -- iframe: LTI document target iframe, shown as a modal. There is no modal value.
-    -- inline: embedded in the lesson page. A Tsugi extension, not an LTI document target.
+    -- embed: embedded in the lesson page. The screen calls this Embedded inline.
+    -- inline: the earlier stored word for that same placement. Still allowed.
     target              VARCHAR(32) NOT NULL DEFAULT 'window',
 
     -- Placement custom parameters. Not the registration message custom.
@@ -1443,7 +1444,7 @@ array( "{$CFG->dbprefix}lti_content",
     -- Upgrade adds this unique only after a scan finds no repeated (context_id, resource_link_id).
     CONSTRAINT `{$CFG->dbprefix}lti_content_const_resource_link_id` UNIQUE (context_id, resource_link_id),
     CONSTRAINT `{$CFG->dbprefix}lti_content_chk_1` CHECK (
-        target IN ('window', 'iframe', 'inline')
+        target IN ('window', 'iframe', 'embed', 'inline')
     ),
 
     INDEX `{$CFG->dbprefix}lti_content_indx_1` (context_id, key_id),
@@ -2774,6 +2775,29 @@ $DATABASE_UPGRADE = function($oldversion) {
             error_log("Upgrading: ".$sql);
             $q = $PDOX->queryReturnError($sql);
             if ( ! $q->success ) die("Unable to add {$content_context_fk}: ".$q->errorImplode."<br/>\n");
+        }
+
+        $content_target_chk = "{$p}lti_content_chk_1";
+        if ( $PDOX->metadata($content_table) !== false && $constraint_exists($content_table, $content_target_chk) ) {
+            $check_row = $PDOX->rowDie(
+                "SELECT CHECK_CLAUSE AS check_clause
+                 FROM information_schema.CHECK_CONSTRAINTS
+                 WHERE CONSTRAINT_SCHEMA = DATABASE()
+                   AND CONSTRAINT_NAME = :constraint_name",
+                array(':constraint_name' => $content_target_chk)
+            );
+            $check_clause = is_array($check_row)
+                ? (string) \Tsugi\Util\U::getIgnoreCase($check_row, 'check_clause', '')
+                : '';
+            // Add embed and keep inline. One ALTER so a rejected change leaves the old check in place.
+            if ( strpos($check_clause, 'embed') === false || strpos($check_clause, 'inline') === false ) {
+                $sql = "ALTER TABLE {$content_table} DROP CONSTRAINT `{$content_target_chk}`, "
+                    ."ADD CONSTRAINT `{$content_target_chk}` CHECK (target IN ('window', 'iframe', 'embed', 'inline'))";
+                echo("Upgrading: ".$sql."<br/>\n");
+                error_log("Upgrading: ".$sql);
+                $q = $PDOX->queryReturnError($sql);
+                if ( ! $q->success ) die("Unable to widen {$content_target_chk}: ".$q->errorImplode."<br/>\n");
+            }
         }
 
         $context_fk = "{$p}lti_context_ibfk_3";

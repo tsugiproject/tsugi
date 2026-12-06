@@ -216,6 +216,7 @@ class LessonsCartridge {
         if ( $cc_dom->canvas_extensions ) {
             $cc_dom->zip_add_canvas_module_meta($zip);
         }
+        $cc_dom->addManifestCatalogs(JsonCatalog::entriesFromLessons($l->lessons ?? null));
         $zip->addFromString('imsmanifest.xml', $cc_dom->saveXML());
     }
 
@@ -333,7 +334,7 @@ class LessonsCartridge {
      * An author URL wins, matching the lesson href, when it is http, https,
      * or a path with no scheme. javascript: and data: fall through.
      * Otherwise kaltura_embed plus kaltura_id, else a YouTube watch URL.
-     * Kaltura links use presentation target modal. The YouTube watch address
+     * Kaltura links are stored as modal, which a launch sends as iframe. The YouTube watch address
      * that normalize copies into href is not an author URL.
      *
      * @param \ZipArchive $zip

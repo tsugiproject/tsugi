@@ -132,6 +132,9 @@ foreach ( $external_links as $link ) {
         $canPlace = $can_author && count($writable) > 0;
         $ready = $content !== null && $can_author;
         $target = $content !== null && isset($content['target']) ? (string) $content['target'] : 'window';
+        if ( $target === 'inline' ) {
+            $target = 'embed';
+        }
         $namesOn = $content !== null && ! empty($content['send_name']);
         $emailOn = $content !== null && ! empty($content['send_email']);
         $gradeOn = $content !== null && ! empty($content['send_grade']);
@@ -220,7 +223,7 @@ foreach ( $external_links as $link ) {
                         <div class="form-group-radios">
                             <label><input type="radio" class="js-target" name="open-<?= (int) $rowIndex ?>" value="window" <?= $target === 'window' ? 'checked' : '' ?> <?= $ready ? '' : 'disabled' ?>> <?= __('New window') ?></label>
                             <label><input type="radio" class="js-target" name="open-<?= (int) $rowIndex ?>" value="iframe" <?= $target === 'iframe' ? 'checked' : '' ?> <?= $ready ? '' : 'disabled' ?>> <?= __('Modal') ?></label>
-                            <label><input type="radio" class="js-target" name="open-<?= (int) $rowIndex ?>" value="inline" <?= $target === 'inline' ? 'checked' : '' ?> <?= $ready ? '' : 'disabled' ?>> <?= __('Embedded inline') ?></label>
+                            <label><input type="radio" class="js-target" name="open-<?= (int) $rowIndex ?>" value="embed" <?= $target === 'embed' ? 'checked' : '' ?> <?= $ready ? '' : 'disabled' ?>> <?= __('Embedded inline') ?></label>
                         </div>
                     </div>
                     <p class="help-block"><?= __('Resource link:') ?> <?= htmlspecialchars((string) ($content['resource_link_id'] ?? '')) ?></p>

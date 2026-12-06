@@ -131,7 +131,7 @@ class CartridgeLomDescriptionImportTest extends \PHPUnit\Framework\TestCase
             $this->assertSame('https://www.pythonanywhere.com/', $byTitle['PythonAnywhere']['href']);
             $this->assertSame('_self', $byTitle['Same page']['target']);
             $this->assertSame('modal', $byTitle['Modal']['target']);
-            $this->assertArrayNotHasKey('target', $byTitle['Ordinary']);
+            $this->assertSame('_blank', $byTitle['Ordinary']['target']);
 
             $this->assertSame('_blank', $pkg->modules[0]['items'][0]['target']);
             $modules = $this->importModules($pkg);
@@ -142,7 +142,7 @@ class CartridgeLomDescriptionImportTest extends \PHPUnit\Framework\TestCase
             $this->assertSame('_blank', $imported['PythonAnywhere']['target']);
             $this->assertSame('_self', $imported['Same page']['target']);
             $this->assertSame('modal', $imported['Modal']['target']);
-            $this->assertArrayNotHasKey('target', $imported['Ordinary']);
+            $this->assertSame('_blank', $imported['Ordinary']['target']);
         } finally {
             $pkg->close();
         }
@@ -449,6 +449,7 @@ class CartridgeLomDescriptionImportTest extends \PHPUnit\Framework\TestCase
      */
     private function materializeKind(Package $pkg, array $res, $kind) {
         $ref = new \ReflectionMethod(Importer::class, 'materialize');
-        return $ref->invoke(null, $pkg, $res, $kind, 0, 0, array(), false);
+        $claimed = array();
+        return $ref->invokeArgs(null, array($pkg, $res, $kind, 0, 0, array(), &$claimed, false));
     }
 }

@@ -29,6 +29,7 @@ use Tsugi\Services\Courses\CoursesService;
 use Tsugi\LinkedIn\LinkedIn;
 use Tsugi\Services\Badges\CourseBadges;
 use Tsugi\Services\CourseNav\CourseNav;
+use Tsugi\Services\Lessons\JsonCatalog;
 use Tsugi\Services\Lessons\LessonsService;
 use Tsugi\Services\Outbound\Lti11CourseTool;
 use Tsugi\Services\Outbound\Lti13CourseTool;
@@ -92,6 +93,7 @@ class Settings extends Tool {
         self::mapPage($app, $prefix.'/images', 'images', true);
         self::mapPage($app, $prefix.'/badges', 'badges', true);
         self::mapPage($app, $prefix.'/configuration', 'configuration', true);
+        self::mapPage($app, $prefix.'/catalogs', 'catalogs', true);
         self::mapPage($app, $prefix.'/tools/dynamic/status', 'toolsDynamicStatus', false);
         self::mapPage($app, $prefix.'/tools/dynamic/done', 'toolsDynamicDone', false);
         self::mapPage($app, $prefix.'/tools/dynamic', 'toolsDynamic', true);
@@ -3243,6 +3245,156 @@ re-check your login status.
 
         U::flashSuccess(__('Course title saved.'));
         return new RedirectResponse($configuration_url);
+    }
+
+    /**
+     * Catalog URLs this course can search from a lesson.
+     */
+    public function catalogs(Request $request)
+    {
+        if ( ! self::isCourseRoute() ) {
+            return new RedirectResponse($this->pageUrl());
+        }
+        if ( $request->isMethod('POST') ) {
+            return $this->catalogsPost();
+        }
+
+        global $CFG, $OUTPUT;
+
+        $setup_url = U::addSession($this->toolHome(self::ROUTE));
+        $navigation_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'navigation'));
+        $export_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'export'));
+        $import_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'import'));
+        $images_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'images'));
+        $badges_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'badges'));
+        $delete_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'delete'));
+        $tools_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'tools'));
+        $configuration_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'configuration'));
+        $catalogs_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'catalogs'));
+        $gate = $this->courseGate();
+        if ( $gate ) {
+            return $gate;
+        }
+
+        $catalogs = self::courseCatalogEntries();
+        $edit_index = null;
+        $edit = null;
+        $raw = $request->query->get('catalog', '');
+        if ( is_scalar($raw) && ctype_digit((string) $raw) ) {
+            $idx = (int) $raw;
+            if ( isset($catalogs[$idx]) ) {
+                $edit_index = $idx;
+                $edit = $catalogs[$idx];
+            }
+        }
+        $catalog_doc_url = rtrim((string) $CFG->wwwroot, '/') . '/docs/json-catalog.html';
+        $save_url = $catalogs_url;
+        $setup_tab = 'catalogs';
+
+        $OUTPUT->header();
+        $OUTPUT->bodyStart();
+        $OUTPUT->topNav();
+        $OUTPUT->flashMessages();
+        ?>
+        <main class="container" id="main-content">
+            <?php include __DIR__ . '/templates/Settings/tabs.inc.php'; ?>
+            <div style="margin-top:10px;">
+            <?php include __DIR__ . '/templates/Settings/catalogs.inc.php'; ?>
+            </div>
+        </main>
+        <?php
+        $OUTPUT->footer();
+        return '';
+    }
+
+    /**
+     * Save the course catalog list onto a new manifest version.
+     */
+    private function catalogsPost()
+    {
+        $catalogs_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'catalogs'));
+        $gate = $this->courseGate();
+        if ( $gate ) {
+            return $gate;
+        }
+        $csrf = self::requireCsrf($catalogs_url);
+        if ( $csrf ) {
+            return $csrf;
+        }
+
+        $action = U::get($_POST, 'catalog_action', '');
+        if ( ! is_string($action) ) {
+            $action = '';
+        }
+
+        $doc = Manifest::currentDocument();
+        if ( ! $doc ) {
+            U::flashError(__('Cannot load course manifest.'));
+            return new RedirectResponse($catalogs_url);
+        }
+        $decoded = json_decode($doc['json'], true);
+        if ( ! is_array($decoded) ) {
+            U::flashError(__('Invalid manifest JSON.'));
+            return new RedirectResponse($catalogs_url);
+        }
+
+        try {
+            $entries = JsonCatalog::apply($decoded['catalogs'] ?? null, $_POST);
+        } catch ( \InvalidArgumentException $e ) {
+            U::flashError($e->getMessage());
+            return new RedirectResponse($catalogs_url);
+        }
+        if ( $entries ) {
+            $decoded['catalogs'] = $entries;
+        } else {
+            unset($decoded['catalogs']);
+        }
+
+        $context_id = self::settingsContextId();
+        if ( $context_id < 1 ) {
+            U::flashError(__('Cannot load course manifest.'));
+            return new RedirectResponse($catalogs_url);
+        }
+        try {
+            Manifest::saveNewVersion(
+                $context_id,
+                $decoded,
+                ReqScope::loggedInUserId(),
+                'Update catalogs'
+            );
+        } catch ( \InvalidArgumentException $e ) {
+            U::flashError($e->getMessage());
+            return new RedirectResponse($catalogs_url);
+        } catch ( \Exception $e ) {
+            U::flashError(__('Could not save catalogs.'));
+            return new RedirectResponse($catalogs_url);
+        }
+
+        if ( $action === 'delete' ) {
+            U::flashSuccess(count($entries) === 0 ? __('No catalogs for this course.') : __('Deleted catalog.'));
+        } else if ( $action === 'move' ) {
+            U::flashSuccess(__('Saved catalogs.'));
+        } else if ( count($entries) === 1 && ( ! isset($_POST['catalog_index']) || $_POST['catalog_index'] === '' ) ) {
+            U::flashSuccess(__('Saved 1 catalog.'));
+        } else {
+            U::flashSuccess(__('Saved catalog.'));
+        }
+        return new RedirectResponse($catalogs_url);
+    }
+
+    /**
+     * @return array<int, array{name:string, url:string}>
+     */
+    private static function courseCatalogEntries() {
+        $doc = Manifest::currentDocument();
+        if ( ! is_array($doc) || ! isset($doc['json']) || ! is_string($doc['json']) ) {
+            return array();
+        }
+        $decoded = json_decode($doc['json'], true);
+        if ( ! is_array($decoded) ) {
+            return array();
+        }
+        return JsonCatalog::entriesFromDocument($decoded['catalogs'] ?? null);
     }
 
     /**

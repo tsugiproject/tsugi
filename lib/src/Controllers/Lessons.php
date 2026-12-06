@@ -14,6 +14,7 @@ use Tsugi\Services\Outbound\LtiContentService;
 use Tsugi\Services\Outbound\LtiLessonPlacement;
 use Tsugi\Services\Lessons\LessonsService;
 use Tsugi\Services\Lessons\LessonsNormalize;
+use Tsugi\Services\Lessons\JsonCatalog;
 use Tsugi\Services\Lessons\LessonDue;
 use Tsugi\Services\Lessons\LessonPublish;
 use Tsugi\Services\Files\FileRepository;
@@ -392,7 +393,11 @@ class Lessons extends Tool {
 
         $lessons_title = htmlspecialchars($lessons_data['title'] ?? 'Untitled');
         $lessons_file_escaped = htmlspecialchars($doc['label']);
-        $lessons_json = json_encode($lessons_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $course_catalogs = JsonCatalog::entriesFromDocument($lessons_data['catalogs'] ?? null);
+        unset($lessons_data['catalogs']);
+        // HEX_TAG keeps a title such as </script> inside the string. The author
+        // page prints this JSON directly into a script element.
+        $lessons_json = json_encode($lessons_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
         $export_url = U::addSession($this->toolHome(self::ROUTE) . '/_author/export');
         $export_v2_url = U::addSession($this->toolHome(self::ROUTE) . '/_author/export-v2');
         $import_url = U::addSession($this->withAuthorReturn($this->toolHome(self::ROUTE) . '/_author/import'));
@@ -851,6 +856,9 @@ class Lessons extends Tool {
         if ( $action === 'set-due' ) {
             return $this->authorSetDue();
         }
+        if ( $action === 'catalog' ) {
+            return $this->authorCatalog();
+        }
         if ( $action !== 'save' ) {
             return new Response(json_encode(['success' => false, 'error' => 'Unknown action']), 400, ['Content-Type' => 'application/json']);
         }
@@ -871,6 +879,35 @@ class Lessons extends Tool {
         }
 
         return new Response(json_encode(['success' => true, 'message' => 'Manifest saved']), 200, ['Content-Type' => 'application/json']);
+    }
+
+    /**
+     * Load a JSON Catalog the author pasted and return its items.
+     *
+     * The catalog URL is not stored. The author page writes the chosen
+     * item url into the video link, which plainVideoUrl already renders.
+     */
+    private function authorCatalog() {
+        $url = trim((string) U::get($_POST, 'url', ''));
+        $result = JsonCatalog::fetch($url);
+        if ( empty($result['ok']) ) {
+            $error = isset($result['error']) && is_string($result['error'])
+                ? $result['error']
+                : 'Could not load that catalog.';
+            return new Response(json_encode(['success' => false, 'error' => $error]), 400, ['Content-Type' => 'application/json']);
+        }
+        $payload = array(
+            'success' => true,
+            'title' => $result['title'],
+            'items' => $result['items'],
+        );
+        if ( isset($result['description']) ) {
+            $payload['description'] = $result['description'];
+        }
+        if ( isset($result['home_page_url']) ) {
+            $payload['home_page_url'] = $result['home_page_url'];
+        }
+        return new Response(json_encode($payload), 200, ['Content-Type' => 'application/json']);
     }
 
     /**
@@ -1402,6 +1439,7 @@ class Lessons extends Tool {
             return $err;
         }
         $lessons_data = $this->applyPublication($lessons_data, $context_id);
+        $lessons_data = JsonCatalog::keepStoredCatalogs($lessons_data, self::storedCatalogs($context_id));
         $lessons_data['lessons_json_version'] = \Tsugi\Services\Lessons\LessonsNormalize::FORMAT_VERSION;
 
         $json = Manifest::encode($lessons_data);
@@ -1420,6 +1458,36 @@ class Lessons extends Tool {
         }
         LessonDue::pushChanges($context_id, $previous, $lessons_data);
         return null;
+    }
+
+    /**
+     * Catalog list on the course's active manifest.
+     *
+     * This is lti_context.manifest_id, not the manifest id in this session.
+     * A lesson save copies that list onto the submitted document. The session
+     * can still point at an older version after catalogs were saved elsewhere.
+     *
+     * @param int $context_id
+     * @return mixed
+     */
+    private static function storedCatalogs($context_id) {
+        global $PDOX;
+        if ( ! isset($PDOX) || ! is_object($PDOX) ) {
+            LTIX::getConnection();
+        }
+        $id = Manifest::idForContext((int) $context_id);
+        if ( $id < 1 ) {
+            return null;
+        }
+        $json = Manifest::loadJson($id);
+        if ( ! is_string($json) || $json === '' ) {
+            return null;
+        }
+        $decoded = json_decode($json, true);
+        if ( ! is_array($decoded) || ! array_key_exists('catalogs', $decoded) ) {
+            return null;
+        }
+        return $decoded['catalogs'];
     }
 
     public static function launch(Application $app, $anchor=null)
@@ -3170,19 +3238,28 @@ $(function(){
         if ( FileRepository::isUploadedFileHref($href) ) {
             return 'blank';
         }
-        if ( $target === '_self' ) {
-            return 'self';
+        $t = strtolower($target);
+        // Stored values are the cartridge names: _blank, modal, _self, embed.
+        // window, iframe, and frame are the LTI names and render the same way.
+        if ( $t === 'window' || $t === 'blank' || $t === '_blank' ) {
+            return 'blank';
         }
-        if ( $target === 'modal' ) {
-            return 'modal';
-        }
-        if ( $target === 'iframe' ) {
+        if ( $t === 'embed' || $t === 'inline' ) {
             return 'iframe';
         }
-        if ( $target === '' && $type === 'html_page' ) {
+        if ( $t === 'frame' || $t === '_self' || $t === 'self' ) {
             return 'self';
         }
-        return 'blank';
+        if ( $t === 'modal' || $t === 'iframe' ) {
+            return 'modal';
+        }
+        if ( $t === '' && $type === 'html_page' ) {
+            return 'self';
+        }
+        if ( $t === '' ) {
+            return 'blank';
+        }
+        return 'modal';
     }
 
     /**
@@ -3354,9 +3431,7 @@ $(function(){
             if ( $gclass ) {
                 self::classroomLink($videoTitle, $plain, LessonsNormalize::iconKey($item));
             } else {
-                echo('<a href="'.$safe_plain.'" target="_blank" rel="noopener noreferrer" class="tsugi-lessons-link" typeof="oer:MediaObject" style="display: inline-flex; align-items: center;">');
-                self::renderItemIcon(LessonsNormalize::iconKey($item));
-                echo(htmlentities($videoTitle).'</a>');
+                self::renderPlainVideoOpen($item, $safe_plain, $videoTitle);
             }
             echo("</li>\n");
             return;
@@ -3422,6 +3497,30 @@ $(function(){
             }
         }
         echo("</li>\n");
+    }
+
+    /**
+     * A plain video URL uses the same Open choice as other web links.
+     * No target stays a new page, which is how these links already opened.
+     *
+     * @param object $item
+     * @param string $safe_href Already HTML-encoded URL
+     * @param string $title
+     */
+    private static function renderPlainVideoOpen($item, $safe_href, $title) {
+        $icon = LessonsNormalize::iconKey($item);
+        $mode = self::webLinkOpenMode($item);
+        if ( $mode === 'modal' ) {
+            self::renderWebLinkModal($item, $safe_href, $title, $icon, 'tsugi-lessons-link', true);
+            return;
+        }
+        if ( $mode === 'iframe' ) {
+            self::renderInlineEmbed($safe_href, $title, $icon);
+            return;
+        }
+        echo('<a href="'.$safe_href.'"'.self::webLinkTargetAttrs($item).' class="tsugi-lessons-link" typeof="oer:MediaObject" style="display: inline-flex; align-items: center;">');
+        self::renderItemIcon($icon);
+        echo(htmlentities($title).'</a>');
     }
 
     /**
@@ -3759,13 +3858,19 @@ $(function(){
         if ( $target === '_blank' || $target === 'blank' || $target === 'window' ) {
             return 'blank';
         }
-        if ( $target === '_self' || $target === 'self' ) {
+        if ( $target === 'embed' || $target === 'inline' ) {
+            return 'iframe';
+        }
+        if ( $target === '_self' || $target === 'self' || $target === 'frame' ) {
             return 'self';
         }
-        if ( $target === 'modal' ) {
+        if ( $target === 'modal' || $target === 'iframe' ) {
             return 'modal';
         }
-        return 'iframe';
+        if ( $target === '' ) {
+            return 'iframe';
+        }
+        return 'modal';
     }
 
     /**
@@ -3886,10 +3991,13 @@ $(function(){
         if ( (int) $row['send_grade'] !== 1 && empty($row['link_id']) ) {
             $view->result = false;
         }
-        if ( (string) $row['target'] === 'inline' ) {
-            $view->target = 'iframe';
-        } else if ( (string) $row['target'] === 'iframe' ) {
+        $rowTarget = strtolower(trim((string) $row['target']));
+        if ( $rowTarget === 'embed' || $rowTarget === 'inline' ) {
+            $view->target = 'embed';
+        } else if ( $rowTarget === 'iframe' || $rowTarget === 'modal' ) {
             $view->target = 'modal';
+        } else if ( $rowTarget === 'frame' || $rowTarget === '_self' || $rowTarget === 'self' ) {
+            $view->target = '_self';
         } else {
             $view->target = '_blank';
         }
@@ -4251,9 +4359,11 @@ $(function(){
         if ( ! is_string($html) || $html === '' ) {
             return $html;
         }
+        // stopPropagation so a modal or link that wraps the icon does not
+        // cancel the toggle. The box stays after the icon.
         $box = '<input type="checkbox" class="tsugi-step-box" aria-label="'
             .htmlspecialchars(__('Mark this done'), ENT_QUOTES, 'UTF-8')
-            .'" autocomplete="off">';
+            .'" autocomplete="off" onclick="event.stopPropagation()">';
         return self::rewriteStepLis($html, $box);
     }
 

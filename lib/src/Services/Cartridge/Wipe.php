@@ -6,6 +6,7 @@ use Tsugi\Blob\BlobUtil;
 use Tsugi\Core\LTIX;
 use Tsugi\Services\Files\FileRepository;
 use Tsugi\Core\Manifest;
+use Tsugi\Services\Lessons\JsonCatalog;
 use Tsugi\Services\Quiz1\Quiz1Repository;
 
 /**
@@ -228,16 +229,26 @@ class Wipe {
      */
     private static function lessons($context_id, $user_id) {
         $title = '';
+        $catalogs = array();
         $current = Manifest::currentDocument();
         if ( is_array($current) && isset($current['json']) && is_string($current['json']) ) {
             $doc = json_decode($current['json'], true);
-            if ( is_array($doc) && isset($doc['title']) && is_string($doc['title']) ) {
-                $title = trim($doc['title']);
+            if ( is_array($doc) ) {
+                if ( isset($doc['title']) && is_string($doc['title']) ) {
+                    $title = trim($doc['title']);
+                }
+                if ( isset($doc['catalogs']) ) {
+                    $catalogs = JsonCatalog::entriesFromDocument($doc['catalogs']);
+                }
             }
+        }
+        $fresh = self::emptyLessonsDocument($title);
+        if ( $catalogs ) {
+            $fresh['catalogs'] = $catalogs;
         }
         Manifest::saveNewVersion(
             $context_id,
-            self::emptyLessonsDocument($title),
+            $fresh,
             $user_id,
             'Reset before Common Cartridge import'
         );

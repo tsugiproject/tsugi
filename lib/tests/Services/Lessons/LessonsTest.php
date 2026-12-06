@@ -1237,12 +1237,17 @@ class LessonsTest extends \PHPUnit\Framework\TestCase
             'subtype' => 'reference',
             'title' => 'Inline Link',
             'href' => 'http://example.com/inline',
-            'target' => 'iframe',
+            'target' => 'embed',
         ];
         ob_start();
         \Tsugi\Controllers\Lessons::renderItem($lessons, $item, $module);
         $output = ob_get_clean();
         $this->assertSame('iframe', \Tsugi\Controllers\Lessons::webLinkOpenMode($item));
+        $this->assertSame('modal', \Tsugi\Controllers\Lessons::webLinkOpenMode((object) array(
+            'type' => 'web_link',
+            'href' => 'http://example.com/inline',
+            'target' => 'iframe',
+        )));
         $this->assertSame('', \Tsugi\Controllers\Lessons::webLinkTargetAttrs($item));
         $this->assertStringContainsString('class="tsugi-inline-embed"', $output);
         $this->assertStringNotContainsString('lti_frameClose', $output);
@@ -1692,9 +1697,9 @@ class LessonsTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('class="tsugi-lessons-module-video tsugi-step"', $html);
         $this->assertStringContainsString('module-assignment tsugi-step', $html);
         $this->assertStringContainsString('module-quiz1 tsugi-step', $html);
-        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off">Tool', $html);
-        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off">Optional tool', $html);
-        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off">Inner', $html);
+        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off" onclick="event.stopPropagation()">Tool', $html);
+        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off" onclick="event.stopPropagation()">Optional tool', $html);
+        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off" onclick="event.stopPropagation()">Inner', $html);
         $this->assertStringNotContainsString('module-videos tsugi-step', $html);
         $this->assertStringNotContainsString('module-ltis tsugi-step', $html);
 

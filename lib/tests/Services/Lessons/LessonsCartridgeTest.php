@@ -7,6 +7,7 @@ require_once "src/Services/Lessons/LessonsNormalize.php";
 require_once "src/Services/Lessons/LessonsCartridge.php";
 require_once "src/Config/ConfigInfo.php";
 
+use Tsugi\Services\Cartridge\Package;
 use Tsugi\Services\Lessons\LessonsCartridge;
 use Tsugi\Services\Quiz1\ExportException;
 use Tsugi\Services\Quiz1\SampleQuiz1;
@@ -390,11 +391,11 @@ class LessonsCartridgeTest extends \PHPUnit\Framework\TestCase
             $dom = new \DOMDocument();
             $this->assertTrue($dom->loadXML($map['imsmanifest.xml']));
             $this->assertSame(
-                'window',
+                '_blank',
                 CC::lomIdentifiersFromItem($this->itemByTitle($dom, 'New tab'))[CC::LOM_CATALOG_DOCUMENT_TARGET]
             );
             $this->assertSame(
-                'iframe',
+                '_self',
                 CC::lomIdentifiersFromItem($this->itemByTitle($dom, 'Same page'))[CC::LOM_CATALOG_DOCUMENT_TARGET]
             );
             $this->assertSame(
@@ -1638,6 +1639,182 @@ class LessonsCartridgeTest extends \PHPUnit\Framework\TestCase
      * @param string|null $description
      * @return object
      */
+    public function testWriteZipOmitsCatalogMetadataWhenNoneAreConfigured() {
+        $l = $this->lessonsDoc(array(
+            array('type' => 'web_link', 'subtype' => 'reference', 'title' => 'Docs', 'href' => 'https://example.com/notes'),
+        ));
+        $path = $this->writeCartridge($l, array('tsugi_lms' => 'generic'));
+        try {
+            $manifest = $this->manifestXml($path);
+            $this->assertStringNotContainsString('tsugi.json_catalog', $manifest);
+            $pkg = Package::open($path);
+            try {
+                $this->assertSame(array(), $pkg->catalogs);
+            } finally {
+                $pkg->close();
+            }
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testWriteZipRoundTripsJsonCatalogsInManifestLom() {
+        $py = 'https://video.example.com/catalog/PY4E?q=a&b=1';
+        $pg = 'https://video.example.com/catalog/PG4E';
+        $down = 'http://127.0.0.1:9/missing.json';
+        $l = $this->lessonsDoc(array(
+            array(
+                'type' => 'web_link',
+                'subtype' => 'video',
+                'title' => 'Intro',
+                'href' => 'https://video.example.com/watch/1',
+            ),
+        ));
+        $l->lessons->modules[0]->items[0]['icon'] = 'fa-book';
+        $l->lessons->catalogs = array(
+            (object) array('name' => 'PY4E', 'url' => $py),
+            (object) array('name' => 'PG4E & <draft>', 'url' => $pg),
+            (object) array('name' => $down, 'url' => $down),
+        );
+        $path = $this->writeCartridge($l, array('tsugi_lms' => 'generic'));
+        try {
+            $manifest = $this->manifestXml($path);
+            $this->assertStringNotContainsString('tsugi.org/xsd', $manifest);
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open($path) === true);
+            $link = $zip->getFromName('xml/WL_461fa2693058a882.xml');
+            if ( $link === false ) {
+                for ( $i = 0; $i < $zip->numFiles; $i++ ) {
+                    $name = $zip->getNameIndex($i);
+                    if ( is_string($name) && str_ends_with($name, '.xml') && $name !== 'imsmanifest.xml' ) {
+                        $link = $zip->getFromName($name);
+                        break;
+                    }
+                }
+            }
+            $zip->close();
+            $this->assertIsString($link);
+            $this->assertStringContainsString('https://video.example.com/watch/1', $link);
+            $this->assertStringNotContainsString('tsugi.json_catalog', $link);
+            $dom = new \DOMDocument();
+            $this->assertTrue($dom->loadXML($manifest));
+
+            $catalogs = CC::jsonCatalogsFromDom($dom);
+            $this->assertSame('PY4E', $catalogs[0]['name']);
+            $this->assertSame($py, $catalogs[0]['url']);
+            $this->assertSame('PG4E & <draft>', $catalogs[1]['name']);
+            $this->assertSame($pg, $catalogs[1]['url']);
+            $this->assertSame($down, $catalogs[2]['name']);
+            $this->assertSame($down, $catalogs[2]['url']);
+            $this->assertCount(3, $catalogs);
+
+            $urls = array();
+            foreach ( $dom->documentElement->childNodes as $child ) {
+                if ( ! $child instanceof \DOMElement || $child->localName !== 'metadata' ) {
+                    continue;
+                }
+                foreach ( $child->getElementsByTagName('*') as $el ) {
+                    if ( ! $el instanceof \DOMElement || $el->localName !== 'catalog' ) {
+                        continue;
+                    }
+                    if ( trim($el->textContent) === CC::LOM_CATALOG_JSON_CATALOG ) {
+                        $entry = $el->nextSibling;
+                        while ( $entry && ! ($entry instanceof \DOMElement) ) {
+                            $entry = $entry->nextSibling;
+                        }
+                        $urls[] = $entry instanceof \DOMElement ? trim($entry->textContent) : '';
+                    }
+                }
+            }
+            $this->assertSame(array($py, $pg, $down), $urls);
+
+            $videoItem = $this->itemByTitle($dom, 'Video: Intro');
+            $ids = CC::lomIdentifiersFromItem($videoItem);
+            $this->assertSame('fa-book', $ids[CC::LOM_CATALOG_ICON]);
+            $this->assertArrayNotHasKey(CC::LOM_CATALOG_JSON_CATALOG, $ids);
+
+            $bad = new \DOMDocument();
+            $this->assertTrue($bad->loadXML($dom->saveXML()));
+            foreach ( $bad->documentElement->childNodes as $child ) {
+                if ( ! $child instanceof \DOMElement || $child->localName !== 'metadata' ) {
+                    continue;
+                }
+                foreach ( $child->getElementsByTagName('*') as $el ) {
+                    if ( ! $el instanceof \DOMElement || $el->localName !== 'entry' ) {
+                        continue;
+                    }
+                    if ( trim($el->textContent) === $py ) {
+                        $el->textContent = 'not a url';
+                        break 2;
+                    }
+                }
+            }
+            $skipped = CC::jsonCatalogsFromDom($bad);
+            $this->assertCount(2, $skipped);
+            $this->assertSame($pg, $skipped[0]['url']);
+
+            $pkg = Package::open($path);
+            try {
+                $this->assertSame($py, $pkg->catalogs[0]['url']);
+                $this->assertSame('PG4E & <draft>', $pkg->catalogs[1]['name']);
+            } finally {
+                $pkg->close();
+            }
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testExportedCatalogManifestMatchesCc12Schema() {
+        $xsd = '/tmp/ccv1p2_imscp.xsd';
+        if ( ! is_readable($xsd) ) {
+            $this->markTestSkipped('CC 1.2 imscp schema is not at '.$xsd);
+        }
+        $l = $this->lessonsDoc(array(
+            array(
+                'type' => 'web_link',
+                'subtype' => 'reference',
+                'title' => 'Docs',
+                'href' => 'https://example.com/notes',
+            ),
+        ));
+        $l->lessons->catalogs = array(
+            (object) array('name' => 'PY4E', 'url' => 'https://video.example.com/catalog/PY4E?q=a&b=1'),
+            (object) array('name' => 'PG4E', 'url' => 'https://video.example.com/catalog/PG4E'),
+        );
+        $path = $this->writeCartridge($l, array('tsugi_lms' => 'generic'));
+        try {
+            $dom = new \DOMDocument();
+            $this->assertTrue($dom->loadXML($this->manifestXml($path)));
+            $prev = libxml_use_internal_errors(true);
+            libxml_clear_errors();
+            $ok = $dom->schemaValidate($xsd);
+            $errs = libxml_get_errors();
+            libxml_clear_errors();
+            libxml_use_internal_errors($prev);
+            $lines = array();
+            foreach ( $errs as $err ) {
+                $lines[] = trim($err->message);
+            }
+            $this->assertTrue($ok, implode("\n", $lines));
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    /**
+     * @param string $path
+     * @return string
+     */
+    private function manifestXml($path) {
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path) === true);
+        $manifest = $zip->getFromName('imsmanifest.xml');
+        $zip->close();
+        $this->assertNotFalse($manifest);
+        return $manifest;
+    }
+
     private function lessonsDoc(array $items, $title = 'Week 1', $description = null) {
         $module = array(
             'title' => $title,

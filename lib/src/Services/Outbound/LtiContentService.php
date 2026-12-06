@@ -134,7 +134,10 @@ class LtiContentService {
         }
         if ( array_key_exists('target', $fields) ) {
             $target = trim((string) $fields['target']);
-            if ( ! in_array($target, array('window', 'iframe', 'inline'), true) ) {
+            if ( $target === 'inline' ) {
+                $target = 'embed';
+            }
+            if ( ! in_array($target, array('window', 'iframe', 'embed'), true) ) {
                 throw new \InvalidArgumentException('That open target is not valid.');
             }
             $sets[] = 'target = :target';

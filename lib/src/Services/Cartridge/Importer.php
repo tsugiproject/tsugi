@@ -8,6 +8,7 @@ use Tsugi\Core\LTIX;
 use Tsugi\Core\Manifest;
 use Tsugi\Services\Quiz1\Qti12Importer;
 use Tsugi\Services\Quiz1\Quiz1Repository;
+use Tsugi\Services\Lessons\JsonCatalog;
 use Tsugi\Services\Lessons\LessonsNormalize;
 use Tsugi\Util\CC;
 
@@ -132,9 +133,9 @@ class Importer {
         $newModules = self::buildLessonsModules($pkg, $session, $actions, $lessonsByRes);
         $session->finish();
         $row = Store::persistSession($session, $knownIds);
-        if ( count($newModules) > 0 ) {
+        if ( count($newModules) > 0 || count($pkg->catalogs) > 0 ) {
             try {
-                self::appendModules($context_id, $user_id, $pkg->title, $newModules, $meta['filename']);
+                self::appendModules($context_id, $user_id, $pkg->title, $newModules, $meta['filename'], $pkg->catalogs);
             } catch ( \Throwable $e ) {
                 throw new ImportException(
                     'Imported items but could not update Lessons: '.$e->getMessage(),
@@ -245,9 +246,7 @@ class Importer {
                 'href' => $url,
             );
             $target = CC::lessonTargetFromWindowTarget(Fingerprint::webLinkWindowTarget($xml));
-            if ( $target !== null ) {
-                $lesson['target'] = $target;
-            }
+            $lesson['target'] = $target !== null ? $target : '_blank';
             return array(
                 'local_kind' => 'web_link',
                 'local_id' => null,
@@ -400,6 +399,9 @@ class Importer {
         }
         if ( isset($row['target']) && is_string($row['target']) && $row['target'] !== '' ) {
             $dest['target'] = $row['target'];
+        } else if ( isset($dest['type']) && $dest['type'] === LessonsNormalize::TYPE_WEB_LINK
+            && ( ! isset($dest['target']) || $dest['target'] === '' ) ) {
+            $dest['target'] = '_blank';
         }
         $type = isset($dest['type']) ? $dest['type'] : '';
         $due = CC::organizationDue($row);
@@ -423,8 +425,9 @@ class Importer {
 
     /**
      * @param list<array<string, mixed>> $newModules
+     * @param list<array{name:string, url:string}> $catalogs
      */
-    private static function appendModules($context_id, $user_id, $cartridgeTitle, array $newModules, $filename) {
+    private static function appendModules($context_id, $user_id, $cartridgeTitle, array $newModules, $filename, array $catalogs = array()) {
         $current = Manifest::currentDocument();
         if ( ! is_array($current) || ! isset($current['json']) ) {
             throw new ImportException('This course has no lessons document to import into.');
@@ -437,31 +440,36 @@ class Importer {
             throw new ImportException('Cartridge import needs a Lessons v2 course.');
         }
         $modules = isset($doc['modules']) && is_array($doc['modules']) ? $doc['modules'] : array();
-        if ( self::isEmptyStarter($modules) ) {
-            $modules = $newModules;
-        } else {
-            $used = array();
-            foreach ( $modules as $m ) {
-                if ( isset($m['anchor']) && is_string($m['anchor']) ) {
-                    $used[$m['anchor']] = true;
+        if ( count($newModules) > 0 ) {
+            if ( self::isEmptyStarter($modules) ) {
+                $modules = $newModules;
+            } else {
+                $used = array();
+                foreach ( $modules as $m ) {
+                    if ( isset($m['anchor']) && is_string($m['anchor']) ) {
+                        $used[$m['anchor']] = true;
+                    }
+                }
+                foreach ( $newModules as $mod ) {
+                    $anchor = $mod['anchor'];
+                    $n = 2;
+                    while ( isset($used[$anchor]) ) {
+                        $anchor = $mod['anchor'].'-'.$n;
+                        $n++;
+                    }
+                    $mod['anchor'] = $anchor;
+                    $used[$anchor] = true;
+                    $modules[] = $mod;
                 }
             }
-            foreach ( $newModules as $mod ) {
-                $anchor = $mod['anchor'];
-                $n = 2;
-                while ( isset($used[$anchor]) ) {
-                    $anchor = $mod['anchor'].'-'.$n;
-                    $n++;
-                }
-                $mod['anchor'] = $anchor;
-                $used[$anchor] = true;
-                $modules[] = $mod;
+            $doc['modules'] = $modules;
+            if ( (! isset($doc['title']) || $doc['title'] === '' || $doc['title'] === 'Untitled Course')
+                && is_string($cartridgeTitle) && $cartridgeTitle !== '' ) {
+                $doc['title'] = preg_replace('/\s+import$/i', '', $cartridgeTitle) ?? $cartridgeTitle;
             }
         }
-        $doc['modules'] = $modules;
-        if ( (! isset($doc['title']) || $doc['title'] === '' || $doc['title'] === 'Untitled Course')
-            && is_string($cartridgeTitle) && $cartridgeTitle !== '' ) {
-            $doc['title'] = preg_replace('/\s+import$/i', '', $cartridgeTitle) ?? $cartridgeTitle;
+        if ( count($catalogs) > 0 ) {
+            $doc['catalogs'] = JsonCatalog::mergeEntries($doc['catalogs'] ?? null, $catalogs);
         }
         $comment = 'Common Cartridge import';
         if ( is_string($filename) && $filename !== '' ) {
