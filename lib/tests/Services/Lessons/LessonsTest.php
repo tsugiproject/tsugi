@@ -1697,9 +1697,9 @@ class LessonsTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('class="tsugi-lessons-module-video tsugi-step"', $html);
         $this->assertStringContainsString('module-assignment tsugi-step', $html);
         $this->assertStringContainsString('module-quiz1 tsugi-step', $html);
-        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off">Tool', $html);
-        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off">Optional tool', $html);
-        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off">Inner', $html);
+        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off" onclick="event.stopPropagation()">Tool', $html);
+        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off" onclick="event.stopPropagation()">Optional tool', $html);
+        $this->assertStringContainsString('module-lti tsugi-step"><input type="checkbox" class="tsugi-step-box" aria-label="Mark this done" autocomplete="off" onclick="event.stopPropagation()">Inner', $html);
         $this->assertStringNotContainsString('module-videos tsugi-step', $html);
         $this->assertStringNotContainsString('module-ltis tsugi-step', $html);
 

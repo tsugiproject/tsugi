@@ -272,9 +272,60 @@ class JsonCatalogTest extends \PHPUnit\Framework\TestCase
             'That catalog address is not allowed.',
             JsonCatalog::fetch('http://[::ffff:169.254.169.254]/latest/')['error']
         );
+        foreach ( array(
+            'http://127.0.0.1/catalog.json',
+            'http://2130706433/catalog.json',
+            'http://10.1.2.3/catalog.json',
+            'http://172.16.5.5/catalog.json',
+            'http://192.168.1.1/catalog.json',
+            'http://100.64.0.1/catalog.json',
+            'http://192.0.2.1/catalog.json',
+            'http://198.18.0.1/catalog.json',
+            'http://203.0.113.1/catalog.json',
+            'http://224.0.0.1/catalog.json',
+            'http://[::1]/catalog.json',
+            'http://[fc00::1]/catalog.json',
+            'http://[fd00::1]/catalog.json',
+            'http://[fe80::1]/catalog.json',
+            'http://[ff02::1]/catalog.json',
+            'http://[100::1]/catalog.json',
+            'http://[::ffff:127.0.0.1]/catalog.json',
+            'http://[::ffff:10.0.0.1]/catalog.json',
+            'http://localhost/catalog.json',
+        ) as $blocked ) {
+            $this->assertSame(
+                'That catalog address is not allowed.',
+                JsonCatalog::fetch($blocked)['error'],
+                $blocked
+            );
+        }
+    }
+
+    public function testDemoLoginAllowsLoopbackAndPrivateCatalogs() {
+        global $CFG;
+        $CFG->qa_demo_login = true;
+        $blocked = new \ReflectionMethod(JsonCatalog::class, 'ipIsBlocked');
+        $this->assertFalse($blocked->invoke(null, '127.0.0.1'));
+        $this->assertFalse($blocked->invoke(null, '10.1.2.3'));
+        $this->assertFalse($blocked->invoke(null, '192.168.1.1'));
+        $this->assertFalse($blocked->invoke(null, '::1'));
+        $this->assertTrue($blocked->invoke(null, '169.254.169.254'));
+        $this->assertTrue($blocked->invoke(null, '100.64.0.1'));
+        $this->assertTrue($blocked->invoke(null, '224.0.0.1'));
+        $this->assertFalse($blocked->invoke(null, '8.8.8.8'));
+        $this->assertTrue(\Tsugi\Util\Net::isDangerousAddress('127.0.0.1'));
+        $this->assertTrue(\Tsugi\Util\Net::isDangerousAddress('10.1.2.3'));
+
+        $CFG->qa_demo_login = false;
+        $this->assertTrue($blocked->invoke(null, '127.0.0.1'));
+        $this->assertTrue($blocked->invoke(null, '10.1.2.3'));
+        $CFG->qa_demo_login = 'true';
+        $this->assertTrue($blocked->invoke(null, '127.0.0.1'));
     }
 
     public function testFetchReadsStaticAndDynamicCatalogs() {
+        global $CFG;
+        $CFG->qa_demo_login = true;
         $dir = sys_get_temp_dir().'/tsugi-json-catalog-'.bin2hex(random_bytes(4));
         mkdir($dir);
         file_put_contents($dir.'/catalog.json', $this->sampleCatalog());

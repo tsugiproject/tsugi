@@ -541,54 +541,26 @@ class JsonCatalog {
     }
 
     /**
-     * Block link-local and other reserved addresses. Loopback and private
-     * ranges stay allowed so a catalog on this machine can be loaded.
+     * Refuse an address that is not a public unicast destination.
+     *
+     * Loopback and private ranges are allowed only when $CFG->qa_demo_login
+     * is boolean true. The address rules live in Net::isDangerousAddress().
      *
      * @param string $ip
      */
     private static function ipIsBlocked($ip) {
-        if ( filter_var($ip, FILTER_VALIDATE_IP) === false ) {
-            return true;
-        }
-        if ( self::ipIsLoopback($ip) ) {
+        if ( self::localCatalogsAllowed() && Net::isLocalAddress($ip) ) {
             return false;
         }
-        $mapped = self::mappedV4($ip);
-        if ( $mapped !== null ) {
-            return self::ipIsBlocked($mapped);
-        }
-        if ( filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE) === false ) {
-            return true;
-        }
-        return false;
+        return Net::isDangerousAddress($ip);
     }
 
     /**
-     * @param string $ip
+     * QA back door for a catalog on this machine or a private network.
      */
-    private static function ipIsLoopback($ip) {
-        if ( filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ) {
-            return str_starts_with($ip, '127.');
-        }
-        $packed = @inet_pton($ip);
-        return $packed !== false && $packed === inet_pton('::1');
-    }
-
-    /**
-     * @param string $ip
-     * @return string|null
-     */
-    private static function mappedV4($ip) {
-        $packed = @inet_pton($ip);
-        if ( $packed === false || strlen($packed) !== 16 ) {
-            return null;
-        }
-        $prefix = substr($packed, 0, 12);
-        if ( $prefix !== "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" ) {
-            return null;
-        }
-        $v4 = inet_ntop(substr($packed, 12));
-        return is_string($v4) ? $v4 : null;
+    private static function localCatalogsAllowed() {
+        global $CFG;
+        return isset($CFG->qa_demo_login) && $CFG->qa_demo_login === true;
     }
 
     /**

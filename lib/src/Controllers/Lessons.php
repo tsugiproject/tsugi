@@ -4346,9 +4346,11 @@ $(function(){
         if ( ! is_string($html) || $html === '' ) {
             return $html;
         }
+        // stopPropagation so a modal or link that wraps the icon does not
+        // cancel the toggle. The box stays after the icon.
         $box = '<input type="checkbox" class="tsugi-step-box" aria-label="'
             .htmlspecialchars(__('Mark this done'), ENT_QUOTES, 'UTF-8')
-            .'" autocomplete="off">';
+            .'" autocomplete="off" onclick="event.stopPropagation()">';
         return self::rewriteStepLis($html, $box);
     }
 

@@ -23,7 +23,7 @@ a { color: #0b57d0; }
 <main>
 <h1>JSON Catalog</h1>
 <p>A JSON Catalog is a list of resources another application can show so a person can choose one. Tsugi Lessons uses it as a source of URLs. A course lists catalog addresses in Settings, and a lesson searches those catalogs. The address stored on the lesson is the chosen item’s <code>url</code>, not the catalog address.</p>
-<p>The document is a minimal profile of <a href="https://www.jsonfeed.org/version/1.1/">JSON Feed 1.1</a>. It is not a separate format. A valid catalog is also a valid JSON Feed. There is no account, registration, or launch. The reader fetches one URL, walks <code>items</code> in order, and shows each title and description.</p>
+<p>The document is a minimal profile of <a href="https://www.jsonfeed.org/version/1.1/">JSON Feed 1.1</a>. It is not a separate format. A valid catalog is also a valid JSON Feed. There is no account, registration, or launch. The reader fetches one public http or https URL, walks <code>items</code> in order, and shows each title and description. Loopback and private addresses are refused unless <code>qa_demo_login</code> is turned on for a QA site.</p>
 
 <h2>What a publisher sends</h2>
 <p>The response is UTF-8 JSON. <code>Content-Type: application/feed+json</code> is preferred. A static file with another JSON content type is fine. Unknown fields are ignored, including extension objects whose names start with <code>_</code>. Publication dates are not used.</p>

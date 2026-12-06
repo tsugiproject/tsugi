@@ -490,15 +490,178 @@ class Net {
     }
 
     /**
-     * Return true if we have a routable address
+     * True when PHP's private and reserved flags accept the address.
+     *
+     * This is the check for a client address. A URL that Tsugi itself will
+     * fetch uses isDangerousAddress(), which also refuses mapped, shared,
+     * documentation, and multicast ranges.
+     *
+     * https://stackoverflow.com/questions/13818064/check-if-an-ip-address-is-private
      */
-    // https://stackoverflow.com/questions/13818064/check-if-an-ip-address-is-private
     public static function isRoutable($ipaddr) {
         return $ipaddr == filter_var(
             $ipaddr,
             FILTER_VALIDATE_IP,
             FILTER_FLAG_NO_PRIV_RANGE |  FILTER_FLAG_NO_RES_RANGE
         );
+    }
+
+    /**
+     * True when this address must not be the target of a fetch Tsugi makes.
+     *
+     * Invalid input is dangerous. Loopback, private, link-local, reserved,
+     * multicast, and the other special-use ranges are dangerous. An IPv4
+     * address written as IPv6 is judged as the IPv4 address. This does not
+     * look at $CFG->qa_demo_login; a caller that allows a local catalog
+     * checks isLocalAddress() itself.
+     *
+     * @param mixed $ip
+     */
+    public static function isDangerousAddress($ip) {
+        $ip = self::canonicalAddress($ip);
+        if ( $ip === null ) {
+            return true;
+        }
+        $flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
+        if ( filter_var($ip, FILTER_VALIDATE_IP, $flags) === false ) {
+            return true;
+        }
+        return self::addressIsSpecialUse($ip);
+    }
+
+    /**
+     * True for loopback or private (RFC1918, or IPv6 unique-local).
+     *
+     * Link-local and the other special-use ranges are not local. An IPv4
+     * address written as IPv6 is judged as the IPv4 address.
+     *
+     * @param mixed $ip
+     */
+    public static function isLocalAddress($ip) {
+        $ip = self::canonicalAddress($ip);
+        if ( $ip === null ) {
+            return false;
+        }
+        if ( self::addressIsLoopback($ip) ) {
+            return true;
+        }
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false;
+    }
+
+    /**
+     * A validated address, with an IPv4-mapped IPv6 address reduced to IPv4.
+     *
+     * @param mixed $ip
+     * @return string|null
+     */
+    private static function canonicalAddress($ip) {
+        if ( ! is_string($ip) || filter_var($ip, FILTER_VALIDATE_IP) === false ) {
+            return null;
+        }
+        $mapped = self::mappedV4($ip);
+        if ( $mapped !== null ) {
+            return $mapped;
+        }
+        return $ip;
+    }
+
+    /**
+     * @param string $ip
+     */
+    private static function addressIsLoopback($ip) {
+        if ( filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ) {
+            return str_starts_with($ip, '127.');
+        }
+        $packed = @inet_pton($ip);
+        return $packed !== false && $packed === inet_pton('::1');
+    }
+
+    /**
+     * @param string $ip
+     * @return string|null
+     */
+    private static function mappedV4($ip) {
+        $packed = @inet_pton($ip);
+        if ( $packed === false || strlen($packed) !== 16 ) {
+            return null;
+        }
+        $prefix = substr($packed, 0, 12);
+        if ( $prefix !== "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" ) {
+            return null;
+        }
+        $v4 = inet_ntop(substr($packed, 12));
+        return is_string($v4) ? $v4 : null;
+    }
+
+    /**
+     * Ranges PHP's private and reserved flags do not cover.
+     *
+     * @param string $ip
+     */
+    private static function addressIsSpecialUse($ip) {
+        if ( filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ) {
+            $n = ip2long($ip);
+            if ( $n === false ) {
+                return true;
+            }
+            $n = (int) sprintf('%u', $n);
+            $ranges = array(
+                array('100.64.0.0', '100.127.255.255'),
+                array('192.0.0.0', '192.0.0.255'),
+                array('192.0.2.0', '192.0.2.255'),
+                array('192.88.99.0', '192.88.99.255'),
+                array('198.18.0.0', '198.19.255.255'),
+                array('198.51.100.0', '198.51.100.255'),
+                array('203.0.113.0', '203.0.113.255'),
+                array('224.0.0.0', '239.255.255.255'),
+            );
+            foreach ( $ranges as $range ) {
+                $start = (int) sprintf('%u', ip2long($range[0]));
+                $end = (int) sprintf('%u', ip2long($range[1]));
+                if ( $n >= $start && $n <= $end ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        $packed = @inet_pton($ip);
+        if ( $packed === false || strlen($packed) !== 16 ) {
+            return true;
+        }
+        if ( (ord($packed[0]) & 0xFF) === 0xFF ) {
+            return true;
+        }
+        $prefixes = array(
+            array('100::', 64),
+            array('64:ff9b::', 96),
+            array('64:ff9b:1::', 48),
+            array('2001:2::', 48),
+        );
+        foreach ( $prefixes as $prefix ) {
+            $want = @inet_pton($prefix[0]);
+            if ( $want !== false && self::packedPrefix($packed, $want, $prefix[1]) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param string $packed
+     * @param string $want
+     * @param int $bits
+     */
+    private static function packedPrefix($packed, $want, $bits) {
+        $bytes = intdiv($bits, 8);
+        if ( substr($packed, 0, $bytes) !== substr($want, 0, $bytes) ) {
+            return false;
+        }
+        $rem = $bits % 8;
+        if ( $rem === 0 ) {
+            return true;
+        }
+        $mask = (0xFF << (8 - $rem)) & 0xFF;
+        return (ord($packed[$bytes]) & $mask) === (ord($want[$bytes]) & $mask);
     }
 
     /**
