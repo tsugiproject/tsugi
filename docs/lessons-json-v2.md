@@ -91,10 +91,11 @@ An explicit `subtype` is never replaced by inference.
 
 ## Web link `target`
 
-`target` is the launch target. The stored names are the Common Cartridge
-names `_blank`, `modal`, `_self`, and Tsugi's `embed`. Import, authoring,
-export, and launch each resolve those against the LTI names. See
-[launch-target.md](launch-target.md).
+`target` is the launch target. The stored names are `_blank`, `_self`,
+`modal`, and `embed`. `_blank` and `_self` are the HTML browsing-context
+names Common Cartridge uses. `modal` and `embed` are Tsugi conventions.
+Import, authoring, export, and launch each resolve those against the LTI
+names. See [launch-target.md](launch-target.md).
 
 ## Unknown fields
 

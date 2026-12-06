@@ -1408,6 +1408,7 @@ array( "{$CFG->dbprefix}lti_content",
     -- window: a new window.
     -- iframe: LTI document target iframe, shown as a modal. There is no modal value.
     -- embed: embedded in the lesson page. The screen calls this Embedded inline.
+    -- inline: the earlier stored word for that same placement. Still allowed.
     target              VARCHAR(32) NOT NULL DEFAULT 'window',
 
     -- Placement custom parameters. Not the registration message custom.
@@ -1443,7 +1444,7 @@ array( "{$CFG->dbprefix}lti_content",
     -- Upgrade adds this unique only after a scan finds no repeated (context_id, resource_link_id).
     CONSTRAINT `{$CFG->dbprefix}lti_content_const_resource_link_id` UNIQUE (context_id, resource_link_id),
     CONSTRAINT `{$CFG->dbprefix}lti_content_chk_1` CHECK (
-        target IN ('window', 'iframe', 'embed')
+        target IN ('window', 'iframe', 'embed', 'inline')
     ),
 
     INDEX `{$CFG->dbprefix}lti_content_indx_1` (context_id, key_id),
@@ -2785,23 +2786,17 @@ $DATABASE_UPGRADE = function($oldversion) {
                    AND CONSTRAINT_NAME = :constraint_name",
                 array(':constraint_name' => $content_target_chk)
             );
-            $check_clause = is_array($check_row) ? (string) ($check_row['check_clause'] ?? '') : '';
-            if ( strpos($check_clause, 'inline') !== false ) {
-                $sql = "UPDATE {$content_table} SET target = 'embed' WHERE target = 'inline'";
+            $check_clause = is_array($check_row)
+                ? (string) \Tsugi\Util\U::getIgnoreCase($check_row, 'check_clause', '')
+                : '';
+            // Add embed and keep inline. One ALTER so a rejected change leaves the old check in place.
+            if ( strpos($check_clause, 'embed') === false || strpos($check_clause, 'inline') === false ) {
+                $sql = "ALTER TABLE {$content_table} DROP CONSTRAINT `{$content_target_chk}`, "
+                    ."ADD CONSTRAINT `{$content_target_chk}` CHECK (target IN ('window', 'iframe', 'embed', 'inline'))";
                 echo("Upgrading: ".$sql."<br/>\n");
                 error_log("Upgrading: ".$sql);
                 $q = $PDOX->queryReturnError($sql);
-                if ( ! $q->success ) die("Unable to rename lti_content inline targets: ".$q->errorImplode."<br/>\n");
-                $sql = "ALTER TABLE {$content_table} DROP CHECK `{$content_target_chk}`";
-                echo("Upgrading: ".$sql."<br/>\n");
-                error_log("Upgrading: ".$sql);
-                $q = $PDOX->queryReturnError($sql);
-                if ( ! $q->success ) die("Unable to drop {$content_target_chk}: ".$q->errorImplode."<br/>\n");
-                $sql = "ALTER TABLE {$content_table} ADD CONSTRAINT `{$content_target_chk}` CHECK (target IN ('window', 'iframe', 'embed'))";
-                echo("Upgrading: ".$sql."<br/>\n");
-                error_log("Upgrading: ".$sql);
-                $q = $PDOX->queryReturnError($sql);
-                if ( ! $q->success ) die("Unable to add {$content_target_chk}: ".$q->errorImplode."<br/>\n");
+                if ( ! $q->success ) die("Unable to widen {$content_target_chk}: ".$q->errorImplode."<br/>\n");
             }
         }
 

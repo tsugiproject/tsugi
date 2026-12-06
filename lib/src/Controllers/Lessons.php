@@ -395,7 +395,9 @@ class Lessons extends Tool {
         $lessons_file_escaped = htmlspecialchars($doc['label']);
         $course_catalogs = JsonCatalog::entriesFromDocument($lessons_data['catalogs'] ?? null);
         unset($lessons_data['catalogs']);
-        $lessons_json = json_encode($lessons_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        // HEX_TAG keeps a title such as </script> inside the string. The author
+        // page prints this JSON directly into a script element.
+        $lessons_json = json_encode($lessons_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
         $export_url = U::addSession($this->toolHome(self::ROUTE) . '/_author/export');
         $export_v2_url = U::addSession($this->toolHome(self::ROUTE) . '/_author/export-v2');
         $import_url = U::addSession($this->withAuthorReturn($this->toolHome(self::ROUTE) . '/_author/import'));

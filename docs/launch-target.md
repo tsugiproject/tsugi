@@ -38,8 +38,8 @@ names. A missing target on the web-link form shows Modal until it is saved.
 
 An `lti_content` row uses a shorter list: `window`, `iframe`, and `embed`.
 `window` is a new page, `iframe` is the modal, and `embed` is the in-page
-embed. A posted `inline` is stored as `embed`. Upgrade rewrites an old
-`inline` row to `embed`.
+embed. A posted `inline` is stored as `embed`. The column check also allows
+`inline`, and an old `inline` row is left unchanged.
 
 ## Common Cartridge
 
@@ -103,7 +103,7 @@ use one closed list. The 1.3 claim says the value must be one of these.
 The parameter is optional in 1.1. There is no `embed`, `modal`, `_blank`, or
 `_self`.
 
-**Current launch from a lesson item.**
+**Current launch from a lesson item with a deployment and no content row** (`Tool::sendCourseToolResourceLink`).
 
 | Stored | 1.1 parameter | 1.3 `document_target` in the id token |
 |---|---|---|
@@ -122,6 +122,10 @@ spec rule.
 An empty tool target is embedded in the lesson UI (`embedsInline` is true
 for `''`) while the 1.3 token says `window` and the 1.1 parameter is absent.
 See the recommended changes.
+
+A file-backed lesson item has neither a content row nor a deployment.
+`Tool::sendLti11LaunchFromLessonsItem` signs that launch as LTI 1.1 and does
+not send `launch_presentation_document_target`.
 
 **Current launch from an `lti_content` row** (`Tool::sendLti11LaunchFromContent`):
 `embed` and `inline` omit the document target and keep the lesson frame;
@@ -161,9 +165,12 @@ The seven values, in the specification's words:
   element the consumer creates, also used to size a popup.
 
 Tsugi does not write a Deep Linking 1.0 return onto a lesson `target`. The
-deep-linking request Tsugi sends today is a 2.0 request, and it accepts only
-`iframe` and `window`. A tool that honors that list will not return `embed`,
-`frame`, `popup`, `overlay`, or `none`.
+deep-linking request a lesson sends today is a 2.0 request, and it accepts
+only `iframe` and `window`. A tool that honors that list will not return
+`embed`, `frame`, `popup`, `overlay`, or `none`. Peer grade still sends a
+Deep Linking 1.0 `ContentItemSelectionRequest` through `LTIX::getContentItem`.
+That request also accepts only `iframe` and `window`, and it does not set a
+lesson target.
 
 **Proposed mapping into the four stored values. Not implemented.** Dimensions
 and `windowFeatures` are dropped in every row.
