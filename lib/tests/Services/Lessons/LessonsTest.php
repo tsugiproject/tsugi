@@ -1237,12 +1237,17 @@ class LessonsTest extends \PHPUnit\Framework\TestCase
             'subtype' => 'reference',
             'title' => 'Inline Link',
             'href' => 'http://example.com/inline',
-            'target' => 'iframe',
+            'target' => 'embed',
         ];
         ob_start();
         \Tsugi\Controllers\Lessons::renderItem($lessons, $item, $module);
         $output = ob_get_clean();
         $this->assertSame('iframe', \Tsugi\Controllers\Lessons::webLinkOpenMode($item));
+        $this->assertSame('modal', \Tsugi\Controllers\Lessons::webLinkOpenMode((object) array(
+            'type' => 'web_link',
+            'href' => 'http://example.com/inline',
+            'target' => 'iframe',
+        )));
         $this->assertSame('', \Tsugi\Controllers\Lessons::webLinkTargetAttrs($item));
         $this->assertStringContainsString('class="tsugi-inline-embed"', $output);
         $this->assertStringNotContainsString('lti_frameClose', $output);

@@ -470,7 +470,7 @@ abstract class Tool {
         }
         global $CFG;
         $target = isset($row['target']) ? (string) $row['target'] : 'window';
-        if ( $target === 'inline' ) {
+        if ( $target === 'embed' || $target === 'inline' ) {
             $documentTarget = '';
             $embed = true;
         } else if ( $target === 'iframe' ) {

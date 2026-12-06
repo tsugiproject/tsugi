@@ -21,6 +21,7 @@ their code (for example `tool/`, `admin/`).
 | [tenancy.md](tenancy.md) | `lti_key` is today's tenant unit; `lti_org` is inside a key; a later tenant may group keys and orgs |
 | [lti-privacy-launch.md](lti-privacy-launch.md) | LTI 1.3 privacy launch on the course-tools test page |
 | [lessons-json-v2.md](lessons-json-v2.md) | Lessons foundational types, subtypes, and JSON v2 export |
+| [launch-target.md](launch-target.md) | Lesson launch target: cartridge names, LTI names, import, author, export, and launch |
 | [json-catalog.html](json-catalog.html) | JSON Catalog, the JSON Feed 1.1 profile a course searches from a lesson |
 | [quiz1.md](quiz1.md) | Native Quiz1 editor, semantic model, and CC QTI 1.2.1 export |
 | [tsugi-plus-design.md](tsugi-plus-design.md) | Tsugi Plus as built: one LMS course, one manifest, launch and course navigation |

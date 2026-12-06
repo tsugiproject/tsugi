@@ -4512,13 +4512,13 @@ JS;
         if ( $content_id > 0 ) {
             $row = LtiContentService::find(ReqScope::currentContextId(), $content_id);
             $stored = is_array($row) && isset($row['target']) ? strtolower(trim((string) $row['target'])) : '';
-            return $stored !== 'inline';
+            return $stored !== 'embed' && $stored !== 'inline';
         }
         if ( LessonsNormalize::isDiscussion($item) ) {
             return false;
         }
         $target = isset($item->target) ? strtolower(trim((string) $item->target)) : '';
-        return $target === '_blank' || $target === 'blank' || $target === 'window' || $target === 'modal';
+        return $target === '_blank' || $target === 'blank' || $target === 'window' || $target === 'modal' || $target === 'iframe';
     }
 
     /**

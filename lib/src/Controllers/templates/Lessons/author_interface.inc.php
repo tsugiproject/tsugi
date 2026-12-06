@@ -1754,7 +1754,9 @@ function ltiContentFieldsHtml(item) {
     }).join('');
     const ready = !!(row && row.id);
     const disabled = ready ? '' : 'disabled';
-    const target = row && row.target ? row.target : 'window';
+    const rawTarget = String(row && row.target ? row.target : 'window').toLowerCase();
+    const target = (rawTarget === 'embed' || rawTarget === 'inline') ? 'embed'
+        : (rawTarget === 'iframe' || rawTarget === 'modal' ? 'iframe' : 'window');
     const namesOn = row ? !!row.send_name : false;
     const emailOn = row ? !!row.send_email : false;
     const gradeOn = row ? !!row.send_grade : false;
@@ -1800,9 +1802,9 @@ function ltiContentFieldsHtml(item) {
             <div class="form-group">
                 <label>Open:</label>
                 <div class="form-group-radios">
-                    <label><input type="radio" name="edit-lti-open" value="window" ${target === 'window' ? 'checked' : ''} ${disabled} onchange="patchLtiContent()"> New window</label>
                     <label><input type="radio" name="edit-lti-open" value="iframe" ${target === 'iframe' ? 'checked' : ''} ${disabled} onchange="patchLtiContent()"> Modal</label>
-                    <label><input type="radio" name="edit-lti-open" value="inline" ${target === 'inline' ? 'checked' : ''} ${disabled} onchange="patchLtiContent()"> Embedded inline</label>
+                    <label><input type="radio" name="edit-lti-open" value="window" ${target === 'window' ? 'checked' : ''} ${disabled} onchange="patchLtiContent()"> New window</label>
+                    <label><input type="radio" name="edit-lti-open" value="embed" ${target === 'embed' ? 'checked' : ''} ${disabled} onchange="patchLtiContent()"> Embedded inline</label>
                 </div>
             </div>
             ${dueDateFieldHtml(
@@ -1859,9 +1861,10 @@ function ltiPickerFieldsHtml(item) {
         `;
     }
     const keepLaunch = item.launch ? 'data-keep="1"' : '';
-    const openChoice = item.target === '_self' ? '_self'
-        : (item.target === 'modal' ? 'modal'
-        : (item.target === 'iframe' ? 'iframe' : '_blank'));
+    const openRaw = String(item.target || '').toLowerCase();
+    const openChoice = (openRaw === 'frame' || openRaw === '_self' || openRaw === 'self') ? '_self'
+        : (openRaw === 'embed' || openRaw === 'inline' ? 'embed'
+        : (openRaw === 'modal' || openRaw === 'iframe' ? 'modal' : '_blank'));
     const namesOn = ltiPrivacyChecked(item, 'send_name', found);
     const emailOn = ltiPrivacyChecked(item, 'send_email', found);
     const gradeAllowed = !!(found && found.send_grade);
@@ -1912,7 +1915,7 @@ function ltiPickerFieldsHtml(item) {
                     <label><input type="radio" name="edit-lti-open" value="_self" ${openChoice === '_self' ? 'checked' : ''}> Same page</label>
                     <label><input type="radio" name="edit-lti-open" value="_blank" ${openChoice === '_blank' ? 'checked' : ''}> New page</label>
                     <label><input type="radio" name="edit-lti-open" value="modal" ${openChoice === 'modal' ? 'checked' : ''}> Modal</label>
-                    <label><input type="radio" name="edit-lti-open" value="iframe" ${openChoice === 'iframe' ? 'checked' : ''}> Embedded inline</label>
+                    <label><input type="radio" name="edit-lti-open" value="embed" ${openChoice === 'embed' ? 'checked' : ''}> Embedded inline</label>
                 </div>
             </div>
             ${dueDateFieldHtml(dueShown, {resource_link_id: duePublished ? dueRlid : '', published: duePublished ? 1 : 0})}
@@ -4164,16 +4167,17 @@ function applyWebLinkPick(picked) {
 }
 
 function openTargetFieldsHtml(item) {
-    const openTarget = item.target === '_self' ? '_self'
-        : (item.target === '_blank' ? '_blank'
-        : (item.target === 'iframe' ? 'iframe' : 'modal'));
+    const t = String(item.target || '').toLowerCase();
+    const openTarget = (t === 'window' || t === 'blank' || t === '_blank') ? '_blank'
+        : (t === 'embed' || t === 'inline' ? 'embed'
+        : (t === 'frame' || t === '_self' || t === 'self' ? '_self' : 'modal'));
     return `
             <div class="form-group">
                 <label>Open:</label>
                 <div class="form-group-radios">
                     <label><input type="radio" name="edit-target" value="modal" ${openTarget === 'modal' ? 'checked' : ''}> Modal</label>
                     <label><input type="radio" name="edit-target" value="_blank" ${openTarget === '_blank' ? 'checked' : ''}> New page</label>
-                    <label><input type="radio" name="edit-target" value="iframe" ${openTarget === 'iframe' ? 'checked' : ''}> Embedded inline</label>
+                    <label><input type="radio" name="edit-target" value="embed" ${openTarget === 'embed' ? 'checked' : ''}> Embedded inline</label>
                     <label><input type="radio" name="edit-target" value="_self" ${openTarget === '_self' ? 'checked' : ''}> Same page</label>
                 </div>
             </div>
@@ -4182,7 +4186,7 @@ function openTargetFieldsHtml(item) {
 
 function applyOpenTarget(item) {
     const targetVal = $('input[name="edit-target"]:checked').val();
-    if (targetVal === '_self' || targetVal === '_blank' || targetVal === 'iframe') {
+    if (targetVal === '_blank' || targetVal === 'embed' || targetVal === '_self') {
         item.target = targetVal;
     } else {
         item.target = 'modal';

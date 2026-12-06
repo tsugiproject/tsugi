@@ -3223,19 +3223,28 @@ $(function(){
         if ( FileRepository::isUploadedFileHref($href) ) {
             return 'blank';
         }
-        if ( $target === '_self' ) {
-            return 'self';
+        $t = strtolower($target);
+        // Stored values are the cartridge names: _blank, modal, _self, embed.
+        // window, iframe, and frame are the LTI names and render the same way.
+        if ( $t === 'window' || $t === 'blank' || $t === '_blank' ) {
+            return 'blank';
         }
-        if ( $target === 'modal' ) {
-            return 'modal';
-        }
-        if ( $target === 'iframe' ) {
+        if ( $t === 'embed' || $t === 'inline' ) {
             return 'iframe';
         }
-        if ( $target === '' && $type === 'html_page' ) {
+        if ( $t === 'frame' || $t === '_self' || $t === 'self' ) {
             return 'self';
         }
-        return 'blank';
+        if ( $t === 'modal' || $t === 'iframe' ) {
+            return 'modal';
+        }
+        if ( $t === '' && $type === 'html_page' ) {
+            return 'self';
+        }
+        if ( $t === '' ) {
+            return 'blank';
+        }
+        return 'modal';
     }
 
     /**
@@ -3834,13 +3843,19 @@ $(function(){
         if ( $target === '_blank' || $target === 'blank' || $target === 'window' ) {
             return 'blank';
         }
-        if ( $target === '_self' || $target === 'self' ) {
+        if ( $target === 'embed' || $target === 'inline' ) {
+            return 'iframe';
+        }
+        if ( $target === '_self' || $target === 'self' || $target === 'frame' ) {
             return 'self';
         }
-        if ( $target === 'modal' ) {
+        if ( $target === 'modal' || $target === 'iframe' ) {
             return 'modal';
         }
-        return 'iframe';
+        if ( $target === '' ) {
+            return 'iframe';
+        }
+        return 'modal';
     }
 
     /**
@@ -3961,10 +3976,13 @@ $(function(){
         if ( (int) $row['send_grade'] !== 1 && empty($row['link_id']) ) {
             $view->result = false;
         }
-        if ( (string) $row['target'] === 'inline' ) {
-            $view->target = 'iframe';
-        } else if ( (string) $row['target'] === 'iframe' ) {
+        $rowTarget = strtolower(trim((string) $row['target']));
+        if ( $rowTarget === 'embed' || $rowTarget === 'inline' ) {
+            $view->target = 'embed';
+        } else if ( $rowTarget === 'iframe' || $rowTarget === 'modal' ) {
             $view->target = 'modal';
+        } else if ( $rowTarget === 'frame' || $rowTarget === '_self' || $rowTarget === 'self' ) {
+            $view->target = '_self';
         } else {
             $view->target = '_blank';
         }

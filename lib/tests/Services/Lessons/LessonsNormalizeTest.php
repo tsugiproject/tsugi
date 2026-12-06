@@ -746,7 +746,7 @@ class LessonsNormalizeTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('href="https://video.example/embed/1"', $modal_html);
 
         $inline = $base;
-        $inline['target'] = 'iframe';
+        $inline['target'] = 'embed';
         ob_start();
         \Tsugi\Controllers\Lessons::renderItem($lessons, (object) $inline, $module);
         $inline_html = ob_get_clean();

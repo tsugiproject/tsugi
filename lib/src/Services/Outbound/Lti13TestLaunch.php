@@ -397,10 +397,8 @@ class Lti13TestLaunch {
             $hintBody['lineitems'] = false;
         }
         $presented = Lti11TestLaunch::documentTargetForLesson($documentTarget);
-        if ( $presented === 'iframe' || $presented === 'frame' ) {
-            $hintBody['document_target'] = 'iframe';
-        } else if ( $presented === 'window' ) {
-            $hintBody['document_target'] = 'window';
+        if ( $presented === 'window' || $presented === 'iframe' || $presented === 'frame' ) {
+            $hintBody['document_target'] = $presented;
         }
         $issuer = PlatformDynamicRegistration::openIdConfiguration()['issuer'];
         return array(

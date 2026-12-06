@@ -391,11 +391,11 @@ class LessonsCartridgeTest extends \PHPUnit\Framework\TestCase
             $dom = new \DOMDocument();
             $this->assertTrue($dom->loadXML($map['imsmanifest.xml']));
             $this->assertSame(
-                'window',
+                '_blank',
                 CC::lomIdentifiersFromItem($this->itemByTitle($dom, 'New tab'))[CC::LOM_CATALOG_DOCUMENT_TARGET]
             );
             $this->assertSame(
-                'iframe',
+                '_self',
                 CC::lomIdentifiersFromItem($this->itemByTitle($dom, 'Same page'))[CC::LOM_CATALOG_DOCUMENT_TARGET]
             );
             $this->assertSame(

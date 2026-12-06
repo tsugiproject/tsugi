@@ -536,7 +536,7 @@ class LessonsControllerTest extends \PHPUnit\Framework\TestCase
         $openChunk = substr($html, $openFn, 1400);
         $modalPos = strpos($openChunk, 'value="modal"');
         $newPos = strpos($openChunk, 'value="_blank"');
-        $inlinePos = strpos($openChunk, 'value="iframe"');
+        $inlinePos = strpos($openChunk, 'value="embed"');
         $samePos = strpos($openChunk, 'value="_self"');
         $this->assertNotFalse($modalPos);
         $this->assertNotFalse($newPos);
@@ -545,7 +545,6 @@ class LessonsControllerTest extends \PHPUnit\Framework\TestCase
         $this->assertLessThan($newPos, $modalPos);
         $this->assertLessThan($inlinePos, $newPos);
         $this->assertLessThan($samePos, $inlinePos);
-        $this->assertStringContainsString(": 'modal'", $openChunk);
         $this->assertStringContainsString("item.target = 'modal'", $openChunk);
         $this->assertStringContainsString('Embedded inline', $html);
         $this->assertStringNotContainsString('id="edit-catalog-url"', $html);

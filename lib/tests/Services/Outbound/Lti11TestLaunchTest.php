@@ -248,12 +248,15 @@ class Lti11TestLaunchTest extends PlatformSchemaCase
             $frameId
         );
         $this->assertTrue(Lti11TestLaunch::embedsInline(''));
-        $this->assertTrue(Lti11TestLaunch::embedsInline('iframe'));
+        $this->assertTrue(Lti11TestLaunch::embedsInline('embed'));
+        $this->assertTrue(Lti11TestLaunch::embedsInline('inline'));
+        $this->assertFalse(Lti11TestLaunch::embedsInline('iframe'));
         $this->assertFalse(Lti11TestLaunch::embedsInline('modal'));
         $this->assertSame($frameId, $resized['parameters']['ext_lti_element_id']);
         $this->assertNotSame($frameId, $launch['parameters']['ext_lti_element_id']);
         $this->assertSame('window', Lti11TestLaunch::documentTargetForLesson('_blank'));
-        $this->assertSame('window', Lti11TestLaunch::documentTargetForLesson('_self'));
+        $this->assertSame('frame', Lti11TestLaunch::documentTargetForLesson('_self'));
+        $this->assertSame('iframe', Lti11TestLaunch::documentTargetForLesson('modal'));
         $parms = $launch['parameters'];
         $this->assertSame('basic-lti-launch-request', $parms['lti_message_type']);
         $this->assertSame('lti_week_1', $parms['resource_link_id']);

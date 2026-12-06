@@ -587,7 +587,7 @@ class Lti11TestLaunch {
      */
     public static function embedsInline($lessonTarget) {
         $target = strtolower(trim((string) $lessonTarget));
-        return $target === '' || $target === 'iframe';
+        return $target === '' || $target === 'embed' || $target === 'inline';
     }
 
     /**
@@ -603,7 +603,8 @@ class Lti11TestLaunch {
     /**
      * LTI launch_presentation_document_target for a lesson open choice.
      *
-     * Same page and new page own the browser window. Modal and in-page use an iframe.
+     * The lesson stores the cartridge name. This returns the LTI name:
+     * window, iframe, or frame. embed has no LTI launch value, so the launch says iframe.
      * An empty value omits the parameter.
      *
      * @param string $lessonTarget
@@ -614,10 +615,11 @@ class Lti11TestLaunch {
         if ( $target === '' ) {
             return '';
         }
-        if ( $target === '_blank' || $target === 'window' || $target === 'blank' || $target === '_self' || $target === 'self' ) {
+        $stored = \Tsugi\Util\CC::storedOpenTarget($target);
+        if ( $stored === '_blank' ) {
             return 'window';
         }
-        if ( $target === 'frame' ) {
+        if ( $stored === '_self' ) {
             return 'frame';
         }
         return 'iframe';

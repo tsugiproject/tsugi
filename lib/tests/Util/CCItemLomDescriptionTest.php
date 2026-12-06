@@ -149,24 +149,35 @@ class CCItemLomDescriptionTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('_blank', CC::windowTargetFromLesson((object) array('target' => '_blank')));
         $this->assertSame('_blank', CC::windowTargetFromLesson((object) array('target' => 'window')));
         $this->assertSame('_self', CC::windowTargetFromLesson((object) array('target' => '_self')));
-        $this->assertSame('_self', CC::windowTargetFromLesson((object) array('target' => 'iframe')));
+        $this->assertSame('_self', CC::windowTargetFromLesson((object) array('target' => 'frame')));
+        $this->assertSame('_self', CC::windowTargetFromLesson((object) array('target' => 'embed')));
+        $this->assertSame('_self', CC::windowTargetFromLesson((object) array('target' => 'inline')));
+        $this->assertSame('modal', CC::windowTargetFromLesson((object) array('target' => 'iframe')));
         $this->assertSame('modal', CC::windowTargetFromLesson((object) array('target' => 'modal')));
         $this->assertNull(CC::windowTargetFromLesson((object) array('title' => 'Docs')));
         $this->assertNull(CC::windowTargetFromLesson((object) array('target' => '')));
         $this->assertSame('_blank', CC::lessonTargetFromWindowTarget('_blank'));
-        $this->assertSame('_self', CC::lessonTargetFromWindowTarget('iframe'));
+        $this->assertSame('_blank', CC::lessonTargetFromWindowTarget('blank'));
+        $this->assertSame('modal', CC::lessonTargetFromWindowTarget('iframe'));
         $this->assertSame('modal', CC::lessonTargetFromWindowTarget('modal'));
+        $this->assertSame('_self', CC::lessonTargetFromWindowTarget('_self'));
+        $this->assertSame('embed', CC::lessonTargetFromWindowTarget('inline'));
+        $this->assertSame('embed', CC::lessonTargetFromWindowTarget('embed'));
         $this->assertNull(CC::lessonTargetFromWindowTarget(''));
         $this->assertTrue(CC::canvasNewTabForWindowTarget('_blank'));
         $this->assertFalse(CC::canvasNewTabForWindowTarget('_self'));
         $this->assertFalse(CC::canvasNewTabForWindowTarget('modal'));
         $this->assertTrue(CC::canvasNewTabForWindowTarget(null, true));
-        $this->assertSame('window', CC::documentTargetFromLesson((object) array('target' => '_blank')));
-        $this->assertSame('iframe', CC::documentTargetFromLesson((object) array('target' => '_self')));
-        $this->assertSame('frame', CC::documentTargetFromLesson((object) array('target' => 'frame')));
+        $this->assertSame('_blank', CC::documentTargetFromLesson((object) array('target' => '_blank')));
+        $this->assertSame('_self', CC::documentTargetFromLesson((object) array('target' => '_self')));
+        $this->assertSame('_self', CC::documentTargetFromLesson((object) array('target' => 'frame')));
         $this->assertSame('modal', CC::documentTargetFromLesson((object) array('target' => 'modal')));
+        $this->assertSame('modal', CC::documentTargetFromLesson((object) array('target' => 'iframe')));
+        $this->assertSame('embed', CC::documentTargetFromLesson((object) array('target' => 'inline')));
+        $this->assertSame('embed', CC::documentTargetFromLesson((object) array('target' => 'embed')));
         $this->assertSame('_blank', CC::lessonTargetFromDocumentTarget('window'));
-        $this->assertSame('_self', CC::lessonTargetFromDocumentTarget('iframe'));
+        $this->assertSame('modal', CC::lessonTargetFromDocumentTarget('iframe'));
+        $this->assertSame('_self', CC::lessonTargetFromDocumentTarget('frame'));
         $this->assertNull(CC::documentTargetFromLesson((object) array('title' => 'Docs')));
         $this->assertFalse(CC::canvasNewTabForWindowTarget(null, false));
     }
@@ -181,7 +192,7 @@ class CCItemLomDescriptionTest extends \PHPUnit\Framework\TestCase
             array(
                 CC::LOM_CATALOG_ICON => 'fa-globe',
                 CC::LOM_CATALOG_HREF_SOURCE => 'course',
-                CC::LOM_CATALOG_DOCUMENT_TARGET => 'window',
+                CC::LOM_CATALOG_DOCUMENT_TARGET => '_blank',
             ),
             CC::lomIdentifiersFromLesson((object) array(
                 'icon' => 'fa-globe',
@@ -222,7 +233,7 @@ class CCItemLomDescriptionTest extends \PHPUnit\Framework\TestCase
         $this->assertCount(3, $ids);
         $this->assertSame('fa-globe', $ids[CC::LOM_CATALOG_ICON]);
         $this->assertSame('course', $ids[CC::LOM_CATALOG_HREF_SOURCE]);
-        $this->assertSame('window', $ids[CC::LOM_CATALOG_DOCUMENT_TARGET]);
+        $this->assertSame('_blank', $ids[CC::LOM_CATALOG_DOCUMENT_TARGET]);
 
         $lom = $this->itemLom($item);
         $this->assertSame(3, $this->directIdentifierCount($lom));

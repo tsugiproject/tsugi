@@ -82,7 +82,7 @@ class CC extends \Tsugi\Util\TsugiDOM {
     const LOM_CATALOG_ICON = 'tsugi.icon';
     /** LOM general.identifier catalog for web-link URL vs course-content. */
     const LOM_CATALOG_HREF_SOURCE = 'tsugi.href_source';
-    /** LOM general.identifier catalog; LTI launch_presentation_document_target values. */
+    /** LOM general.identifier catalog; cartridge launch target: _blank, modal, _self, or embed. */
     const LOM_CATALOG_DOCUMENT_TARGET = 'tsugi.launch_presentation_document_target';
     /** LOM general.identifier catalog; lesson due day YYYY-MM-DD. Read on import. Not written on export. */
     const LOM_CATALOG_DUE = 'tsugi.due';
@@ -732,81 +732,95 @@ class CC extends \Tsugi\Util\TsugiDOM {
     }
 
     /**
+     * Lesson target stored on the item: _blank, modal, _self, or embed.
+     *
+     * Those are the Common Cartridge windowTarget names, plus embed. embed is
+     * the in-page embed. The screen still calls it Embedded inline. inline is
+     * the older stored word for embed. window, iframe, and frame are the LTI
+     * names and mean the same thing: a new page, a modal, and the same page.
+     * An incoming iframe is a modal here. Deep linking's embed is this value.
+     *
+     * @param mixed $target
+     * @return string|null
+     */
+    public static function storedOpenTarget($target) {
+        if ( is_object($target) || is_array($target) ) {
+            $target = self::lessonTargetValue($target);
+        }
+        if ( ! is_string($target) ) {
+            return null;
+        }
+        $t = strtolower(trim($target));
+        if ( $t === 'window' || $t === 'blank' || $t === '_blank' ) {
+            return '_blank';
+        }
+        if ( $t === 'embed' || $t === 'inline' ) {
+            return 'embed';
+        }
+        if ( $t === 'frame' || $t === '_self' || $t === 'self' ) {
+            return '_self';
+        }
+        if ( $t === 'iframe' || $t === 'modal' ) {
+            return 'modal';
+        }
+        return null;
+    }
+
+    /**
      * IMS webLink url/@windowTarget from a lesson/item target, or null to omit.
      *
-     * Maps Tsugi/LTI values onto the CC 1.2 attribute: _blank, _self, modal.
+     * Other LMSs read _blank, _self, or modal. Tsugi's embed stays in the
+     * page, so it is written as _self. The LOM entry still says embed.
      *
      * @param mixed $source lesson object/array, or a target string
      * @return string|null
      */
     public static function windowTargetFromLesson($source) {
-        $target = self::lessonTargetValue($source);
-        if ( $target === null ) {
-            return null;
-        }
-        $t = strtolower($target);
-        if ( $t === '_blank' || $t === 'window' || $t === 'blank' ) {
+        $stored = self::storedOpenTarget($source);
+        if ( $stored === '_blank' ) {
             return '_blank';
         }
-        if ( $t === '_self' || $t === 'iframe' || $t === 'frame' || $t === 'self' ) {
+        if ( $stored === '_self' || $stored === 'embed' ) {
             return '_self';
         }
-        if ( $t === 'modal' ) {
+        if ( $stored === 'modal' ) {
             return 'modal';
-        }
-        if ( $t === '_parent' || $t === '_top' ) {
-            return $t;
         }
         return null;
     }
 
     /**
-     * LTI launch_presentation_document_target from a lesson/item, or null to omit.
+     * Cartridge launch target written on export, or null to omit.
      *
-     * window / iframe / frame / modal (Tsugi).
+     * The value is the stored cartridge name: _blank, modal, _self, or embed.
+     * LTI names are resolved first, so a stored window, iframe, or frame is
+     * written as _blank, modal, or _self. A launch converts these to LTI.
      *
      * @param mixed $source lesson object/array, or a target string
      * @return string|null
      */
     public static function documentTargetFromLesson($source) {
-        $target = self::lessonTargetValue($source);
-        if ( $target === null ) {
-            return null;
-        }
-        $t = strtolower($target);
-        if ( $t === '_blank' || $t === 'window' || $t === 'blank' ) {
-            return 'window';
-        }
-        if ( $t === '_self' || $t === 'iframe' || $t === 'self' ) {
-            return 'iframe';
-        }
-        if ( $t === 'frame' ) {
-            return 'frame';
-        }
-        if ( $t === 'modal' ) {
-            return 'modal';
-        }
-        return null;
+        return self::storedOpenTarget($source);
     }
 
     /**
-     * Tsugi lesson target from an LTI document_target or IMS windowTarget, or null.
+     * Lesson target from an LTI document_target. Standard values are kept.
      *
      * @param mixed $documentTarget
      * @return string|null
      */
     public static function lessonTargetFromDocumentTarget($documentTarget) {
-        return self::windowTargetFromLesson($documentTarget);
+        return self::storedOpenTarget($documentTarget);
     }
 
     /**
-     * Tsugi lesson target from an IMS webLink windowTarget, or null.
+     * Lesson target from an IMS webLink windowTarget or an LTI destination.
      *
      * @param mixed $windowTarget
      * @return string|null
      */
     public static function lessonTargetFromWindowTarget($windowTarget) {
-        return self::windowTargetFromLesson($windowTarget);
+        return self::storedOpenTarget($windowTarget);
     }
 
     /**

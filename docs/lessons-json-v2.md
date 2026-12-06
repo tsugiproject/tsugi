@@ -91,15 +91,10 @@ An explicit `subtype` is never replaced by inference.
 
 ## Web link `target`
 
-`web_link` items (except video) may set `target`:
-
-| Value | Student open behavior |
-|-------|------------------------|
-| `_self` | Same browser window |
-| `_blank` | New tab (default when omitted) |
-| `modal` | In-page iframe overlay, with a new-window fallback |
-
-Video items keep their own overlay / new-tab behavior and do not use `target`.
+`target` is the launch target. The stored names are the Common Cartridge
+names `_blank`, `modal`, `_self`, and Tsugi's `embed`. Import, authoring,
+export, and launch each resolve those against the LTI names. See
+[launch-target.md](launch-target.md).
 
 ## Unknown fields
 

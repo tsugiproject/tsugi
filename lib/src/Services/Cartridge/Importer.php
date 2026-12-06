@@ -246,9 +246,7 @@ class Importer {
                 'href' => $url,
             );
             $target = CC::lessonTargetFromWindowTarget(Fingerprint::webLinkWindowTarget($xml));
-            if ( $target !== null ) {
-                $lesson['target'] = $target;
-            }
+            $lesson['target'] = $target !== null ? $target : '_blank';
             return array(
                 'local_kind' => 'web_link',
                 'local_id' => null,
@@ -401,6 +399,9 @@ class Importer {
         }
         if ( isset($row['target']) && is_string($row['target']) && $row['target'] !== '' ) {
             $dest['target'] = $row['target'];
+        } else if ( isset($dest['type']) && $dest['type'] === LessonsNormalize::TYPE_WEB_LINK
+            && ( ! isset($dest['target']) || $dest['target'] === '' ) ) {
+            $dest['target'] = '_blank';
         }
         $type = isset($dest['type']) ? $dest['type'] : '';
         $due = CC::organizationDue($row);
