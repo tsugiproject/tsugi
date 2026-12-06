@@ -564,4 +564,67 @@ class LessonsControllerTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('There is no Lessons content.', $html);
     }
 
+    public function testLessonSaveReadsCatalogsFromTheActiveManifest() {
+        global $CFG, $PDOX;
+        $hadPdo = isset($PDOX);
+        $savedPdo = $hadPdo ? $PDOX : null;
+        $savedSession = isset($_SESSION) && is_array($_SESSION) ? $_SESSION : array();
+        $CFG->dbprefix = 'test_';
+        $_SESSION = array(
+            'manifest_id' => 17,
+            'lti' => array('manifest_id' => 17),
+        );
+        $PDOX = new class {
+            public function rowDie($sql, $params) {
+                return array('manifest_id' => 99);
+            }
+        };
+        $active = json_encode(array(
+            'title' => 'Course',
+            'catalogs' => array(array(
+                'name' => 'New',
+                'url' => 'https://video.example/new/catalog.json',
+            )),
+        ));
+        $sessionCopy = json_encode(array(
+            'title' => 'Course',
+            'catalogs' => array(array(
+                'name' => 'Old',
+                'url' => 'https://video.example/old/catalog.json',
+            )),
+        ));
+        $cache = new class {
+            public $store = array();
+            public function isEnabled() {
+                return true;
+            }
+            public function get($key) {
+                return $this->store[$key] ?? null;
+            }
+        };
+        $cache->store[\Tsugi\Core\Manifest::cacheKey(99)] = $active;
+        $cache->store[\Tsugi\Core\Manifest::cacheKey(17)] = $sessionCopy;
+        \Tsugi\Core\Manifest::resetRequestCache();
+        \Tsugi\Core\Manifest::setMCache($cache);
+
+        try {
+            $this->assertSame(17, \Tsugi\Core\Manifest::activeId());
+            $this->assertSame(99, \Tsugi\Core\Manifest::idForContext(42));
+            $stored = new \ReflectionMethod(Lessons::class, 'storedCatalogs');
+            $this->assertSame(array(array(
+                'name' => 'New',
+                'url' => 'https://video.example/new/catalog.json',
+            )), $stored->invoke(null, 42));
+        } finally {
+            \Tsugi\Core\Manifest::resetRequestCache();
+            \Tsugi\Core\Manifest::setMCache(null);
+            $_SESSION = $savedSession;
+            if ( $hadPdo ) {
+                $PDOX = $savedPdo;
+            } else {
+                unset($PDOX);
+            }
+        }
+    }
+
 }

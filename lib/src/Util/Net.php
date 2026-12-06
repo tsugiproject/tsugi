@@ -507,6 +507,101 @@ class Net {
     }
 
     /**
+     * A hostname that is only digits.
+     *
+     * absent: not all digits. rejected: every all-digit host. Curl and the
+     * system resolver treat that form as an IPv4 address, and a leading zero
+     * as octal, so 01200000001 is 10.0.0.1 there and 71.134.140.1 in decimal.
+     * fetchTarget() refuses a rejected host instead of resolving it.
+     *
+     * @param mixed $host
+     * @return array{kind: string}
+     */
+    public static function integerHost($host) {
+        if ( ! is_string($host) || preg_match('/^\d+$/', $host) !== 1 ) {
+            return array('kind' => 'absent');
+        }
+        return array('kind' => 'rejected');
+    }
+
+    /**
+     * Absolute http or https URL with a host and no userinfo.
+     *
+     * @param mixed $url
+     */
+    public static function absoluteHttpUrl($url) {
+        return self::httpParts($url) !== null;
+    }
+
+    /**
+     * Host from an absolute http(s) URL, or an empty string.
+     *
+     * Brackets around an IPv6 address are removed. The host is lowercased.
+     *
+     * @param mixed $url
+     */
+    public static function urlHost($url) {
+        $parts = self::httpParts($url);
+        if ( $parts === null ) {
+            return '';
+        }
+        return $parts['host'];
+    }
+
+    /**
+     * Addresses a URL may be fetched from, after one resolution.
+     *
+     * reason is empty, scheme, blocked, unresolved, or ok. ok carries the
+     * addresses to pin. An all-digit host, and a dotted numeric host that is
+     * not a canonical address, are blocked and are not resolved. $allowLocal
+     * must be boolean true to accept loopback and private addresses. It does
+     * not accept link-local, multicast, or the other special-use ranges.
+     *
+     * @param mixed $url
+     * @param mixed $allowLocal
+     * @return array{reason: string, host: string, ips: array<int, string>}
+     */
+    public static function fetchTarget($url, $allowLocal = false) {
+        $none = array('host' => '', 'ips' => array());
+        if ( ! is_string($url) || trim($url) === '' ) {
+            return $none + array('reason' => 'empty');
+        }
+        $parts = self::httpParts($url);
+        if ( $parts === null ) {
+            return $none + array('reason' => 'scheme');
+        }
+        $ips = self::addressesForHost($parts['host']);
+        if ( $ips === null ) {
+            return array('reason' => 'blocked', 'host' => $parts['host'], 'ips' => array());
+        }
+        if ( $ips === array() ) {
+            return array('reason' => 'unresolved', 'host' => $parts['host'], 'ips' => array());
+        }
+        foreach ( $ips as $ip ) {
+            if ( ! self::addressAllowedForFetch($ip, $allowLocal) ) {
+                return array('reason' => 'blocked', 'host' => $parts['host'], 'ips' => array());
+            }
+        }
+        return array('reason' => 'ok', 'host' => $parts['host'], 'ips' => $ips);
+    }
+
+    /**
+     * True when this address may be the target of a fetch.
+     *
+     * $allowLocal must be boolean true to accept loopback and private
+     * addresses. Every other dangerous address stays refused.
+     *
+     * @param mixed $ip
+     * @param mixed $allowLocal
+     */
+    public static function addressAllowedForFetch($ip, $allowLocal = false) {
+        if ( $allowLocal === true && self::isLocalAddress($ip) ) {
+            return true;
+        }
+        return ! self::isDangerousAddress($ip);
+    }
+
+    /**
      * True when this address must not be the target of a fetch Tsugi makes.
      *
      * Invalid input is dangerous. Loopback, private, link-local, reserved,
@@ -546,6 +641,130 @@ class Net {
             return true;
         }
         return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false;
+    }
+
+    /**
+     * Parsed absolute http(s) URL, or null.
+     *
+     * @param mixed $url
+     * @return array{scheme: string, host: string}|null
+     */
+    private static function httpParts($url) {
+        if ( ! is_string($url) ) {
+            return null;
+        }
+        $url = trim($url);
+        if ( $url === '' || strlen($url) > 2048 ) {
+            return null;
+        }
+        if ( preg_match('/[\x00-\x20]/', $url) ) {
+            return null;
+        }
+        $parts = parse_url($url);
+        if ( ! is_array($parts) ) {
+            return null;
+        }
+        $scheme = isset($parts['scheme']) ? strtolower($parts['scheme']) : '';
+        if ( $scheme !== 'http' && $scheme !== 'https' ) {
+            return null;
+        }
+        if ( isset($parts['user']) || isset($parts['pass']) ) {
+            return null;
+        }
+        $host = isset($parts['host']) ? self::normalizeHost($parts['host']) : '';
+        if ( $host === '' ) {
+            return null;
+        }
+        return array('scheme' => $scheme, 'host' => $host);
+    }
+
+    /**
+     * @param string $host
+     */
+    private static function normalizeHost($host) {
+        $host = strtolower(trim($host));
+        if ( str_starts_with($host, '[') && str_ends_with($host, ']') ) {
+            $host = substr($host, 1, -1);
+        }
+        return $host;
+    }
+
+    /**
+     * Addresses for a host, or null when the host spelling is refused.
+     *
+     * Null is not a failed lookup. An all-digit host, a dotted host whose
+     * labels are all digits but which is not a canonical IPv4 address, and
+     * a colon form that is not an IPv6 address are refused before DNS.
+     *
+     * @param string $host
+     * @return array<int, string>|null
+     */
+    private static function addressesForHost($host) {
+        if ( self::integerHost($host)['kind'] !== 'absent' ) {
+            return null;
+        }
+        if ( str_contains($host, ':') ) {
+            if ( filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false ) {
+                return null;
+            }
+            return array($host);
+        }
+        if ( self::decimalDotted($host) ) {
+            if ( ! self::canonicalDottedV4($host) ) {
+                return null;
+            }
+            return array($host);
+        }
+        $ips = array();
+        $v4 = @gethostbynamel($host);
+        if ( is_array($v4) ) {
+            foreach ( $v4 as $ip ) {
+                if ( is_string($ip) && $ip !== '' ) {
+                    $ips[] = $ip;
+                }
+            }
+        }
+        if ( function_exists('dns_get_record') ) {
+            $aaaa = @dns_get_record($host, DNS_AAAA);
+            if ( is_array($aaaa) ) {
+                foreach ( $aaaa as $row ) {
+                    if ( is_array($row) && isset($row['ipv6']) && is_string($row['ipv6']) && $row['ipv6'] !== '' ) {
+                        $ips[] = $row['ipv6'];
+                    }
+                }
+            }
+        }
+        return array_values(array_unique($ips));
+    }
+
+    /**
+     * @param string $host
+     */
+    private static function decimalDotted($host) {
+        if ( ! str_contains($host, '.') ) {
+            return false;
+        }
+        foreach ( explode('.', $host) as $label ) {
+            if ( $label === '' || preg_match('/^\d+$/', $label) !== 1 ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @param string $host
+     */
+    private static function canonicalDottedV4($host) {
+        if ( filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false ) {
+            return false;
+        }
+        foreach ( explode('.', $host) as $label ) {
+            if ( strlen($label) > 1 && $label[0] === '0' ) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

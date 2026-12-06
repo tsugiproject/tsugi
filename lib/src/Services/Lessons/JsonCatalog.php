@@ -95,7 +95,7 @@ class JsonCatalog {
             $out['description'] = $data['description'];
         }
         if ( isset($data['home_page_url']) && is_string($data['home_page_url'])
-            && self::absoluteHttpUrl($data['home_page_url']) ) {
+            && Net::absoluteHttpUrl($data['home_page_url']) ) {
             $out['home_page_url'] = trim($data['home_page_url']);
         }
         return $out;
@@ -395,7 +395,7 @@ class JsonCatalog {
         if ( $url === '' ) {
             return 'Enter a catalog URL.';
         }
-        if ( ! self::absoluteHttpUrl($url) ) {
+        if ( ! Net::absoluteHttpUrl($url) ) {
             return 'That catalog URL must be http or https.';
         }
         return null;
@@ -415,7 +415,7 @@ class JsonCatalog {
             }
         }
         $url = trim($item['url']);
-        if ( $item['id'] === '' || ! self::absoluteHttpUrl($url) ) {
+        if ( $item['id'] === '' || ! Net::absoluteHttpUrl($url) ) {
             return null;
         }
         return array(
@@ -427,132 +427,31 @@ class JsonCatalog {
     }
 
     /**
-     * @param string $url
-     * @return string|null An error message, or null when the URL may be fetched.
-     */
-    /**
      * One resolution for the address check and the connection.
+     *
+     * The address rules are Net::fetchTarget(). This maps those reasons onto
+     * catalog sentences. Loopback and private addresses are passed through
+     * only when $CFG->qa_demo_login is boolean true.
      *
      * @param string $url
      * @return array{error:?string, ips:array<int, string>}
      */
     private static function approvedForFetch($url) {
+        $target = Net::fetchTarget($url, self::localCatalogsAllowed());
+        if ( $target['reason'] === 'ok' ) {
+            return array('error' => null, 'ips' => $target['ips']);
+        }
         $none = array('ips' => array());
-        if ( $url === '' ) {
+        if ( $target['reason'] === 'empty' ) {
             return $none + array('error' => 'Enter a catalog URL.');
         }
-        if ( ! self::absoluteHttpUrl($url) ) {
-            return $none + array('error' => 'That catalog URL must be http or https.');
-        }
-        $parts = parse_url($url);
-        $host = is_array($parts) && isset($parts['host']) ? self::hostName($parts['host']) : '';
-        if ( $host === '' ) {
-            return $none + array('error' => 'That catalog URL must be http or https.');
-        }
-        $ips = self::hostAddresses($host);
-        if ( $ips === array() ) {
+        if ( $target['reason'] === 'unresolved' ) {
             return $none + array('error' => 'Could not find that catalog host.');
         }
-        foreach ( $ips as $ip ) {
-            if ( self::ipIsBlocked($ip) ) {
-                return $none + array('error' => 'That catalog address is not allowed.');
-            }
+        if ( $target['reason'] === 'blocked' ) {
+            return $none + array('error' => 'That catalog address is not allowed.');
         }
-        return array('error' => null, 'ips' => $ips);
-    }
-
-    /**
-     * Absolute http or https URL with a host and no userinfo.
-     *
-     * @param string $url
-     */
-    private static function absoluteHttpUrl($url) {
-        if ( ! is_string($url) ) {
-            return false;
-        }
-        $url = trim($url);
-        if ( $url === '' || strlen($url) > 2048 ) {
-            return false;
-        }
-        if ( preg_match('/[\x00-\x20]/', $url) ) {
-            return false;
-        }
-        $parts = parse_url($url);
-        if ( ! is_array($parts) ) {
-            return false;
-        }
-        $scheme = isset($parts['scheme']) ? strtolower($parts['scheme']) : '';
-        if ( $scheme !== 'http' && $scheme !== 'https' ) {
-            return false;
-        }
-        if ( isset($parts['user']) || isset($parts['pass']) ) {
-            return false;
-        }
-        $host = isset($parts['host']) ? self::hostName($parts['host']) : '';
-        return $host !== '';
-    }
-
-    /**
-     * @param string $host
-     */
-    private static function hostName($host) {
-        $host = strtolower(trim($host));
-        if ( str_starts_with($host, '[') && str_ends_with($host, ']') ) {
-            $host = substr($host, 1, -1);
-        }
-        return $host;
-    }
-
-    /**
-     * @param string $host
-     * @return array<int, string>
-     */
-    private static function hostAddresses($host) {
-        if ( filter_var($host, FILTER_VALIDATE_IP) ) {
-            return array($host);
-        }
-        if ( preg_match('/^\d+$/', $host) ) {
-            $n = (int) $host;
-            if ( $n >= 0 && $n <= 4294967295 ) {
-                return array(long2ip($n));
-            }
-            return array();
-        }
-        $ips = array();
-        $v4 = @gethostbynamel($host);
-        if ( is_array($v4) ) {
-            foreach ( $v4 as $ip ) {
-                if ( is_string($ip) && $ip !== '' ) {
-                    $ips[] = $ip;
-                }
-            }
-        }
-        if ( function_exists('dns_get_record') ) {
-            $aaaa = @dns_get_record($host, DNS_AAAA);
-            if ( is_array($aaaa) ) {
-                foreach ( $aaaa as $row ) {
-                    if ( is_array($row) && isset($row['ipv6']) && is_string($row['ipv6']) && $row['ipv6'] !== '' ) {
-                        $ips[] = $row['ipv6'];
-                    }
-                }
-            }
-        }
-        return array_values(array_unique($ips));
-    }
-
-    /**
-     * Refuse an address that is not a public unicast destination.
-     *
-     * Loopback and private ranges are allowed only when $CFG->qa_demo_login
-     * is boolean true. The address rules live in Net::isDangerousAddress().
-     *
-     * @param string $ip
-     */
-    private static function ipIsBlocked($ip) {
-        if ( self::localCatalogsAllowed() && Net::isLocalAddress($ip) ) {
-            return false;
-        }
-        return Net::isDangerousAddress($ip);
+        return $none + array('error' => 'That catalog URL must be http or https.');
     }
 
     /**
@@ -613,7 +512,7 @@ class JsonCatalog {
      */
     private static function curlOnce($url, array $ips) {
         $parts = parse_url($url);
-        $host = is_array($parts) && isset($parts['host']) ? self::hostName($parts['host']) : '';
+        $host = Net::urlHost($url);
         $scheme = is_array($parts) && isset($parts['scheme']) ? strtolower($parts['scheme']) : 'http';
         $port = is_array($parts) && isset($parts['port']) ? (int) $parts['port'] : ($scheme === 'https' ? 443 : 80);
         $pinned = self::resolvePins($host, $port, $ips);
@@ -752,7 +651,7 @@ class JsonCatalog {
         }
         $pinned = array();
         foreach ( $ips as $ip ) {
-            if ( ! is_string($ip) || self::ipIsBlocked($ip) ) {
+            if ( ! is_string($ip) || ! Net::addressAllowedForFetch($ip, self::localCatalogsAllowed()) ) {
                 return null;
             }
             if ( filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ) {

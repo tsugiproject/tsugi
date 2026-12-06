@@ -51,6 +51,98 @@ class NetTest extends \PHPUnit\Framework\TestCase
         $this->assertTrue(Net::isRoutable('141.8.1.10'));
     }
 
+    public function testIntegerHost() {
+        $this->assertSame('absent', Net::integerHost('video.example.com')['kind']);
+        $this->assertSame('absent', Net::integerHost('8.8.8.8')['kind']);
+        $this->assertSame('absent', Net::integerHost('0177.0.0.1')['kind']);
+        $this->assertSame('absent', Net::integerHost('2130706433 ')['kind']);
+        $this->assertSame('absent', Net::integerHost('+2130706433')['kind']);
+        $this->assertSame('absent', Net::integerHost(null)['kind']);
+        $this->assertSame('absent', Net::integerHost('')['kind']);
+
+        foreach ( array(
+            '0',
+            '00',
+            '0127',
+            '2130706433',
+            '134744072',
+            '1200000001',
+            '4294967295',
+            '4294967296',
+            '01200000001',
+            '017700000001',
+            '01002004010',
+            '17700000001',
+            '99999999999',
+        ) as $host ) {
+            $got = Net::integerHost($host);
+            $this->assertSame('rejected', $got['kind'], $host);
+            $this->assertArrayNotHasKey('address', $got, $host);
+        }
+    }
+
+    public function testFetchTarget() {
+        $this->assertTrue(Net::absoluteHttpUrl('https://video.example.com/a'));
+        $this->assertTrue(Net::absoluteHttpUrl('http://[::1]/catalog.json'));
+        $this->assertFalse(Net::absoluteHttpUrl('file:///etc/passwd'));
+        $this->assertFalse(Net::absoluteHttpUrl('http://user:pass@localhost/catalog.json'));
+        $this->assertSame('example.com', Net::urlHost('HTTP://Example.COM/a'));
+        $this->assertSame('::1', Net::urlHost('http://[::1]/catalog.json'));
+
+        $this->assertSame('empty', Net::fetchTarget('   ')['reason']);
+        $this->assertSame('scheme', Net::fetchTarget('file:///etc/passwd')['reason']);
+        $this->assertSame('scheme', Net::fetchTarget('http://user:pass@localhost/catalog.json')['reason']);
+
+        $public = Net::fetchTarget('http://8.8.8.8/catalog.json');
+        $this->assertSame('ok', $public['reason']);
+        $this->assertSame('8.8.8.8', $public['host']);
+        $this->assertSame(array('8.8.8.8'), $public['ips']);
+
+        $mapped = Net::fetchTarget('http://[::ffff:8.8.8.8]/catalog.json', true);
+        $this->assertSame('ok', $mapped['reason']);
+        $this->assertSame(array('::ffff:8.8.8.8'), $mapped['ips']);
+
+        $local = Net::fetchTarget('http://127.0.0.1/catalog.json', true);
+        $this->assertSame('ok', $local['reason']);
+        $this->assertSame(array('127.0.0.1'), $local['ips']);
+        $this->assertSame('ok', Net::fetchTarget('http://10.1.2.3/catalog.json', true)['reason']);
+        $this->assertSame('ok', Net::fetchTarget('http://[::1]/catalog.json', true)['reason']);
+
+        foreach ( array(
+            'http://127.0.0.1/catalog.json',
+            'http://10.1.2.3/catalog.json',
+            'http://[::1]/catalog.json',
+            'http://2130706433/catalog.json',
+            'http://134744072/catalog.json',
+            'http://01200000001/catalog.json',
+            'http://0177.0.0.1/catalog.json',
+            'http://127.1/catalog.json',
+            'http://169.254.169.254/latest/',
+            'http://[::ffff:169.254.169.254]/latest/',
+            'http://[::ffff:127.0.0.1]/catalog.json',
+            'http://100.64.0.1/catalog.json',
+            'http://224.0.0.1/catalog.json',
+        ) as $blocked ) {
+            $this->assertSame('blocked', Net::fetchTarget($blocked)['reason'], $blocked);
+            $this->assertSame(array(), Net::fetchTarget($blocked)['ips'], $blocked);
+        }
+        foreach ( array(
+            'http://2130706433/catalog.json',
+            'http://01200000001/catalog.json',
+            'http://0177.0.0.1/catalog.json',
+            'http://127.1/catalog.json',
+            'http://169.254.169.254/latest/',
+            'http://100.64.0.1/catalog.json',
+        ) as $stillBlocked ) {
+            $this->assertSame('blocked', Net::fetchTarget($stillBlocked, true)['reason'], $stillBlocked);
+        }
+        $this->assertFalse(Net::addressAllowedForFetch('127.0.0.1'));
+        $this->assertTrue(Net::addressAllowedForFetch('127.0.0.1', true));
+        $this->assertFalse(Net::addressAllowedForFetch('169.254.169.254', true));
+        $this->assertFalse(Net::addressAllowedForFetch('127.0.0.1', 'true'));
+        $this->assertTrue(Net::addressAllowedForFetch('8.8.8.8'));
+    }
+
     public function testDangerousAddress() {
         foreach ( array(
             'bob',

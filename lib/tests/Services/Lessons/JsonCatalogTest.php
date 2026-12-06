@@ -275,6 +275,12 @@ class JsonCatalogTest extends \PHPUnit\Framework\TestCase
         foreach ( array(
             'http://127.0.0.1/catalog.json',
             'http://2130706433/catalog.json',
+            'http://134744072/catalog.json',
+            'http://0177.0.0.1/catalog.json',
+            'http://127.1/catalog.json',
+            'http://01200000001/catalog.json',
+            'http://017700000001/catalog.json',
+            'http://00/catalog.json',
             'http://10.1.2.3/catalog.json',
             'http://172.16.5.5/catalog.json',
             'http://192.168.1.1/catalog.json',
@@ -299,28 +305,60 @@ class JsonCatalogTest extends \PHPUnit\Framework\TestCase
                 $blocked
             );
         }
+        $this->assertSame(
+            'That catalog address is not allowed.',
+            JsonCatalog::fetch('http://4294967296/catalog.json')['error']
+        );
     }
 
     public function testDemoLoginAllowsLoopbackAndPrivateCatalogs() {
         global $CFG;
+        $approved = new \ReflectionMethod(JsonCatalog::class, 'approvedForFetch');
         $CFG->qa_demo_login = true;
-        $blocked = new \ReflectionMethod(JsonCatalog::class, 'ipIsBlocked');
-        $this->assertFalse($blocked->invoke(null, '127.0.0.1'));
-        $this->assertFalse($blocked->invoke(null, '10.1.2.3'));
-        $this->assertFalse($blocked->invoke(null, '192.168.1.1'));
-        $this->assertFalse($blocked->invoke(null, '::1'));
-        $this->assertTrue($blocked->invoke(null, '169.254.169.254'));
-        $this->assertTrue($blocked->invoke(null, '100.64.0.1'));
-        $this->assertTrue($blocked->invoke(null, '224.0.0.1'));
-        $this->assertFalse($blocked->invoke(null, '8.8.8.8'));
+        $loop = $approved->invoke(null, 'http://127.0.0.1/catalog.json');
+        $this->assertNull($loop['error']);
+        $this->assertSame(array('127.0.0.1'), $loop['ips']);
+        $this->assertNull($approved->invoke(null, 'http://10.1.2.3/catalog.json')['error']);
+        $this->assertNull($approved->invoke(null, 'http://192.168.1.1/catalog.json')['error']);
+        $this->assertNull($approved->invoke(null, 'http://[::1]/catalog.json')['error']);
+        $this->assertSame(
+            'That catalog address is not allowed.',
+            $approved->invoke(null, 'http://169.254.169.254/latest/')['error']
+        );
+        $this->assertSame(
+            'That catalog address is not allowed.',
+            $approved->invoke(null, 'http://100.64.0.1/catalog.json')['error']
+        );
+        $this->assertSame(
+            'That catalog address is not allowed.',
+            $approved->invoke(null, 'http://224.0.0.1/catalog.json')['error']
+        );
+        $this->assertNull($approved->invoke(null, 'http://8.8.8.8/catalog.json')['error']);
         $this->assertTrue(\Tsugi\Util\Net::isDangerousAddress('127.0.0.1'));
         $this->assertTrue(\Tsugi\Util\Net::isDangerousAddress('10.1.2.3'));
+        $this->assertSame(
+            'That catalog address is not allowed.',
+            JsonCatalog::fetch('http://01200000001/catalog.json')['error']
+        );
+        $this->assertSame(
+            'That catalog address is not allowed.',
+            JsonCatalog::fetch('http://0177.0.0.1/catalog.json')['error']
+        );
 
         $CFG->qa_demo_login = false;
-        $this->assertTrue($blocked->invoke(null, '127.0.0.1'));
-        $this->assertTrue($blocked->invoke(null, '10.1.2.3'));
+        $this->assertSame(
+            'That catalog address is not allowed.',
+            $approved->invoke(null, 'http://127.0.0.1/catalog.json')['error']
+        );
+        $this->assertSame(
+            'That catalog address is not allowed.',
+            $approved->invoke(null, 'http://10.1.2.3/catalog.json')['error']
+        );
         $CFG->qa_demo_login = 'true';
-        $this->assertTrue($blocked->invoke(null, '127.0.0.1'));
+        $this->assertSame(
+            'That catalog address is not allowed.',
+            $approved->invoke(null, 'http://127.0.0.1/catalog.json')['error']
+        );
     }
 
     public function testFetchReadsStaticAndDynamicCatalogs() {

@@ -1439,7 +1439,7 @@ class Lessons extends Tool {
             return $err;
         }
         $lessons_data = $this->applyPublication($lessons_data, $context_id);
-        $lessons_data = JsonCatalog::keepStoredCatalogs($lessons_data, self::storedCatalogs());
+        $lessons_data = JsonCatalog::keepStoredCatalogs($lessons_data, self::storedCatalogs($context_id));
         $lessons_data['lessons_json_version'] = \Tsugi\Services\Lessons\LessonsNormalize::FORMAT_VERSION;
 
         $json = Manifest::encode($lessons_data);
@@ -1461,16 +1461,29 @@ class Lessons extends Tool {
     }
 
     /**
-     * Catalog URLs stored on the current course document.
+     * Catalog list on the course's active manifest.
      *
+     * This is lti_context.manifest_id, not the manifest id in this session.
+     * A lesson save copies that list onto the submitted document. The session
+     * can still point at an older version after catalogs were saved elsewhere.
+     *
+     * @param int $context_id
      * @return mixed
      */
-    private static function storedCatalogs() {
-        $doc = Manifest::currentDocument();
-        if ( ! is_array($doc) || ! isset($doc['json']) || ! is_string($doc['json']) ) {
+    private static function storedCatalogs($context_id) {
+        global $PDOX;
+        if ( ! isset($PDOX) || ! is_object($PDOX) ) {
+            LTIX::getConnection();
+        }
+        $id = Manifest::idForContext((int) $context_id);
+        if ( $id < 1 ) {
             return null;
         }
-        $decoded = json_decode($doc['json'], true);
+        $json = Manifest::loadJson($id);
+        if ( ! is_string($json) || $json === '' ) {
+            return null;
+        }
+        $decoded = json_decode($json, true);
         if ( ! is_array($decoded) || ! array_key_exists('catalogs', $decoded) ) {
             return null;
         }
