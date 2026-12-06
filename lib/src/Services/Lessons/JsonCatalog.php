@@ -33,10 +33,6 @@ class JsonCatalog {
             return self::fail('Enter a catalog URL.');
         }
         $url = trim($url);
-        $error = self::rejectFetchUrl($url);
-        if ( $error !== null ) {
-            return self::fail($error);
-        }
         $loaded = self::httpGet($url);
         if ( empty($loaded['ok']) ) {
             $message = isset($loaded['error']) && is_string($loaded['error'])
@@ -208,11 +204,21 @@ class JsonCatalog {
      * @return array<int, array{name:string, url:string}>
      */
     public static function entriesFromValue($value) {
-        if ( is_object($value) || is_array($value) ) {
-            $decoded = json_decode(json_encode($value), true);
-            $value = is_array($decoded) ? $decoded : null;
+        if ( is_object($value) ) {
+            $value = get_object_vars($value);
         }
-        return self::entriesFromDocument($value);
+        if ( ! is_array($value) ) {
+            return array();
+        }
+        $list = array();
+        foreach ( $value as $item ) {
+            if ( is_object($item) ) {
+                $list[] = get_object_vars($item);
+            } else {
+                $list[] = $item;
+            }
+        }
+        return self::entriesFromDocument($list);
     }
 
     /**
@@ -333,7 +339,7 @@ class JsonCatalog {
             return null;
         }
         if ( strlen($name) > 200 ) {
-            $name = substr($name, 0, 200);
+            $name = self::clipUtf8($name, 200);
         }
         return array('name' => $name, 'url' => $url);
     }
@@ -424,28 +430,35 @@ class JsonCatalog {
      * @param string $url
      * @return string|null An error message, or null when the URL may be fetched.
      */
-    private static function rejectFetchUrl($url) {
+    /**
+     * One resolution for the address check and the connection.
+     *
+     * @param string $url
+     * @return array{error:?string, ips:array<int, string>}
+     */
+    private static function approvedForFetch($url) {
+        $none = array('ips' => array());
         if ( $url === '' ) {
-            return 'Enter a catalog URL.';
+            return $none + array('error' => 'Enter a catalog URL.');
         }
         if ( ! self::absoluteHttpUrl($url) ) {
-            return 'That catalog URL must be http or https.';
+            return $none + array('error' => 'That catalog URL must be http or https.');
         }
         $parts = parse_url($url);
         $host = is_array($parts) && isset($parts['host']) ? self::hostName($parts['host']) : '';
         if ( $host === '' ) {
-            return 'That catalog URL must be http or https.';
+            return $none + array('error' => 'That catalog URL must be http or https.');
         }
         $ips = self::hostAddresses($host);
         if ( $ips === array() ) {
-            return 'Could not find that catalog host.';
+            return $none + array('error' => 'Could not find that catalog host.');
         }
         foreach ( $ips as $ip ) {
             if ( self::ipIsBlocked($ip) ) {
-                return 'That catalog address is not allowed.';
+                return $none + array('error' => 'That catalog address is not allowed.');
             }
         }
-        return null;
+        return array('error' => null, 'ips' => $ips);
     }
 
     /**
@@ -588,11 +601,11 @@ class JsonCatalog {
         }
         $current = $url;
         for ( $hop = 0; $hop <= self::MAX_REDIRECTS; $hop++ ) {
-            $error = self::rejectFetchUrl($current);
-            if ( $error !== null ) {
-                return array('ok' => false, 'error' => $error);
+            $approved = self::approvedForFetch($current);
+            if ( $approved['error'] !== null ) {
+                return array('ok' => false, 'error' => $approved['error']);
             }
-            $resp = self::curlOnce($current);
+            $resp = self::curlOnce($current, $approved['ips']);
             if ( empty($resp['ok']) ) {
                 return array(
                     'ok' => false,
@@ -623,14 +636,21 @@ class JsonCatalog {
 
     /**
      * @param string $url
+     * @param array<int, string> $ips Addresses already accepted by approvedForFetch.
      * @return array{ok:bool, error?:string, status?:int, location?:string, body?:string}
      */
-    private static function curlOnce($url) {
+    private static function curlOnce($url, array $ips) {
         $parts = parse_url($url);
         $host = is_array($parts) && isset($parts['host']) ? self::hostName($parts['host']) : '';
         $scheme = is_array($parts) && isset($parts['scheme']) ? strtolower($parts['scheme']) : 'http';
         $port = is_array($parts) && isset($parts['port']) ? (int) $parts['port'] : ($scheme === 'https' ? 443 : 80);
-        $ips = $host !== '' ? self::hostAddresses($host) : array();
+        $pinned = self::resolvePins($host, $port, $ips);
+        if ( $pinned === null ) {
+            return array('ok' => false, 'error' => 'That catalog address is not allowed.');
+        }
+        if ( $pinned === array() ) {
+            return array('ok' => false, 'error' => 'Could not find that catalog host.');
+        }
 
         $ch = curl_init();
         if ( $ch === false ) {
@@ -663,15 +683,7 @@ class JsonCatalog {
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
             curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
         }
-        $pinned = array();
-        foreach ( $ips as $ip ) {
-            if ( filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ) {
-                $pinned[] = $host.':'.$port.':'.$ip;
-            }
-        }
-        if ( $pinned !== array() ) {
-            curl_setopt($ch, CURLOPT_RESOLVE, $pinned);
-        }
+        curl_setopt($ch, CURLOPT_RESOLVE, $pinned);
         curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($ch, $header) use (&$status, &$location) {
             if ( preg_match('#^HTTP/\S+\s+(\d+)#', $header, $match) ) {
                 $status = (int) $match[1];
@@ -738,12 +750,81 @@ class JsonCatalog {
         if ( str_starts_with($location, '/') ) {
             return $origin.$location;
         }
-        $path = isset($parts['path']) ? $parts['path'] : '/';
+        $path = isset($parts['path']) && is_string($parts['path']) && $parts['path'] !== '' ? $parts['path'] : '/';
+        if ( str_starts_with($location, '?') ) {
+            return $origin.$path.$location;
+        }
+        if ( str_starts_with($location, '#') ) {
+            $query = isset($parts['query']) && is_string($parts['query']) ? '?'.$parts['query'] : '';
+            return $origin.$path.$query.$location;
+        }
         $dir = preg_replace('#/[^/]*$#', '/', $path);
         if ( ! is_string($dir) || $dir === '' ) {
             $dir = '/';
         }
         return $origin.$dir.$location;
+    }
+
+    /**
+     * Pin every approved address so cURL does not resolve the host again.
+     * Null means one of the addresses is blocked.
+     *
+     * @param string $host
+     * @param int $port
+     * @param array<int, string> $ips
+     * @return array<int, string>|null
+     */
+    private static function resolvePins($host, $port, array $ips) {
+        if ( $host === '' || $ips === array() ) {
+            return array();
+        }
+        $pinned = array();
+        foreach ( $ips as $ip ) {
+            if ( ! is_string($ip) || self::ipIsBlocked($ip) ) {
+                return null;
+            }
+            if ( filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ) {
+                $pinned[] = $host.':'.$port.':['.$ip.']';
+            } else if ( filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ) {
+                $pinned[] = $host.':'.$port.':'.$ip;
+            } else {
+                return null;
+            }
+        }
+        return $pinned;
+    }
+
+    /**
+     * Cut at the last complete UTF-8 character that fits in $max bytes.
+     *
+     * @param string $text
+     * @param int $max
+     */
+    private static function clipUtf8($text, $max) {
+        if ( strlen($text) <= $max ) {
+            return $text;
+        }
+        $text = substr($text, 0, $max);
+        $i = strlen($text) - 1;
+        while ( $i >= 0 && (ord($text[$i]) & 0xC0) === 0x80 ) {
+            $i--;
+        }
+        if ( $i < 0 ) {
+            return '';
+        }
+        $lead = ord($text[$i]);
+        $need = 1;
+        if ( ($lead & 0xE0) === 0xC0 ) {
+            $need = 2;
+        } else if ( ($lead & 0xF0) === 0xE0 ) {
+            $need = 3;
+        } else if ( ($lead & 0xF8) === 0xF0 ) {
+            $need = 4;
+        }
+        if ( strlen($text) - $i < $need ) {
+            $text = substr($text, 0, $i);
+        }
+        return $text;
     }
 
     /**

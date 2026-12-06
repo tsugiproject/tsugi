@@ -439,34 +439,36 @@ class Importer {
             throw new ImportException('Cartridge import needs a Lessons v2 course.');
         }
         $modules = isset($doc['modules']) && is_array($doc['modules']) ? $doc['modules'] : array();
-        if ( self::isEmptyStarter($modules) ) {
-            $modules = $newModules;
-        } else {
-            $used = array();
-            foreach ( $modules as $m ) {
-                if ( isset($m['anchor']) && is_string($m['anchor']) ) {
-                    $used[$m['anchor']] = true;
+        if ( count($newModules) > 0 ) {
+            if ( self::isEmptyStarter($modules) ) {
+                $modules = $newModules;
+            } else {
+                $used = array();
+                foreach ( $modules as $m ) {
+                    if ( isset($m['anchor']) && is_string($m['anchor']) ) {
+                        $used[$m['anchor']] = true;
+                    }
+                }
+                foreach ( $newModules as $mod ) {
+                    $anchor = $mod['anchor'];
+                    $n = 2;
+                    while ( isset($used[$anchor]) ) {
+                        $anchor = $mod['anchor'].'-'.$n;
+                        $n++;
+                    }
+                    $mod['anchor'] = $anchor;
+                    $used[$anchor] = true;
+                    $modules[] = $mod;
                 }
             }
-            foreach ( $newModules as $mod ) {
-                $anchor = $mod['anchor'];
-                $n = 2;
-                while ( isset($used[$anchor]) ) {
-                    $anchor = $mod['anchor'].'-'.$n;
-                    $n++;
-                }
-                $mod['anchor'] = $anchor;
-                $used[$anchor] = true;
-                $modules[] = $mod;
+            $doc['modules'] = $modules;
+            if ( (! isset($doc['title']) || $doc['title'] === '' || $doc['title'] === 'Untitled Course')
+                && is_string($cartridgeTitle) && $cartridgeTitle !== '' ) {
+                $doc['title'] = preg_replace('/\s+import$/i', '', $cartridgeTitle) ?? $cartridgeTitle;
             }
         }
-        $doc['modules'] = $modules;
         if ( count($catalogs) > 0 ) {
             $doc['catalogs'] = JsonCatalog::mergeEntries($doc['catalogs'] ?? null, $catalogs);
-        }
-        if ( (! isset($doc['title']) || $doc['title'] === '' || $doc['title'] === 'Untitled Course')
-            && is_string($cartridgeTitle) && $cartridgeTitle !== '' ) {
-            $doc['title'] = preg_replace('/\s+import$/i', '', $cartridgeTitle) ?? $cartridgeTitle;
         }
         $comment = 'Common Cartridge import';
         if ( is_string($filename) && $filename !== '' ) {

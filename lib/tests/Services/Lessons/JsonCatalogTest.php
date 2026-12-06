@@ -285,6 +285,15 @@ if ($uri === '/go') {
     header('Location: /catalog.json', true, 302);
     return true;
 }
+if ($uri === '/feed/catalog' && !isset($_GET['format'])) {
+    header('Location: ?format=json', true, 302);
+    return true;
+}
+if ($uri === '/feed/catalog') {
+    header('Content-Type: application/feed+json; charset=utf-8');
+    readfile(__DIR__.'/catalog.json');
+    return true;
+}
 if ($uri === '/dynamic') {
     header('Content-Type: application/feed+json; charset=utf-8');
     readfile(__DIR__.'/catalog.json');
@@ -321,6 +330,10 @@ PHP
             $this->assertTrue($redirected['ok'], $redirected['error'] ?? '');
             $this->assertSame('Introduction to Python', $redirected['items'][0]['title']);
 
+            $query = JsonCatalog::fetch($base.'/feed/catalog');
+            $this->assertTrue($query['ok'], $query['error'] ?? '');
+            $this->assertSame('Introduction to Python', $query['items'][0]['title']);
+
             $this->assertSame(
                 'That catalog address is not allowed.',
                 JsonCatalog::fetch($base.'/meta')['error']
@@ -337,6 +350,17 @@ PHP
             $this->stopServer($server);
             $this->removeTree($dir);
         }
+    }
+
+    public function testLongCatalogNameIsCutOnAUtf8Boundary() {
+        $name = str_repeat('a', 199)."\xC3\xA9";
+        $entries = JsonCatalog::entriesFromDocument(array(array(
+            'name' => $name,
+            'url' => 'https://video.example.com/catalog/PY4E',
+        )));
+        $this->assertSame(str_repeat('a', 199), $entries[0]['name']);
+        $this->assertLessThanOrEqual(200, strlen($entries[0]['name']));
+        $this->assertSame(1, preg_match('//u', $entries[0]['name']));
     }
 
     public function testMergeKeepsExistingCatalogOnDuplicateUrl() {
