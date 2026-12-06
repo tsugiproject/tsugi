@@ -513,6 +513,45 @@ class LessonsControllerTest extends \PHPUnit\Framework\TestCase
         $this->assertStringNotContainsString('header_${moduleIndex}_${itemIndex}_collapsed', $html);
     }
 
+    public function testAuthorPageOffersACatalogPicker() {
+        $lessons_title = 'Course';
+        $lessons_file_escaped = 'manifest';
+        $lessons_json = '{"title":"Course","modules":[]}';
+        $export_url = '/export';
+        $export_v2_url = '/export-v2';
+        ob_start();
+        include dirname(__DIR__, 2).'/src/Controllers/templates/Lessons/author_interface.inc.php';
+        $html = ob_get_clean();
+        $this->assertStringContainsString('id="edit-catalog-open"', $html);
+        $this->assertStringContainsString('function openCatalogSearch()', $html);
+        $this->assertStringContainsString('function catalogSearchButtonHtml()', $html);
+        $this->assertStringContainsString('${catalogSearchButtonHtml()}', $html);
+        $this->assertStringContainsString('function applyCatalogPick(', $html);
+        $this->assertStringContainsString("action: 'catalog'", $html);
+        $this->assertStringContainsString('courseCatalogs', $html);
+        $this->assertStringContainsString('hrefEl.value = url', $html);
+        $this->assertStringContainsString('function openTargetFieldsHtml(', $html);
+        $this->assertStringContainsString('${openTargetFieldsHtml(item)}', $html);
+        $openFn = strpos($html, 'function openTargetFieldsHtml');
+        $openChunk = substr($html, $openFn, 1400);
+        $modalPos = strpos($openChunk, 'value="modal"');
+        $newPos = strpos($openChunk, 'value="_blank"');
+        $inlinePos = strpos($openChunk, 'value="iframe"');
+        $samePos = strpos($openChunk, 'value="_self"');
+        $this->assertNotFalse($modalPos);
+        $this->assertNotFalse($newPos);
+        $this->assertNotFalse($inlinePos);
+        $this->assertNotFalse($samePos);
+        $this->assertLessThan($newPos, $modalPos);
+        $this->assertLessThan($inlinePos, $newPos);
+        $this->assertLessThan($samePos, $inlinePos);
+        $this->assertStringContainsString(": 'modal'", $openChunk);
+        $this->assertStringContainsString("item.target = 'modal'", $openChunk);
+        $this->assertStringContainsString('Embedded inline', $html);
+        $this->assertStringNotContainsString('id="edit-catalog-url"', $html);
+        $this->assertStringNotContainsString('item.catalog', $html);
+    }
+
     public function testHiddenOnlyModulesAreEmpty() {
         $json = json_encode(array(
             'title' => 'Hidden',

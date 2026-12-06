@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON Catalog</title>
+<style>
+body { font-family: Georgia, "Iowan Old Style", Palatino, serif; line-height: 1.5; color: #1a1a1a; background: #fff; margin: 0; }
+main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 1rem; }
+h2 { font-size: 1.25rem; margin: 2rem 0 0.5rem; }
+p, li { font-size: 1.05rem; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92rem; }
+code { background: #f4f4f4; padding: 0.1em 0.3em; }
+pre { background: #f6f6f6; padding: 1rem; overflow: auto; }
+table { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1rem; }
+th, td { text-align: left; vertical-align: top; border-top: 1px solid #ddd; padding: 0.4rem 0.6rem 0.4rem 0; }
+th { font-size: 0.85rem; letter-spacing: 0.02em; }
+a { color: #0b57d0; }
+</style>
+</head>
+<body>
+<main>
+<h1>JSON Catalog</h1>
+<p>A JSON Catalog is a list of resources another application can show so a person can choose one. Tsugi Lessons uses it as a source of URLs. A course lists catalog addresses in Settings, and a lesson searches those catalogs. The address stored on the lesson is the chosen item’s <code>url</code>, not the catalog address.</p>
+<p>The document is a minimal profile of <a href="https://www.jsonfeed.org/version/1.1/">JSON Feed 1.1</a>. It is not a separate format. A valid catalog is also a valid JSON Feed. There is no account, registration, or launch. The reader fetches one URL, walks <code>items</code> in order, and shows each title and description.</p>
+
+<h2>What a publisher sends</h2>
+<p>The response is UTF-8 JSON. <code>Content-Type: application/feed+json</code> is preferred. A static file with another JSON content type is fine. Unknown fields are ignored, including extension objects whose names start with <code>_</code>. Publication dates are not used.</p>
+<p>The top level needs <code>version</code>, <code>title</code>, and <code>items</code>. <code>version</code> is <code>https://jsonfeed.org/version/1.1</code>. <code>items</code> is the list, in display order, and may be empty. <code>home_page_url</code> and <code>description</code> are optional.</p>
+<p>Each item needs <code>id</code>, <code>url</code>, <code>title</code>, and <code>content_text</code>. <code>content_text</code> is plain text and may be an empty string. <code>url</code> is absolute. <code>image</code> and <code>tags</code> are optional.</p>
+
+<h2>Example</h2>
+<pre>{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Python for Everybody",
+  "home_page_url": "https://video.example.com/py4e/",
+  "description": "Python programming lecture videos",
+  "items": [
+    {
+      "id": "https://video.example.com/py4e/intro",
+      "url": "https://video.example.com/py4e/intro",
+      "title": "Introduction to Python",
+      "content_text": "An introduction to programming."
+    }
+  ]
+}</pre>
+<h2>Export, import, and course copy</h2>
+<p>A catalog address is course authoring metadata. The resource a person picks from a catalog is ordinary course content: the lesson stores that item’s <code>url</code>, and export writes it the same way it writes any other web link. Export does not download the catalog. Removing a catalog, or the catalog server going away, does not change those lesson links.</p>
+<p>Tsugi stores the course’s catalog list in the Common Cartridge manifest using the same LOM <code>catalog</code> / <code>entry</code> pairs it already uses for other Tsugi fields (<code>tsugi.gradable</code>, <code>tsugi.icon</code>, and the rest). This is a Tsugi convention on standard LOM elements. It is not a new IMS property, and it does not add a namespace, element, file, or resource type.</p>
+<p>Each catalog is one identifier in the manifest’s top-level LOM <code>general</code> element. The catalog name is <code>tsugi.json_catalog</code> and the entry is the catalog URL. When the display name differs from the URL, the next identifier uses <code>tsugi.json_catalog_name</code>. Several catalogs repeat <code>tsugi.json_catalog</code>. A course with no catalogs omits these identifiers.</p>
+<pre>&lt;lomimscc:identifier&gt;
+    &lt;lomimscc:catalog&gt;tsugi.json_catalog&lt;/lomimscc:catalog&gt;
+    &lt;lomimscc:entry&gt;https://video.example.com/catalog/PY4E&lt;/lomimscc:entry&gt;
+&lt;/lomimscc:identifier&gt;
+&lt;lomimscc:identifier&gt;
+    &lt;lomimscc:catalog&gt;tsugi.json_catalog_name&lt;/lomimscc:catalog&gt;
+    &lt;lomimscc:entry&gt;PY4E&lt;/lomimscc:entry&gt;
+&lt;/lomimscc:identifier&gt;
+&lt;lomimscc:identifier&gt;
+    &lt;lomimscc:catalog&gt;tsugi.json_catalog&lt;/lomimscc:catalog&gt;
+    &lt;lomimscc:entry&gt;https://video.example.com/catalog/PG4E&lt;/lomimscc:entry&gt;
+&lt;/lomimscc:identifier&gt;</pre>
+<p>Import reads those identifiers in order and adds catalogs the destination course does not already have. A URL that is already configured keeps the destination’s name. An entry that is not an http(s) URL is skipped. Import does not contact the catalog server. Course copy uses this same export and import, so the list comes along.</p>
+<p>Another LMS can import the cartridge and use the lessons. It does not have to keep this metadata. If that LMS exports the course again, the catalog list may be gone. The lesson resources that were chosen from the catalogs remain.</p>
+<p>This is a feature used by <a href="https://www.tsugi.org/">Tsugi</a>, <a href="https://www.tsugi.org/">www.tsugi.org</a>.</p>
+</main>
+</body>
+</html>

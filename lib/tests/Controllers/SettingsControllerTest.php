@@ -82,7 +82,45 @@ class SettingsControllerTest extends \PHPUnit\Framework\TestCase
         $this->assertContains('/settings/navigation', $uris);
         $this->assertContains('/settings/images', $uris);
         $this->assertContains('/settings/configuration', $uris);
+        $this->assertContains('/settings/catalogs', $uris);
         $this->assertContains('/settings/export/download', $uris);
+    }
+
+    public function testCatalogsTabFollowsBadges()
+    {
+        $setup_url = '/settings';
+        $setup_tab = 'catalogs';
+        ob_start();
+        include dirname(__DIR__, 2).'/src/Controllers/templates/Settings/tabs.inc.php';
+        $html = ob_get_clean();
+        $badges = strpos($html, '>Badges<');
+        $catalogs = strpos($html, '>Catalogs<');
+        $tools = strpos($html, '>External Tools<');
+        $this->assertNotFalse($badges);
+        $this->assertNotFalse($catalogs);
+        $this->assertNotFalse($tools);
+        $this->assertLessThan($catalogs, $badges);
+        $this->assertLessThan($tools, $catalogs);
+
+        $catalogs = array(
+            array('name' => 'DJ4E', 'url' => 'https://video.example/catalog.json'),
+        );
+        $edit = null;
+        $edit_index = null;
+        $save_url = '/settings/catalogs';
+        $catalogs_url = '/settings/catalogs';
+        $catalog_doc_url = 'http://localhost/docs/json-catalog.html';
+        ob_start();
+        include dirname(__DIR__, 2).'/src/Controllers/templates/Settings/catalogs.inc.php';
+        $form = ob_get_clean();
+        $this->assertStringContainsString('JSON Feed 1.1', $form);
+        $this->assertStringContainsString('href="http://localhost/docs/json-catalog.html"', $form);
+        $this->assertStringContainsString('Read the JSON Catalog documentation', $form);
+        $this->assertStringContainsString('DJ4E', $form);
+        $this->assertStringContainsString('name="name"', $form);
+        $this->assertStringContainsString('name="url"', $form);
+        $this->assertStringContainsString('Add catalog', $form);
+        $this->assertStringNotContainsString('One URL per line', $form);
     }
 
     public function testIsCourseRouteUsesRequestUriNotSession()

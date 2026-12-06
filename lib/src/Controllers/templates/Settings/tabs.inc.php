@@ -1,12 +1,12 @@
 <?php
 /**
- * Course Settings tabs: Theme, Navigation, Images, Badges, External Tools,
- * External Links, Import, Export, Course Copy, Delete, Configuration.
+ * Course Settings tabs: Theme, Navigation, Images, Badges, Catalogs,
+ * External Tools, External Links, Import, Export, Course Copy, Delete, Configuration.
  *
  * Expected: $setup_url, $navigation_url, $images_url, $badges_url, $tools_url,
  * $lesson_links_url, $import_url, $export_url, $copy_url, $delete_url,
- * $configuration_url,
- * $setup_tab ('theme'|'navigation'|'images'|'badges'|'tools'|'links'|'import'|'export'|'copy'|'delete'|'configuration')
+ * $catalogs_url, $configuration_url,
+ * $setup_tab ('theme'|'navigation'|'images'|'badges'|'tools'|'links'|'import'|'export'|'copy'|'delete'|'catalogs'|'configuration')
  */
 if ( ! isset($setup_tab) ) {
     $setup_tab = 'theme';
@@ -53,6 +53,12 @@ if ( ! isset($configuration_url) || ! is_string($configuration_url) || $configur
     $tail = $query === false ? '' : substr($setup_url, $query);
     $configuration_url = rtrim($path, '/') . '/configuration' . $tail;
 }
+if ( ! isset($catalogs_url) || ! is_string($catalogs_url) || $catalogs_url === '' ) {
+    $query = strpos($setup_url, '?');
+    $path = $query === false ? $setup_url : substr($setup_url, 0, $query);
+    $tail = $query === false ? '' : substr($setup_url, $query);
+    $catalogs_url = rtrim($path, '/') . '/catalogs' . $tail;
+}
 ?>
 <h1><?= htmlspecialchars(\Tsugi\Controllers\Settings::courseHeadingTitle()) ?></h1>
 <ul class="nav nav-tabs">
@@ -67,6 +73,9 @@ if ( ! isset($configuration_url) || ! is_string($configuration_url) || $configur
   </li>
   <li class="<?= $setup_tab === 'badges' ? 'active' : '' ?>">
     <a href="<?= htmlspecialchars($badges_url) ?>"><?= __('Badges') ?></a>
+  </li>
+  <li class="<?= $setup_tab === 'catalogs' ? 'active' : '' ?>">
+    <a href="<?= htmlspecialchars($catalogs_url) ?>"><?= __('Catalogs') ?></a>
   </li>
   <li class="<?= $setup_tab === 'tools' ? 'active' : '' ?>">
     <a href="<?= htmlspecialchars($tools_url) ?>"><?= __('External Tools') ?></a>

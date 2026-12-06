@@ -216,6 +216,7 @@ class LessonsCartridge {
         if ( $cc_dom->canvas_extensions ) {
             $cc_dom->zip_add_canvas_module_meta($zip);
         }
+        $cc_dom->addManifestCatalogs(JsonCatalog::entriesFromLessons($l->lessons ?? null));
         $zip->addFromString('imsmanifest.xml', $cc_dom->saveXML());
     }
 

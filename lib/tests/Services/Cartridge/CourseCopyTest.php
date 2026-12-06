@@ -79,6 +79,12 @@ class CourseCopyTest extends \PHPUnit\Framework\TestCase
         $l = (object) array(
             'lessons' => (object) array(
                 'title' => 'Source Course',
+                'catalogs' => array(
+                    (object) array(
+                        'name' => 'PY4E',
+                        'url' => 'https://video.example.com/catalog/PY4E',
+                    ),
+                ),
                 'modules' => array(
                     (object) array(
                         'title' => 'Week 1',
@@ -112,6 +118,13 @@ class CourseCopyTest extends \PHPUnit\Framework\TestCase
                 }
                 $this->assertNotSame(array(), $modules);
                 $this->assertSame('Week 1', $modules[0]['title']);
+                $again = Package::open($path);
+                try {
+                    $this->assertSame('PY4E', $again->catalogs[0]['name']);
+                    $this->assertSame('https://video.example.com/catalog/PY4E', $again->catalogs[0]['url']);
+                } finally {
+                    $again->close();
+                }
             }
         } finally {
             @unlink($fileZip);

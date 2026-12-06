@@ -50,6 +50,14 @@ class Package {
     public $modules = array();
 
     /**
+     * JSON Catalog configuration read from manifest-level LOM identifiers.
+     * Empty when the cartridge has none. Not fetched.
+     *
+     * @var list<array{name:string, url:string}>
+     */
+    public $catalogs = array();
+
+    /**
      * When set, importableResources() only returns these resource identifiers.
      *
      * @var array<string, true>|null
@@ -375,6 +383,7 @@ class Package {
         }
         $this->schemaversion = self::firstLocalText($dom, 'schemaversion');
         $this->title = self::manifestTitle($dom);
+        $this->catalogs = CC::jsonCatalogsFromDom($dom);
 
         $byId = array();
         foreach ( $dom->getElementsByTagName('*') as $el ) {

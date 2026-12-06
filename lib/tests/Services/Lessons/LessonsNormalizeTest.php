@@ -707,6 +707,53 @@ class LessonsNormalizeTest extends \PHPUnit\Framework\TestCase
         $this->assertStringNotContainsString('href="https://www.youtube.com/watch?v=oxJQB4f2MMs"', $kaltura_html);
     }
 
+    public function testPlainVideoHonorsOpenTarget() {
+        $lessons = new class extends LessonsService {
+            public function __construct() {
+            }
+        };
+        $module = (object) array('title' => 'Test Module');
+        $base = array(
+            'type' => 'web_link',
+            'subtype' => 'video',
+            'title' => 'Welcome',
+            'href' => 'https://video.example/embed/1',
+        );
+
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) $base, $module);
+        $blank = ob_get_clean();
+        $this->assertStringContainsString('target="_blank"', $blank);
+        $this->assertStringContainsString('href="https://video.example/embed/1"', $blank);
+
+        $same = $base;
+        $same['target'] = '_self';
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) $same, $module);
+        $self_html = ob_get_clean();
+        $this->assertStringContainsString('href="https://video.example/embed/1"', $self_html);
+        $this->assertStringNotContainsString('target="_blank"', $self_html);
+        $this->assertStringNotContainsString('tsugi-link-modal', $self_html);
+        $this->assertStringNotContainsString('<iframe', $self_html);
+
+        $modal = $base;
+        $modal['target'] = 'modal';
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) $modal, $module);
+        $modal_html = ob_get_clean();
+        $this->assertStringContainsString('tsugi-link-modal', $modal_html);
+        $this->assertStringContainsString('tsugiOpenLinkModal', $modal_html);
+        $this->assertStringContainsString('href="https://video.example/embed/1"', $modal_html);
+
+        $inline = $base;
+        $inline['target'] = 'iframe';
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) $inline, $module);
+        $inline_html = ob_get_clean();
+        $this->assertStringContainsString('tsugi-inline-embed', $inline_html);
+        $this->assertStringContainsString('src="https://video.example/embed/1"', $inline_html);
+    }
+
     public function testGenericLinkRejectsNonHttpSchemes() {
         $lessons = new class extends LessonsService {
             public function __construct() {

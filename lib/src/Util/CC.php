@@ -3,6 +3,7 @@
 namespace Tsugi\Util;
 
 use Tsugi\Grades\GradeUtil;
+use Tsugi\Services\Lessons\JsonCatalog;
 
 /**
  * This class allows us to produce an IMS Common Cartridge (1.2 by default, 1.1 for Moodle).
@@ -89,6 +90,16 @@ class CC extends \Tsugi\Util\TsugiDOM {
     const LOM_CATALOG_GRADABLE = 'tsugi.gradable';
     /** LOM general.identifier catalog; Quiz1 resource link id to keep across a course import. */
     const LOM_CATALOG_RESOURCE_LINK = 'tsugi.resource_link_id';
+    /**
+     * Manifest-level LOM general.identifier catalog. Repeatable. Entry is one catalog URL.
+     * Course authoring metadata, not a resource.
+     */
+    const LOM_CATALOG_JSON_CATALOG = 'tsugi.json_catalog';
+    /**
+     * Manifest-level LOM general.identifier catalog. Entry is the display name of the
+     * immediately preceding tsugi.json_catalog URL. Omitted when the name is the URL.
+     */
+    const LOM_CATALOG_JSON_CATALOG_NAME = 'tsugi.json_catalog_name';
 
     public $resource_count = 0;
 
@@ -609,6 +620,115 @@ class CC extends \Tsugi\Util\TsugiDOM {
             }
         }
         return $pairs;
+    }
+
+    /**
+     * Append JSON Catalog configuration to the manifest-level LOM general element.
+     * One identifier per URL, in order. A display name that differs from the URL
+     * is the next identifier, catalog tsugi.json_catalog_name. No-op when empty.
+     *
+     * @param list<array{name?:string, url?:string}> $entries
+     */
+    public function addManifestCatalogs(array $entries) {
+        if ( count($entries) < 1 ) {
+            return;
+        }
+        $xpath = new \DOMXpath($this);
+        $xpath->registerNamespace('lomimscc', $this->lomImsccNs());
+        $general = $xpath->query(self::lom_general_xpath)->item(0);
+        if ( ! $general instanceof \DOMElement ) {
+            return;
+        }
+        $lomNs = $this->lomImsccNs();
+        foreach ( $entries as $entry ) {
+            if ( ! is_array($entry) ) {
+                continue;
+            }
+            $url = isset($entry['url']) && is_string($entry['url']) ? $entry['url'] : '';
+            if ( $url === '' ) {
+                continue;
+            }
+            $this->appendLomIdentifier($general, $lomNs, self::LOM_CATALOG_JSON_CATALOG, $url);
+            $name = isset($entry['name']) && is_string($entry['name']) ? $entry['name'] : '';
+            if ( $name !== '' && $name !== $url ) {
+                $this->appendLomIdentifier($general, $lomNs, self::LOM_CATALOG_JSON_CATALOG_NAME, $name);
+            }
+        }
+    }
+
+    /**
+     * JSON Catalog configuration from the manifest's own metadata.
+     * Repeated tsugi.json_catalog entries stay a list. An invalid URL is skipped.
+     * Does not fetch the catalog.
+     *
+     * @return list<array{name:string, url:string}>
+     */
+    public static function jsonCatalogsFromDom(\DOMDocument $dom) {
+        $root = $dom->documentElement;
+        if ( ! $root instanceof \DOMElement ) {
+            return array();
+        }
+        $metadata = null;
+        foreach ( $root->childNodes as $child ) {
+            if ( $child instanceof \DOMElement && $child->localName === 'metadata' ) {
+                $metadata = $child;
+                break;
+            }
+        }
+        if ( ! $metadata instanceof \DOMElement ) {
+            return array();
+        }
+        $raw = array();
+        $open = null;
+        foreach ( $metadata->getElementsByTagName('*') as $el ) {
+            if ( ! $el instanceof \DOMElement || $el->localName !== 'identifier' ) {
+                continue;
+            }
+            $catalog = '';
+            $entry = '';
+            foreach ( $el->childNodes as $child ) {
+                if ( ! $child instanceof \DOMElement ) {
+                    continue;
+                }
+                if ( $child->localName === 'catalog' ) {
+                    $catalog = trim($child->textContent);
+                } else if ( $child->localName === 'entry' ) {
+                    $entry = trim($child->textContent);
+                }
+            }
+            if ( $catalog === self::LOM_CATALOG_JSON_CATALOG ) {
+                if ( is_array($open) ) {
+                    $raw[] = $open;
+                }
+                $open = null;
+                if ( JsonCatalog::urlError($entry) !== null ) {
+                    continue;
+                }
+                $open = array('name' => $entry, 'url' => $entry);
+            } else if ( $catalog === self::LOM_CATALOG_JSON_CATALOG_NAME && is_array($open) && $entry !== '' ) {
+                $open['name'] = $entry;
+            }
+        }
+        if ( is_array($open) ) {
+            $raw[] = $open;
+        }
+        return JsonCatalog::entriesFromDocument($raw);
+    }
+
+    /**
+     * @param string $lomNs
+     * @param string $catalog
+     * @param string $entry
+     */
+    private function appendLomIdentifier(\DOMElement $general, $lomNs, $catalog, $entry) {
+        $id = $this->createElementNS($lomNs, 'lomimscc:identifier');
+        $cat = $this->createElementNS($lomNs, 'lomimscc:catalog');
+        $cat->appendChild($this->createTextNode($catalog));
+        $en = $this->createElementNS($lomNs, 'lomimscc:entry');
+        $en->appendChild($this->createTextNode($entry));
+        $id->appendChild($cat);
+        $id->appendChild($en);
+        $general->appendChild($id);
     }
 
     /**

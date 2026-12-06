@@ -367,6 +367,7 @@
 }
 
 .file-picker-empty {
+    margin: 0 0 8px;
     color: #666;
     font-size: 14px;
 }
@@ -648,6 +649,92 @@
     margin: 0;
 }
 
+.catalog-picker-load {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.catalog-picker-load input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+}
+
+.catalog-picker-load .btn {
+    flex: 0 0 auto;
+}
+
+.catalog-picker-items {
+    margin-top: 8px;
+    max-height: 240px;
+    overflow: auto;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    background: #fff;
+}
+
+.catalog-picker-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 0;
+    border-bottom: 1px solid #eee;
+    padding: 8px 10px;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+}
+
+.catalog-picker-item:last-child {
+    border-bottom: 0;
+}
+
+.catalog-picker-item:hover,
+.catalog-picker-item.is-selected {
+    background: #f0f7ff;
+}
+
+.catalog-picker-item strong {
+    display: block;
+    font-weight: 600;
+}
+
+.catalog-picker-item span {
+    display: block;
+    margin-top: 2px;
+    color: #555;
+    font-size: 13px;
+    white-space: pre-wrap;
+}
+
+#catalog-modal {
+    z-index: 2200;
+}
+
+#catalog-modal .catalog-picker-items {
+    max-height: 50vh;
+}
+
+.catalog-choice {
+    display: block;
+    width: 100%;
+    margin: 0 0 8px;
+    text-align: left;
+    word-break: break-all;
+}
+
+#catalog-search {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 8px 0;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    font-size: 14px;
+}
+
 .icon-picker-toolbar {
     display: flex;
     align-items: center;
@@ -808,6 +895,16 @@
 </div>
 
 <!-- Modal for editing items -->
+<div id="catalog-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="catalog-modal-title">Catalogs</h2>
+            <button type="button" class="close" onclick="closeCatalogModal()" aria-label="Close">&times;</button>
+        </div>
+        <div id="catalog-modal-body"></div>
+    </div>
+</div>
+
 <div id="item-modal" class="modal">
     <div class="modal-content">
         <div class="modal-header">
@@ -863,10 +960,13 @@ var courseLinkPublished = <?= json_encode($course_link_published ?? array(), JSO
 var courseLinkDue = <?= json_encode($course_link_due ?? array(), JSON_FORCE_OBJECT) ?>;
 var courseCanPublish = <?= ! empty($course_can_publish) ? 'true' : 'false' ?>;
 var ltiContentById = <?= json_encode($lti_content_rows ?? array(), JSON_FORCE_OBJECT) ?>;
+var courseCatalogs = <?= json_encode(array_values($course_catalogs ?? array())) ?>;
 var currentPageId = null;
 <?php \Tsugi\UI\CKEditor::renderLinkPickerScript(); ?>
 let courseFilesCache = null;
 let coursePagesCache = null;
+let catalogItems = [];
+let catalogRequest = 0;
 let filePickerState = emptyFilePickerState();
 let hasChanges = false;
 let savedLtiResourceLinkIds = {};
@@ -2475,6 +2575,9 @@ $(document).ready(function() {
     
     // Track changes
     $(document).on('input change', 'input, textarea, select', function() {
+        if (this.id === 'catalog-search') {
+            return;
+        }
         markChanged();
     });
     
@@ -2500,6 +2603,10 @@ $(document).ready(function() {
         if (typeof tsugiOpenLinkPicker === 'function') {
             tsugiOpenLinkPicker(applyWebLinkPick);
         }
+    });
+
+    $(document).on('click', '#edit-catalog-open', function() {
+        openCatalogSearch();
     });
     
     // Warn before leaving with unsaved changes
@@ -3288,12 +3395,10 @@ function harvestItemFormDraft(item) {
     if (hrefEl) {
         item.href = hrefEl.value;
     }
-    ['youtube', 'kaltura_id', 'media', 'reference', 'description', 'launch', 'resource_link_id'].forEach(function(key) {
+    ['youtube', 'kaltura_id', 'description', 'launch', 'resource_link_id'].forEach(function(key) {
         const map = {
             youtube: 'edit-youtube',
             kaltura_id: 'edit-kaltura',
-            media: 'edit-media',
-            reference: 'edit-reference',
             description: 'edit-description',
             launch: 'edit-launch',
             resource_link_id: 'edit-resource-link-id'
@@ -3443,7 +3548,6 @@ function updateItemFormFields(item) {
         const subtype = itemLinkSubtype(item);
         fieldsHtml = webLinkSubtypeSelectHtml(subtype);
         if (subtype === 'video') {
-            const referenceValue = item.reference || item.FCPX || '';
             fieldsHtml += `
             <div class="form-group">
                 <label>Title:</label>
@@ -3451,7 +3555,10 @@ function updateItemFormFields(item) {
             </div>
             <div class="form-group">
                 <label>URL:</label>
-                <input type="text" id="edit-href" value="${escapeHtml(item.href || '')}">
+                <div class="catalog-picker-load">
+                    <input type="text" id="edit-href" value="${escapeHtml(item.href || '')}">
+                    ${catalogSearchButtonHtml()}
+                </div>
             </div>
             <div class="form-group">
                 <label>YouTube ID:</label>
@@ -3461,19 +3568,9 @@ function updateItemFormFields(item) {
                 <label>Kaltura ID:</label>
                 <input type="text" id="edit-kaltura" value="${escapeHtml(item.kaltura_id || '')}">
             </div>
-            <div class="form-group">
-                <label>Media:</label>
-                <input type="text" id="edit-media" value="${escapeHtml(item.media || '')}">
-            </div>
-            <div class="form-group">
-                <label>Reference:</label>
-                <input type="text" id="edit-reference" value="${escapeHtml(referenceValue)}">
-            </div>
+            ${openTargetFieldsHtml(item)}
             `;
         } else {
-            const openTarget = item.target === '_self' ? '_self'
-                : (item.target === 'modal' ? 'modal'
-                : (item.target === 'iframe' ? 'iframe' : '_blank'));
             const hrefVal = item.href || '';
             const hrefSource = item.href_source === 'course' ? 'course' : 'url';
             fieldsHtml += `
@@ -3489,21 +3586,16 @@ function updateItemFormFields(item) {
                 </div>
             </div>
             <div class="form-group" id="edit-href-url-row">
-                <input type="text" id="edit-href" value="${escapeHtml(hrefVal)}" placeholder="https://">
+                <div class="catalog-picker-load">
+                    <input type="text" id="edit-href" value="${escapeHtml(hrefVal)}" placeholder="https://">
+                    ${catalogSearchButtonHtml()}
+                </div>
             </div>
             <div class="form-group" id="edit-href-course-row" style="display: none;">
                 <button type="button" class="btn" id="edit-href-pick">Choose from course…</button>
                 <div id="edit-href-chosen" class="file-picker-summary">${hrefVal ? escapeHtml(hrefVal) : 'Pages, lessons, discussions, or files.'}</div>
             </div>
-            <div class="form-group">
-                <label>Open:</label>
-                <div class="form-group-radios">
-                    <label><input type="radio" name="edit-target" value="_self" ${openTarget === '_self' ? 'checked' : ''}> Same page</label>
-                    <label><input type="radio" name="edit-target" value="_blank" ${openTarget === '_blank' ? 'checked' : ''}> New page</label>
-                    <label><input type="radio" name="edit-target" value="modal" ${openTarget === 'modal' ? 'checked' : ''}> Modal</label>
-                    <label><input type="radio" name="edit-target" value="iframe" ${openTarget === 'iframe' ? 'checked' : ''}> Embedded inline</label>
-                </div>
-            </div>
+            ${openTargetFieldsHtml(item)}
             `;
         }
     } else if (type === 'discussion') {
@@ -3815,6 +3907,239 @@ function updateWebLinkSourceRows() {
     }
 }
 
+function catalogSearchButtonHtml() {
+    if (!courseCatalogs.length) {
+        return '';
+    }
+    const label = courseCatalogs.length === 1 ? 'Search catalog' : 'Search catalogs';
+    return `<button type="button" class="btn" id="edit-catalog-open" title="${label}" aria-label="${label}"><i class="fa fa-search" aria-hidden="true"></i></button>`;
+}
+
+function catalogRecord(entry) {
+    if (entry && typeof entry === 'object') {
+        const url = String(entry.url || '');
+        const name = String(entry.name || '').trim() || url;
+        return { name: name, url: url };
+    }
+    const url = String(entry || '');
+    return { name: url, url: url };
+}
+
+function openCatalogSearch() {
+    if (!courseCatalogs.length) {
+        return;
+    }
+    $('#catalog-modal').show();
+    if (courseCatalogs.length === 1) {
+        loadCatalogChoice(catalogRecord(courseCatalogs[0]));
+        return;
+    }
+    showCatalogChoices();
+}
+
+function closeCatalogModal() {
+    catalogRequest++;
+    $('#catalog-modal').hide();
+}
+
+function catalogModalBody() {
+    return document.getElementById('catalog-modal-body');
+}
+
+function showCatalogChoices() {
+    const title = document.getElementById('catalog-modal-title');
+    const body = catalogModalBody();
+    if (!title || !body) {
+        return;
+    }
+    title.textContent = 'Catalogs';
+    body.replaceChildren();
+    const note = document.createElement('p');
+    note.textContent = 'Choose a catalog.';
+    body.appendChild(note);
+    courseCatalogs.forEach(function(entry) {
+        const record = catalogRecord(entry);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn catalog-choice';
+        button.textContent = record.name;
+        button.addEventListener('click', function() {
+            loadCatalogChoice(record);
+        });
+        body.appendChild(button);
+    });
+}
+
+function loadCatalogChoice(entry) {
+    const record = catalogRecord(entry);
+    const title = document.getElementById('catalog-modal-title');
+    const body = catalogModalBody();
+    if (!title || !body || !record.url) {
+        return;
+    }
+    const request = ++catalogRequest;
+    title.textContent = record.name || 'Search catalog';
+    body.replaceChildren();
+    const status = document.createElement('p');
+    status.textContent = 'Loading…';
+    body.appendChild(status);
+    $.ajax({
+        url: window.location.pathname,
+        method: 'POST',
+        headers: tsugiCsrfHeaders(),
+        data: { action: 'catalog', url: record.url },
+        success: function(response) {
+            if (request !== catalogRequest) {
+                return;
+            }
+            const result = typeof response === 'string' ? JSON.parse(response) : response;
+            if (!result || !result.success) {
+                showCatalogError((result && result.error) || 'Could not load that catalog.');
+                return;
+            }
+            catalogItems = Array.isArray(result.items) ? result.items : [];
+            showCatalogItems(result);
+        },
+        error: function(xhr) {
+            if (request !== catalogRequest) {
+                return;
+            }
+            let message = 'Could not load that catalog.';
+            try {
+                const body = xhr.responseJSON || JSON.parse(xhr.responseText || '');
+                if (body && body.error) {
+                    message = body.error;
+                }
+            } catch (e) {
+            }
+            showCatalogError(message);
+        }
+    });
+}
+
+function showCatalogError(message) {
+    const body = catalogModalBody();
+    if (!body) {
+        return;
+    }
+    body.replaceChildren();
+    if (courseCatalogs.length > 1) {
+        body.appendChild(catalogBackButton());
+    }
+    const status = document.createElement('p');
+    status.textContent = message;
+    body.appendChild(status);
+}
+
+function catalogBackButton() {
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'btn';
+    back.textContent = 'Catalogs';
+    back.addEventListener('click', showCatalogChoices);
+    return back;
+}
+
+function showCatalogItems(result) {
+    const title = document.getElementById('catalog-modal-title');
+    const body = catalogModalBody();
+    if (!title || !body) {
+        return;
+    }
+    title.textContent = result.title || 'Search catalog';
+    body.replaceChildren();
+    if (courseCatalogs.length > 1) {
+        body.appendChild(catalogBackButton());
+    }
+    if (result.description) {
+        const about = document.createElement('p');
+        about.textContent = result.description;
+        body.appendChild(about);
+    }
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.id = 'catalog-search';
+    search.placeholder = 'Search videos';
+    search.autocomplete = 'off';
+    search.addEventListener('input', function() {
+        renderCatalogSearch(search.value);
+    });
+    body.appendChild(search);
+    const list = document.createElement('div');
+    list.id = 'catalog-search-items';
+    list.className = 'catalog-picker-items';
+    body.appendChild(list);
+    renderCatalogSearch('');
+    search.focus();
+}
+
+function catalogQueryMatches(item, query) {
+    const hay = ((item.title || '') + '\n' + (item.content_text || '')).toLowerCase();
+    const terms = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) {
+        return true;
+    }
+    return terms.every(function(term) {
+        return hay.indexOf(term) !== -1;
+    });
+}
+
+function renderCatalogSearch(query) {
+    const list = document.getElementById('catalog-search-items');
+    if (!list) {
+        return;
+    }
+    list.replaceChildren();
+    const matches = catalogItems.filter(function(item) {
+        return catalogQueryMatches(item, query);
+    });
+    if (!matches.length) {
+        const empty = document.createElement('p');
+        empty.className = 'file-picker-empty';
+        empty.textContent = String(query || '').trim() ? 'No matching videos.' : 'This catalog has no videos.';
+        list.appendChild(empty);
+        return;
+    }
+    const current = (document.getElementById('edit-href') || {}).value || '';
+    matches.forEach(function(item) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'catalog-picker-item';
+        const itemUrl = item.url || '';
+        const itemTitle = item.title || '';
+        if (itemUrl && itemUrl === current.trim()) {
+            button.classList.add('is-selected');
+        }
+        const heading = document.createElement('strong');
+        heading.textContent = itemTitle || itemUrl || 'Untitled';
+        button.appendChild(heading);
+        if (item.content_text) {
+            const desc = document.createElement('span');
+            desc.textContent = item.content_text;
+            button.appendChild(desc);
+        }
+        button.addEventListener('click', function() {
+            applyCatalogPick(itemUrl, itemTitle);
+            closeCatalogModal();
+        });
+        list.appendChild(button);
+    });
+}
+
+function applyCatalogPick(url, title) {
+    if (!url) {
+        return;
+    }
+    const hrefEl = document.getElementById('edit-href');
+    if (hrefEl) {
+        hrefEl.value = url;
+    }
+    const titleEl = document.getElementById('edit-title');
+    if (titleEl && !titleEl.value.trim() && title) {
+        titleEl.value = title;
+    }
+}
+
 function applyWebLinkPick(picked) {
     if (!picked) {
         return;
@@ -3838,6 +4163,32 @@ function applyWebLinkPick(picked) {
     updateWebLinkSourceRows();
 }
 
+function openTargetFieldsHtml(item) {
+    const openTarget = item.target === '_self' ? '_self'
+        : (item.target === '_blank' ? '_blank'
+        : (item.target === 'iframe' ? 'iframe' : 'modal'));
+    return `
+            <div class="form-group">
+                <label>Open:</label>
+                <div class="form-group-radios">
+                    <label><input type="radio" name="edit-target" value="modal" ${openTarget === 'modal' ? 'checked' : ''}> Modal</label>
+                    <label><input type="radio" name="edit-target" value="_blank" ${openTarget === '_blank' ? 'checked' : ''}> New page</label>
+                    <label><input type="radio" name="edit-target" value="iframe" ${openTarget === 'iframe' ? 'checked' : ''}> Embedded inline</label>
+                    <label><input type="radio" name="edit-target" value="_self" ${openTarget === '_self' ? 'checked' : ''}> Same page</label>
+                </div>
+            </div>
+    `;
+}
+
+function applyOpenTarget(item) {
+    const targetVal = $('input[name="edit-target"]:checked').val();
+    if (targetVal === '_self' || targetVal === '_blank' || targetVal === 'iframe') {
+        item.target = targetVal;
+    } else {
+        item.target = 'modal';
+    }
+}
+
 function saveWebLinkItem(item) {
     const subtype = $('#edit-link-subtype').val() || 'reference';
     item.title = $('#edit-title').val().trim();
@@ -3859,15 +4210,14 @@ function saveWebLinkItem(item) {
         item.type = 'web_link';
         item.subtype = 'video';
         const youtubeVal = $('#edit-youtube').val().trim();
-        const mediaVal = $('#edit-media').val().trim();
-        const referenceVal = $('#edit-reference').val().trim();
         const kalturaVal = $('#edit-kaltura').val().trim();
         if (youtubeVal) { item.youtube = youtubeVal; } else { delete item.youtube; }
-        if (mediaVal) { item.media = mediaVal; } else { delete item.media; }
-        if (referenceVal) { item.reference = referenceVal; } else { delete item.reference; }
         if (kalturaVal) { item.kaltura_id = kalturaVal; } else { delete item.kaltura_id; }
+        delete item.media;
+        delete item.reference;
         delete item.FCPX;
         delete item.href_source;
+        applyOpenTarget(item);
         return;
     }
     delete item.youtube;
@@ -3877,12 +4227,7 @@ function saveWebLinkItem(item) {
     delete item.FCPX;
     item.type = 'web_link';
     item.subtype = subtype;
-    const targetVal = $('input[name="edit-target"]:checked').val();
-    if (targetVal === '_self' || targetVal === 'modal' || targetVal === 'iframe') {
-        item.target = targetVal;
-    } else {
-        item.target = '_blank';
-    }
+    applyOpenTarget(item);
 }
 
 function saveItem() {
@@ -4297,6 +4642,10 @@ document.addEventListener('click', function(event) {
     const modal = document.getElementById('item-modal');
     if (modal && event.target === modal) {
         closeModal();
+    }
+    const catalogs = document.getElementById('catalog-modal');
+    if (catalogs && event.target === catalogs) {
+        closeCatalogModal();
     }
 });
 </script>
