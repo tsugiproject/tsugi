@@ -42,10 +42,10 @@ Three views of the same outline. Students see one link: the default view, or ano
 - Author: add a module, reorder, expand and collapse, save or discard
 - Item types: heading, web link, page, file, discussion, Quiz1 quiz, LTI tool
 - Web-link kinds: reference, video, slides, assignment, solution
-- Video can carry a YouTube id and a Kaltura id
+- Video can carry a YouTube id and a Kaltura id. A Tsugi Video is a different kind of link: the course lists that collection's catalog, Search catalog on the item writes the embed address and fills an empty title, and the student plays that same address. The Tsugi Video section at the end is the other half of this.
 - Open a link in a new window, the same window, a modal, or embedded
 - Pick a page, a file, a quiz, or an already-installed tool from the course
-- Search a JSON catalog the course has listed, and store the chosen URL on the lesson
+- Search a JSON catalog the course has listed. The lesson stores the chosen item's address, not the catalog address.
 - Import and export `lessons.json`, including the v2 export
 - Put a due date on a lesson item; apply weekly due dates
 - Anonymous lessons: anyone can read the outline, including from the catalog preview. Files, discussions, and tools ask for login. Quizzes stay closed.
@@ -125,7 +125,7 @@ Settings → Navigation.
 - Enrolled and other courses on separate tabs when you have both
 - Join a listed course
 - A course with anonymous lessons can offer a preview
-- Settings → Catalogs: the JSON catalog URLs this course searches from a lesson
+- Settings → Catalogs: a name and a URL for each JSON catalog this course searches from a lesson. A Tsugi Video collection is one of those URLs.
 - Admin → Course Catalog: which courses are listed
 
 ## Course settings
@@ -233,3 +233,16 @@ Leave these off a product demo unless someone asks: session cache, object cache,
 
 - **When configured:** Stripe Checkout from Profile, which extends supporter time
 - **When configured:** Amazon SES as the outbound mailer, with the SES event list under Admin → Mail
+
+## Tsugi Video
+
+Tsugi Video is its own site. A lesson does not launch it. In the course, Settings → Catalogs holds the collection catalog. In the lesson author, Search catalog picks one finished video, and the item keeps that video's embed address. Opening the item plays it the same way as any other web link: a new window, the same window, a modal, or embedded.
+
+- On the video site, the Library has a JSON Catalog link for the collection you have open. The address looks like `/watch/{collection}/catalog.json` and stays put as videos are added, reordered, or replaced.
+- That list is public. It contains finished videos only, in playlist order. Each row's address is `/embed/{collection}/{key}`.
+- Watch, embed, the collection playlist, and the catalog need no login
+- One catalog opens straight into the video list. Several catalogs ask which one first. The box filters on title and description.
+- Choosing a row writes the embed address onto the lesson item and fills the title when the title is still empty
+- Taking the catalog off the course does not change links already saved. Course copy and a Common Cartridge export carry those video addresses, and the catalog list comes along as course metadata.
+- The embed page is the player, with captions when that video has them
+- On the video site, when the recording has time: sign in, open a collection, upload or process `media.yaml`, wait until the job is finished, and show a caption track
