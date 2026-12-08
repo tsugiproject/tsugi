@@ -50,7 +50,24 @@ File-based lessons (`$CFG->lessons`, no `manifest_id`) must keep working.
 ## Coding Style & Naming Conventions
 - Follow the existing PHP style in nearby files: 4-space indentation, braces on the same line, and compact, readable conditionals.
 - Use established naming patterns (`$CFG` for config, `Tsugi\` namespaces for core classes) and keep filenames lowercase with hyphens/underscores as already used.
-- Prefer small, focused changes in `admin/`, `api/`, or `lti/` that mirror current structure and routing patterns.
+- Prefer small, focused changes in `admin/`, `api/`, or `lti/` that mirror current structure and routing patterns. Stay inside the requested task. A shared pattern you notice along the way is reported, not implemented, unless the task asks for it. See Don't Repeat Yourself.
+
+## Don't Repeat Yourself
+
+Tsugi prefers one shared implementation of a common behavior, and it prefers less duplicated code when that sharing is already earned. That is an architectural preference. It is not permission to widen the task.
+
+When implementing a change:
+
+- Before adding CSS or JavaScript, look for an existing shared implementation, especially in Tsugi Static.
+- Prefer a shared implementation for a common visual element, animation, interaction, or behavior over a page-specific one.
+- Notice when duplicated CSS or JavaScript in PHP could move into a shared static resource.
+- If you meet a real consolidation opportunity while doing the requested work, mention it briefly in the completion summary as a possible later change. When it is worth remembering, open a GitHub issue. An issue is easier to find later than a chat note, and it avoids TODO-file churn. Use judgment. A small or premature duplication does not need an issue.
+- Opening that issue records the opportunity. It does not authorize the refactor.
+- Do not refactor unrelated code, search the tree for duplication, or expand the task unless the request says so.
+- Do not create or edit TODO files unless asked.
+- Leave duplication in place when a shared abstraction would be premature.
+
+The aim is to notice the architecture while working. It is not to keep rewriting it.
 
 ## Testing Guidelines
 - This repository does not include a formal automated test suite; `test/old_test.php` is legacy.
