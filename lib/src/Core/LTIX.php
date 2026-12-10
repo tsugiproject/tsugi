@@ -3268,17 +3268,39 @@ class LTIX {
         if ( ! isset($row['user_id']) ) return;
         if ( ! isset($PDOX) || ! $PDOX ) return;
 
-        if ( Net::getIP() !== NULL ) {
-            $sql = "UPDATE {$CFG->dbprefix}lti_user
-                SET login_at=NOW(), login_count=login_count+1, ipaddr=:IP WHERE user_id = :user_id";
-            $stmt = $PDOX->queryReturnError($sql, array(
-                ':IP' => Net::getIP(),
-                ':user_id' => $row['user_id']));
-        } else {
-            $sql = "UPDATE {$CFG->dbprefix}lti_user
-                SET login_at=NOW(), login_count=login_count+1 WHERE user_id = :user_id";
-            $stmt = $PDOX->queryReturnError($sql, array(
-                ':user_id' => $row['user_id']));
+        $agent = Net::detectAgenticBrowser();
+        $ip = Net::getIP();
+        $sets = array('login_at=NOW()', 'login_count=login_count+1');
+        $params = array(':user_id' => $row['user_id']);
+        if ( $ip !== NULL ) {
+            $sets[] = 'ipaddr=:IP';
+            $params[':IP'] = $ip;
+        }
+        $agentJson = false;
+        if ( is_array($agent) ) {
+            $encoded = json_encode($agent, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            if ( is_string($encoded) ) {
+                $agentJson = $encoded;
+                $sets[] = 'agentic_count=agentic_count+1';
+                $sets[] = 'agentic_at=NOW()';
+                $sets[] = 'agentic_json=:AGENTIC_JSON';
+                $params[':AGENTIC_JSON'] = $agentJson;
+            }
+        }
+        $sql = "UPDATE {$CFG->dbprefix}lti_user SET ".implode(', ', $sets)." WHERE user_id = :user_id";
+        $stmt = $PDOX->queryReturnError($sql, $params);
+        // Login accounting still runs when the agentic columns are not there yet.
+        if ( ! $stmt->success && $agentJson !== false ) {
+            $detail = isset($stmt->errorImplode) ? $stmt->errorImplode : '';
+            error_log("Unable to record agentic browser user_id=".$row['user_id']." ".$detail);
+            $sets = array('login_at=NOW()', 'login_count=login_count+1');
+            $params = array(':user_id' => $row['user_id']);
+            if ( $ip !== NULL ) {
+                $sets[] = 'ipaddr=:IP';
+                $params[':IP'] = $ip;
+            }
+            $sql = "UPDATE {$CFG->dbprefix}lti_user SET ".implode(', ', $sets)." WHERE user_id = :user_id";
+            $stmt = $PDOX->queryReturnError($sql, $params);
         }
 
         if ( ! $stmt->success ) {

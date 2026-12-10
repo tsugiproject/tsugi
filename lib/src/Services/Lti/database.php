@@ -368,6 +368,12 @@ array( "{$CFG->dbprefix}lti_user",
     login_count         BIGINT DEFAULT 0,
     login_time          BIGINT DEFAULT 0,
 
+    -- Observed agentic-browser logins. Not a misconduct record.
+    -- agentic_json is the latest detection only (JSON text, not a history).
+    agentic_count       BIGINT NOT NULL DEFAULT 0,
+    agentic_at          TIMESTAMP NULL,
+    agentic_json        MEDIUMTEXT NULL,
+
     -- Google classroom token for this user. gc_status is the last
     -- refresh or call error. Null means the last check succeeded.
     gc_token            TEXT NULL,
@@ -403,6 +409,7 @@ array( "{$CFG->dbprefix}lti_user",
     CONSTRAINT `{$CFG->dbprefix}lti_user_const_subject_key` UNIQUE(key_id, subject_key),
     CONSTRAINT `{$CFG->dbprefix}lti_user_const_guid` UNIQUE (`guid`),
     INDEX `{$CFG->dbprefix}lti_user_indx_email` (email(255)),
+    INDEX `{$CFG->dbprefix}lti_user_indx_agentic_at` (agentic_at),
     INDEX `{$CFG->dbprefix}lti_user_indx_profile` (profile_id),
     -- Google login: key_id and email, newest updated_at first.
     -- UNIQUE(key_id, user_sha256) walks every user on that key.
@@ -1956,6 +1963,11 @@ $DATABASE_UPGRADE = function($oldversion) {
         array('lti_key', 'deployment_approved_at', 'TIMESTAMP NULL'),
         // Owner. Not a foreign key. A fresh lti_client CREATE already has it.
         array('lti_client', 'user_id', 'INTEGER NULL'),
+
+        // 2026-12-10 Observed agentic-browser logins. Existing users stay at zero.
+        array('lti_user', 'agentic_count', 'BIGINT NOT NULL DEFAULT 0'),
+        array('lti_user', 'agentic_at', 'TIMESTAMP NULL'),
+        array('lti_user', 'agentic_json', 'MEDIUMTEXT NULL'),
     );
 
     foreach ( $add_some_fields as $add_field ) {
@@ -1974,6 +1986,21 @@ $DATABASE_UPGRADE = function($oldversion) {
         $q = $PDOX->queryReturnError($sql);
         if ( $table === 'lti_key' && $column === 'lti_client_id' && ! $q->success ) {
             die("Unable to add lti_key.lti_client_id: ".$q->errorImplode."<br/>\n");
+        }
+    }
+
+    $user_table = "{$CFG->dbprefix}lti_user";
+    $agentic_index = "{$CFG->dbprefix}lti_user_indx_agentic_at";
+    if ( $PDOX->metadata($user_table) !== false
+        && $PDOX->columnExists('agentic_at', $user_table)
+        && ! $PDOX->indexExists($agentic_index, $user_table) ) {
+        $sql = "ALTER TABLE {$user_table} ADD INDEX `{$agentic_index}` (agentic_at)";
+        echo("Upgrading: ".$sql."<br/>\n");
+        error_log("Upgrading: ".$sql);
+        $q = $PDOX->queryReturnError($sql);
+        if ( ! $q->success ) {
+            echo("Non-Fatal adding index: ".$q->errorImplode."<br/>\n");
+            error_log("Non-Fatal adding index: ".$q->errorImplode);
         }
     }
 
