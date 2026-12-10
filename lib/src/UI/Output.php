@@ -984,7 +984,11 @@ $('a').each(function (x) {
         $menu_txt .= "if ( ! inIframe() ) {\n";
         $menu_txt .= "  document.getElementById('tsugi_main_nav_bar').style.display = 'block';\n";
         $menu_txt .= "  document.getElementsByTagName('body')[0].style.paddingTop = '5.93rem';\n";
+        $menu_txt .= "  var agenticFloat = document.querySelector('.tsugi-agentic-browser-float');\n";
+        $menu_txt .= "  if ( agenticFloat ) agenticFloat.style.display = 'none';\n";
         $menu_txt .= "} else {\n";
+        $menu_txt .= "  var agenticFloat = document.querySelector('.tsugi-agentic-browser-float');\n";
+        $menu_txt .= "  if ( agenticFloat ) agenticFloat.style.display = 'inline-flex';\n";
         if ( $tool_menu ) {
             $menu_txt .= "  document.getElementById('tsugi_tool_nav_bar').classList.add(\"navbar-fixed-top\");\n";
             $menu_txt .= "  document.getElementsByTagName('body')[0].style.paddingTop = '5.93rem';\n";
@@ -1209,7 +1213,11 @@ EOF;
             if ( isset($set->home->attr) && is_string($set->home->attr) && $set->home->attr !== '' ) {
                 $home_attr = ' '.$set->home->attr;
             }
-            $retval .= '      <a class="navbar-brand" href="'.$set->home->href.'"'.$home_attr.'>'.$set->home->link.'</a>'."\n";
+            $homeLink = $set->home->link;
+            if ( ! $is_tool_menu && $this->isDoneOnlyMenu($set) ) {
+                $homeLink .= self::agenticBrowserJewel();
+            }
+            $retval .= '      <a class="navbar-brand" href="'.$set->home->href.'"'.$home_attr.'>'.$homeLink.'</a>'."\n";
         }
         $retval .= "    </div>\n";
         $retval .= '    <div id="'.$collapse_id.'" class="navbar-collapse collapse">'."\n";
@@ -1233,6 +1241,9 @@ EOF;
         $retval .= "    </div> <!--/.nav-collapse -->\n";
         $retval .= "  </div> <!--container -->\n";
         $retval .= "</nav>\n";
+        if ( ! $is_tool_menu ) {
+            $retval .= self::agenticBrowserFloat();
+        }
         if ( strpos($retval, 'data-tsugi-nav-modal') !== false ) {
             $retval .= \Tsugi\Services\CourseNav\CourseNav::modalChrome();
         }
@@ -1241,15 +1252,36 @@ EOF;
     }
 
     /**
+     * True when the launch nav is only the Done brand, with no avatar.
+     *
+     * @param mixed $set
+     */
+    private function isDoneOnlyMenu($set) {
+        $link = $set->home->link ?? '';
+        if ( ! is_string($link) ) {
+            return false;
+        }
+        $text = trim(strip_tags($link));
+        $done = function_exists('_m') ? _m('Done') : 'Done';
+        if ( $text !== 'Done' && $text !== $done ) {
+            return false;
+        }
+        $left = ($set->left && is_array($set->left->menu)) ? count($set->left->menu) : 0;
+        $right = ($set->right && is_array($set->right->menu)) ? count($set->right->menu) : 0;
+        return $left === 0 && $right === 0;
+    }
+
+    /**
      * Small current-request marker for a documented agentic browser.
      *
-     * Drawn as a badge on the avatar while menuNav renders. Site menus and
-     * manifest course menus both come through that path, so this is the only
-     * copy of the markup. It is not stored in the session menu. Historical
-     * user rows are not consulted.
+     * Drawn as a badge on the avatar while menuNav renders, or beside Done
+     * when the launch nav has no avatar. Site menus and manifest course
+     * menus both come through that path, so this is the only copy of the
+     * markup. It is not stored in the session menu. Historical user rows
+     * are not consulted.
      */
     public static function agenticBrowserJewel() {
-        $agent = \Tsugi\Util\Net::detectAgenticBrowser();
+        $agent = \Tsugi\Core\AgenticBrowser::likelyAgenticBrowser();
         if ( ! is_array($agent) ) {
             return '';
         }
@@ -1261,6 +1293,24 @@ EOF;
             .'<path d="M10 1.2 11.4 7.2 17.5 8.7 11.4 10.2 10 16.2 8.6 10.2 2.5 8.7 8.6 7.2Z"/>'
             .'<path d="M16.2 1.2 16.8 3.4 19 4 16.8 4.6 16.2 6.8 15.6 4.6 13.4 4 15.6 3.4Z"/>'
             .'</svg></span>'."\n";
+    }
+
+    /**
+     * Sparkle for an iframe launch, where the top nav and its Done stay hidden.
+     *
+     * Hidden until the page sees that it is in an iframe. A visible top nav
+     * already carries the avatar badge or the Done sparkle.
+     */
+    public static function agenticBrowserFloat() {
+        $jewel = self::agenticBrowserJewel();
+        if ( $jewel === '' ) {
+            return '';
+        }
+        return str_replace(
+            'class="tsugi-agentic-browser"',
+            'class="tsugi-agentic-browser tsugi-agentic-browser-float"',
+            $jewel
+        );
     }
 
 
@@ -1768,15 +1818,35 @@ body {
   line-height: 0;
 }
 #tsugi_main_nav_bar .tsugi-agentic-browser {
+  display: inline-flex;
+  color: #f5c518;
+  line-height: 0;
+  z-index: 2;
+}
+#tsugi_main_nav_bar .tsugi-avatar-badge-wrap .tsugi-agentic-browser {
   position: absolute;
   top: 0;
   right: 0;
   /* Keep the larger star on the upper-right rim instead of the middle of the face. */
   transform: translate(30%, -18%);
-  display: inline-flex;
+}
+#tsugi_main_nav_bar .navbar-brand .tsugi-agentic-browser {
+  margin-left: 0.35em;
+  vertical-align: middle;
+}
+.tsugi-agentic-browser-float {
+  display: none;
+  position: fixed;
+  top: 0.55rem;
+  right: 0.75rem;
+  z-index: 1030;
   color: #f5c518;
   line-height: 0;
-  z-index: 2;
+}
+.tsugi-agentic-browser-float svg {
+  width: 21px;
+  height: 21px;
+  display: block;
 }
 #tsugi_main_nav_bar .tsugi-agentic-browser svg {
   width: 21px;

@@ -3,7 +3,7 @@
 
 use \Tsugi\UI\Table;
 use \Tsugi\Core\LTIX;
-use \Tsugi\Util\Net;
+use \Tsugi\Core\AgenticBrowser;
 
 \Tsugi\Core\LTIX::getConnection();
 
@@ -15,7 +15,7 @@ if ( ! \Tsugi\Services\Admin\AdminService::isAdmin() ) {
 
 $fakePosted = $_POST['fake_agentic'] ?? null;
 if ( ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && is_string($fakePosted) ) {
-    Net::setFakeAgenticCookie($fakePosted === 'on');
+    AgenticBrowser::setFakeAgenticCookie($fakePosted === 'on');
     header('Location: '.LTIX::curPageUrlNoQuery());
     return;
 }
@@ -55,7 +55,7 @@ foreach ( $rows as $row ) {
         '_header_displayname' => 'Name',
         'email' => $row['email'] ?? '',
         '_header_email' => 'Email',
-        'agent' => Net::agenticBrowserName($raw),
+        'agent' => AgenticBrowser::agenticBrowserName($raw),
         '_header_agent' => 'Agentic browser',
         'agentic_at' => $row['agentic_at'] ?? '',
         '_header_agentic_at' => 'Most recent',
@@ -77,8 +77,8 @@ $OUTPUT->flashMessages();
 <h1>Recent Agentic Browser Usage</h1>
 <p>Logins and launches that identified an agentic browser. This is an observation, not an academic integrity report.</p>
 <?php
-$fakeOn = Net::fakeAgenticCookieEnabled();
-$fakeCookie = htmlspecialchars(Net::AGENTIC_FAKE_COOKIE, ENT_QUOTES, 'UTF-8');
+$fakeOn = AgenticBrowser::fakeAgenticCookieEnabled();
+$fakeCookie = htmlspecialchars(AgenticBrowser::AGENTIC_FAKE_COOKIE, ENT_QUOTES, 'UTF-8');
 ?>
 <form method="post" style="margin-bottom: 1em;">
 <?php if ( $fakeOn ) { ?>

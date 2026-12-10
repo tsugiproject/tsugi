@@ -3,12 +3,12 @@
 use Tsugi\Core\LTIX;
 use Tsugi\Services\Admin\AdminService;
 use Tsugi\UI\Output;
-use Tsugi\Util\Net;
+use Tsugi\Core\AgenticBrowser;
 
 /**
  * Observational agentic-browser detection and the login accounting around it.
  *
- * Detection is header allow-lists from published operator docs. Login
+ * Detection is a soft header match against published operator docs. Login
  * accounting goes through LTIX::noteLoggedIn, which is the one place
  * Google OAuth, Google Classroom, and LTI 1.1 / 1.3 already increment
  * login_count.
@@ -39,12 +39,12 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
 
         unset($_SERVER['HTTP_SIGNATURE_AGENT'], $_SERVER['HTTP_USER_AGENT'], $_SERVER['REMOTE_ADDR']);
         unset($_SERVER['HTTP_SIGNATURE'], $_SERVER['HTTP_SIGNATURE_INPUT']);
-        unset($_COOKIE[Net::AGENTIC_FAKE_COOKIE]);
+        unset($_COOKIE[AgenticBrowser::AGENTIC_FAKE_COOKIE]);
 
         $this->pdo = new RecordingAgenticPDOX();
         $PDOX = $this->pdo;
         $_SESSION = array();
-        Net::resetAgenticBrowserDetection();
+        AgenticBrowser::resetAgenticBrowserDetection();
     }
 
     protected function tearDown(): void
@@ -55,24 +55,25 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $CFG = $this->originalCfg;
         $PDOX = $this->originalPdox;
         $_SESSION = $this->originalSession;
-        unset($_COOKIE[Net::AGENTIC_FAKE_COOKIE]);
-        Net::resetAgenticBrowserDetection();
+        unset($_COOKIE[AgenticBrowser::AGENTIC_FAKE_COOKIE]);
+        AgenticBrowser::resetAgenticBrowserDetection();
     }
 
     public function testFakeCookieCountsAsAnAgenticBrowser()
     {
         $this->present(null, 'Mozilla/5.0 Chrome/131.0.0.0');
-        $_COOKIE[Net::AGENTIC_FAKE_COOKIE] = 'true';
-        Net::resetAgenticBrowserDetection();
+        $_COOKIE[AgenticBrowser::AGENTIC_FAKE_COOKIE] = 'true';
+        AgenticBrowser::resetAgenticBrowserDetection();
 
-        $found = Net::detectAgenticBrowser();
+        $found = AgenticBrowser::detectAgenticBrowser();
         $this->assertSame(array(
             'agent' => 'Fake Agentic Browser',
             'identifier' => 'x-tsugi-fake-agentic',
             'source' => 'cookie',
             'verified' => false,
+            'certainty' => 'sure',
         ), $found);
-        $this->assertTrue(Net::fakeAgenticCookieEnabled());
+        $this->assertTrue(AgenticBrowser::fakeAgenticCookieEnabled());
 
         $jewel = Output::agenticBrowserJewel();
         $this->assertStringContainsString('Agentic browser detected', $jewel);
@@ -83,18 +84,38 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $stored = json_decode($user[0][1][':AGENTIC_JSON'], true);
         $this->assertSame('Fake Agentic Browser', $stored['agent']);
         $this->assertSame('cookie', $stored['source']);
+        $this->assertSame('sure', $stored['certainty']);
+    }
+
+    public function testLikelyMatchIsUsedAndSureMatchStaysStrict()
+    {
+        $this->present('"https://chatgpt.com"', 'Mozilla/5.0 Chrome/131.0.0.0');
+        $likely = AgenticBrowser::likelyAgenticBrowser();
+        $this->assertIsArray($likely);
+        $this->assertSame('ChatGPT', $likely['agent']);
+        $this->assertSame('educated-guess', $likely['certainty']);
+        $this->assertSame($likely, AgenticBrowser::detectAgenticBrowser());
+        $this->assertFalse(AgenticBrowser::sureAgenticBrowser());
+
+        $this->present(null, 'Mozilla/5.0 Chrome/131.0.0.0');
+        $_COOKIE[AgenticBrowser::AGENTIC_FAKE_COOKIE] = 'true';
+        AgenticBrowser::resetAgenticBrowserDetection();
+        $pretend = AgenticBrowser::likelyAgenticBrowser();
+        $this->assertIsArray($pretend);
+        $this->assertSame('sure', $pretend['certainty']);
+        $this->assertSame($pretend, AgenticBrowser::sureAgenticBrowser());
     }
 
     public function testFakeCookieMustBeTheStringTrue()
     {
         foreach ( array('false', '1', 'TRUE', 'yes', '') as $value ) {
-            $_COOKIE[Net::AGENTIC_FAKE_COOKIE] = $value;
+            $_COOKIE[AgenticBrowser::AGENTIC_FAKE_COOKIE] = $value;
             $this->present(null, 'Mozilla/5.0 Chrome/131.0.0.0');
-            $this->assertFalse(Net::detectAgenticBrowser(), $value);
+            $this->assertFalse(AgenticBrowser::detectAgenticBrowser(), $value);
         }
-        unset($_COOKIE[Net::AGENTIC_FAKE_COOKIE]);
+        unset($_COOKIE[AgenticBrowser::AGENTIC_FAKE_COOKIE]);
         $this->present(null, 'Mozilla/5.0 Chrome/131.0.0.0');
-        $this->assertFalse(Net::detectAgenticBrowser());
+        $this->assertFalse(AgenticBrowser::detectAgenticBrowser());
     }
 
     public function testOrdinaryBrowsersAreNotAgentic()
@@ -111,7 +132,7 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         );
         foreach ( $agents as $ua ) {
             $this->present(null, $ua);
-            $this->assertFalse(Net::detectAgenticBrowser(), $ua);
+            $this->assertFalse(AgenticBrowser::detectAgenticBrowser(), $ua);
         }
     }
 
@@ -124,13 +145,12 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
             'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
             'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
             'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ClaudeBot/1.0; +https://www.anthropic.com',
-            'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot',
             'CCBot/2.0 (https://commoncrawl.org/faq/)',
             'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0)',
         );
         foreach ( $agents as $ua ) {
             $this->present(null, $ua);
-            $this->assertFalse(Net::detectAgenticBrowser(), $ua);
+            $this->assertFalse(AgenticBrowser::detectAgenticBrowser(), $ua);
         }
     }
 
@@ -141,12 +161,13 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $_SERVER['HTTP_SIGNATURE'] = $signature;
         $_SERVER['HTTP_SIGNATURE_INPUT'] = 'sig1=("@authority" "signature-agent");keyid="example";tag="web-bot-auth"';
 
-        $found = Net::detectAgenticBrowser();
+        $found = AgenticBrowser::detectAgenticBrowser();
         $this->assertSame(array(
             'agent' => 'ChatGPT',
             'identifier' => 'https://chatgpt.com',
             'source' => 'signature-agent',
             'verified' => false,
+            'certainty' => 'educated-guess',
         ), $found);
         $encoded = json_encode($found);
         $this->assertIsString($encoded);
@@ -165,7 +186,8 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
             'identifier' => 'https://agent.bot.goog',
             'source' => 'signature-agent',
             'verified' => false,
-        ), Net::detectAgenticBrowser());
+            'certainty' => 'educated-guess',
+        ), AgenticBrowser::detectAgenticBrowser());
 
         $this->present(null, $ua);
         $this->assertSame(array(
@@ -173,7 +195,8 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
             'identifier' => 'Google-Agent',
             'source' => 'user-agent',
             'verified' => false,
-        ), Net::detectAgenticBrowser());
+            'certainty' => 'educated-guess',
+        ), AgenticBrowser::detectAgenticBrowser());
     }
 
     public function testOtherDocumentedAgentBrowsers()
@@ -195,7 +218,8 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
                 'identifier' => $origin,
                 'source' => 'signature-agent',
                 'verified' => false,
-            ), Net::detectAgenticBrowser(), $origin);
+                'certainty' => 'educated-guess',
+            ), AgenticBrowser::detectAgenticBrowser(), $origin);
         }
 
         $ua = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-Agent/1.0) Chrome/154.0.0.0 Safari/537.36';
@@ -205,10 +229,35 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
             'identifier' => 'Claude-Agent',
             'source' => 'user-agent',
             'verified' => false,
-        ), Net::detectAgenticBrowser());
+            'certainty' => 'educated-guess',
+        ), AgenticBrowser::detectAgenticBrowser());
 
         $this->present('"https://browserbase.com"', 'Mozilla/5.0 Chrome/131.0.0.0');
-        $this->assertFalse(Net::detectAgenticBrowser());
+        $this->assertFalse(AgenticBrowser::detectAgenticBrowser());
+    }
+
+    public function testPerplexityBotAndUserFetcher()
+    {
+        $this->present(null, 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)');
+        $this->assertSame(array(
+            'agent' => 'PerplexityBot',
+            'identifier' => 'PerplexityBot',
+            'source' => 'user-agent',
+            'verified' => false,
+            'certainty' => 'educated-guess',
+        ), AgenticBrowser::detectAgenticBrowser());
+
+        $this->present(null, 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)');
+        $this->assertSame(array(
+            'agent' => 'Perplexity-User',
+            'identifier' => 'Perplexity-User',
+            'source' => 'user-agent',
+            'verified' => false,
+            'certainty' => 'educated-guess',
+        ), AgenticBrowser::detectAgenticBrowser());
+
+        $this->present(null, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36');
+        $this->assertFalse(AgenticBrowser::detectAgenticBrowser());
     }
 
     public function testMalformedAndUnknownSignaturesAreNotDetections()
@@ -228,7 +277,7 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         );
         foreach ( $headers as $header ) {
             $this->present($header, 'Mozilla/5.0 Chrome/131.0.0.0');
-            $this->assertFalse(Net::detectAgenticBrowser(), $header);
+            $this->assertFalse(AgenticBrowser::detectAgenticBrowser(), $header);
         }
     }
 
@@ -237,13 +286,13 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $this->present(null, 'Mozilla/5.0 Chrome/131.0.0.0');
         $_SERVER['HTTP_SIGNATURE'] = 'sig1=:abcd:';
         $_SERVER['HTTP_SIGNATURE_INPUT'] = 'sig1=("@authority");tag="web-bot-auth"';
-        $this->assertFalse(Net::detectAgenticBrowser());
+        $this->assertFalse(AgenticBrowser::detectAgenticBrowser());
     }
 
     public function testKnownOriginIsCanonicalAndCaseInsensitive()
     {
         $this->present('sig1="https://CHATGPT.com/"', null);
-        $found = Net::detectAgenticBrowser();
+        $found = AgenticBrowser::detectAgenticBrowser();
         $this->assertIsArray($found);
         $this->assertSame('https://chatgpt.com', $found['identifier']);
         $this->assertFalse($found['verified']);
@@ -252,12 +301,12 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
     public function testDetectionIsMemoizedForTheRequest()
     {
         $this->present('"https://chatgpt.com"', null);
-        $first = Net::detectAgenticBrowser();
+        $first = AgenticBrowser::detectAgenticBrowser();
         $_SERVER['HTTP_SIGNATURE_AGENT'] = '"https://agent.bot.goog"';
-        $this->assertSame($first, Net::detectAgenticBrowser());
+        $this->assertSame($first, AgenticBrowser::detectAgenticBrowser());
 
-        Net::resetAgenticBrowserDetection();
-        $second = Net::detectAgenticBrowser();
+        AgenticBrowser::resetAgenticBrowserDetection();
+        $second = AgenticBrowser::detectAgenticBrowser();
         $this->assertIsArray($second);
         $this->assertSame('Google-Agent', $second['agent']);
     }
@@ -267,7 +316,7 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         global $PDOX;
         $PDOX = new ThrowingAgenticPDOX();
         $this->present('"https://chatgpt.com"', null);
-        $this->assertIsArray(Net::detectAgenticBrowser());
+        $this->assertIsArray(AgenticBrowser::detectAgenticBrowser());
         $this->assertStringContainsString('Agentic browser detected', Output::agenticBrowserJewel());
     }
 
@@ -294,15 +343,25 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $course = (new Output())->menuNav($this->courseMenu());
         $tool = (new Output())->menuNav($this->courseMenu(), true);
         $plain = (new Output())->menuNav($this->menuWithoutAvatar());
-        $this->assertSame(1, substr_count($site, 'tsugi-agentic-browser'));
-        $this->assertSame(1, substr_count($course, 'tsugi-agentic-browser'));
+        $this->assertSame(1, substr_count($site, 'class="tsugi-agentic-browser"'));
+        $this->assertSame(1, substr_count($course, 'class="tsugi-agentic-browser"'));
+        $this->assertSame(1, substr_count($site, 'tsugi-agentic-browser-float'));
+        $this->assertSame(1, substr_count($course, 'tsugi-agentic-browser-float'));
         $this->assertStringContainsString('tsugi-avatar-badge-wrap', $site);
         $this->assertStringContainsString('tsugi-avatar-badge-wrap', $course);
         $this->assertStringContainsString('Agentic browser detected', $site);
         $this->assertStringNotContainsString('tsugi-agentic-browser', $tool);
-        $this->assertStringNotContainsString('tsugi-agentic-browser', $plain);
+        $this->assertStringNotContainsString('tsugi-avatar-badge-wrap', $plain);
+        $this->assertSame(1, substr_count($plain, 'tsugi-agentic-browser-float'));
+        $this->assertStringNotContainsString('tsugi-agentic-browser-float', $tool);
         $this->assertStringContainsString(trim($jewel), $site);
         $this->assertStringContainsString(trim($jewel), $course);
+
+        $done = (new Output())->menuNav($this->doneMenu());
+        $this->assertSame(1, substr_count($done, 'class="tsugi-agentic-browser"'));
+        $this->assertSame(1, substr_count($done, 'tsugi-agentic-browser-float'));
+        $this->assertStringNotContainsString('tsugi-avatar-badge-wrap', $done);
+        $this->assertMatchesRegularExpression('/navbar-brand[^>]*>Done.*tsugi-agentic-browser/s', $done);
     }
 
     public function testOrdinaryLoginLeavesAgenticColumnsUntouched()
@@ -337,6 +396,7 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $stored = json_decode($user[0][1][':AGENTIC_JSON'], true);
         $this->assertSame('ChatGPT', $stored['agent']);
         $this->assertFalse($stored['verified']);
+        $this->assertSame('educated-guess', $stored['certainty']);
 
         $others = 0;
         foreach ( $this->pdo->queries as $query ) {
@@ -378,7 +438,7 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
     public function testMultiStepAuthenticationCountsOnce()
     {
         $this->present('"https://chatgpt.com"', null);
-        $this->assertIsArray(Net::detectAgenticBrowser());
+        $this->assertIsArray(AgenticBrowser::detectAgenticBrowser());
         $this->assertSame(array(), $this->pdo->queries);
 
         LTIX::noteLoggedIn(array('user_id' => 7));
@@ -450,13 +510,13 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $schema = file_get_contents(dirname(__DIR__, 2).'/src/Services/Lti/database.php');
         $this->assertStringContainsString('agentic_count', $schema);
         $this->assertStringContainsString('lti_user_indx_agentic_at', $schema);
-        $this->assertSame('ChatGPT', Net::agenticBrowserName('{"agent":"ChatGPT","verified":false}'));
-        $this->assertSame('', Net::agenticBrowserName('{'));
+        $this->assertSame('ChatGPT', AgenticBrowser::agenticBrowserName('{"agent":"ChatGPT","verified":false}'));
+        $this->assertSame('', AgenticBrowser::agenticBrowserName('{'));
     }
 
     private function present($signature, $userAgent)
     {
-        Net::resetAgenticBrowserDetection();
+        AgenticBrowser::resetAgenticBrowserDetection();
         unset($_SERVER['HTTP_SIGNATURE_AGENT'], $_SERVER['HTTP_USER_AGENT']);
         if ( is_string($signature) ) {
             $_SERVER['HTTP_SIGNATURE_AGENT'] = $signature;
@@ -481,6 +541,13 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $set->setHome('Course', 'http://localhost/tsugi/courses/1/home');
         $set->addRight('Lessons', 'http://localhost/tsugi/courses/1/lessons');
         $this->addAvatar($set);
+        return $set;
+    }
+
+    private function doneMenu()
+    {
+        $set = new \Tsugi\UI\MenuSet();
+        $set->setHome('Done', 'javascript:window_close();');
         return $set;
     }
 

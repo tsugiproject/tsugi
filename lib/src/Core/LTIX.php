@@ -3268,7 +3268,8 @@ class LTIX {
         if ( ! isset($row['user_id']) ) return;
         if ( ! isset($PDOX) || ! $PDOX ) return;
 
-        $agent = Net::detectAgenticBrowser();
+        // Observational only. A real consequence should use AgenticBrowser::sureAgenticBrowser().
+        $agent = AgenticBrowser::likelyAgenticBrowser();
         $ip = Net::getIP();
         $sets = array('login_at=NOW()', 'login_count=login_count+1');
         $params = array(':user_id' => $row['user_id']);

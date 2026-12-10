@@ -14,12 +14,6 @@ class Net {
 
     public static $VERIFY_PEER = false;
 
-    /**
-     * Browser cookie that pretends this request is an agentic browser.
-     * The admin usage page sets it. Value must be the string "true".
-     */
-    public const AGENTIC_FAKE_COOKIE = 'x-tsugi-fake-agentic';
-
     /** @var bool */
     private static $agenticBrowserResolved = false;
 
@@ -29,9 +23,8 @@ class Net {
     /**
      * Documented agentic browsers that sign with Web Bot Auth.
      *
-     * The host is the Signature-Agent origin. Crawlers and user-triggered
-     * fetchers are not listed, even when the same operator runs them.
-     * OpenAI's cloud browser uses "https://chatgpt.com". Google-Agent uses
+     * The host is the Signature-Agent origin. This is a detection list, not
+     * a complete catalog. OpenAI's cloud browser uses "https://chatgpt.com". Google-Agent uses
      * g="https://agent.bot.goog". The other hosts are published key-directory
      * origins for agent browsers. A signature is not checked here.
      *
@@ -85,8 +78,10 @@ class Net {
      *
      * Google-Agent is the token Google documents for agents that navigate
      * and act on a user's request. Claude-Agent is the token Anthropic
-     * documents for browsers it hosts. Ordinary Chrome and the operators'
-     * crawlers do not use these tokens.
+     * documents for browsers it hosts. PerplexityBot is Perplexity's search
+     * crawler. Perplexity-User is the fetcher Perplexity sends for a user
+     * question, and the suffix AgentShield saw on Comet's backend request.
+     * Ordinary Chrome does not use these tokens.
      *
      * @var array<string, array{agent:string, identifier:string}>
      */
@@ -98,6 +93,14 @@ class Net {
         'Claude-Agent' => array(
             'agent' => 'Claude-Agent',
             'identifier' => 'Claude-Agent',
+        ),
+        'PerplexityBot' => array(
+            'agent' => 'PerplexityBot',
+            'identifier' => 'PerplexityBot',
+        ),
+        'Perplexity-User' => array(
+            'agent' => 'Perplexity-User',
+            'identifier' => 'Perplexity-User',
         ),
     );
 
@@ -1030,67 +1033,27 @@ class Net {
     }
 
     /**
-     * Identify a documented agentic browser on this request.
+     * What the current request headers suggest about an agentic browser.
      *
      * Returns metadata or false. The result is memoized for this PHP
-     * request. This reads headers and the test cookie only: no database,
-     * no network, and no cryptographic verification. verified is false
-     * until a signature is actually checked. Add a browser by extending
-     * the host or token maps.
+     * request. This reads headers only: no cookie, no database, no network,
+     * and no cryptographic verification. verified is false until a signature
+     * is actually checked. A header match is an "educated-guess", because
+     * the header can be copied and the detection list is incomplete.
      *
-     * @return array{agent:string, identifier:string, source:string, verified:bool}|false
+     * @return array{agent:string, identifier:string, source:string, verified:bool, certainty:string}|false
      */
     public static function detectAgenticBrowser() {
         if ( self::$agenticBrowserResolved ) {
             return self::$agenticBrowser;
         }
-        $fake = self::agenticFromFakeCookie();
-        if ( is_array($fake) ) {
-            self::$agenticBrowser = $fake;
-        } else {
-            self::$agenticBrowser = self::identifyAgenticBrowser(self::agenticRequestHeaders());
-        }
+        self::$agenticBrowser = self::identifyAgenticBrowser(self::agenticRequestHeaders());
         self::$agenticBrowserResolved = true;
         return self::$agenticBrowser;
     }
 
     /**
-     * True when this browser is pretending, via the admin test cookie.
-     */
-    public static function fakeAgenticCookieEnabled() {
-        $value = $_COOKIE[self::AGENTIC_FAKE_COOKIE] ?? null;
-        return is_string($value) && $value === 'true';
-    }
-
-    /**
-     * Set or clear the test cookie and forget the memoized detection.
-     *
-     * @param bool $on
-     */
-    public static function setFakeAgenticCookie($on) {
-        $name = self::AGENTIC_FAKE_COOKIE;
-        if ( $on ) {
-            setcookie($name, 'true', array(
-                'expires' => 0,
-                'path' => '/',
-                'samesite' => 'Lax',
-                'httponly' => true,
-            ));
-            $_COOKIE[$name] = 'true';
-        } else {
-            setcookie($name, '', array(
-                'expires' => time() - 3600,
-                'path' => '/',
-                'samesite' => 'Lax',
-                'httponly' => true,
-            ));
-            unset($_COOKIE[$name]);
-        }
-        self::resetAgenticBrowserDetection();
-    }
-
-    /**
-     * Forget the memoized detection. The next call reads the request again.
+     * Forget the memoized header detection. The next call reads the request again.
      */
     public static function resetAgenticBrowserDetection() {
         self::$agenticBrowserResolved = false;
@@ -1098,48 +1061,8 @@ class Net {
     }
 
     /**
-     * Agent name stored in agentic_json, or an empty string.
-     *
-     * @param mixed $json
-     */
-    public static function agenticBrowserName($json) {
-        $data = null;
-        if ( is_array($json) ) {
-            $data = $json;
-        } else if ( is_string($json) && $json !== '' ) {
-            $decoded = json_decode($json, true);
-            if ( is_array($decoded) ) {
-                $data = $decoded;
-            }
-        }
-        if ( ! is_array($data) ) {
-            return '';
-        }
-        $name = $data['agent'] ?? '';
-        if ( ! is_string($name) ) {
-            return '';
-        }
-        return $name;
-    }
-
-    /**
-     * @return array{agent:string, identifier:string, source:string, verified:bool}|false
-     */
-    private static function agenticFromFakeCookie() {
-        if ( ! self::fakeAgenticCookieEnabled() ) {
-            return false;
-        }
-        return array(
-            'agent' => 'Fake Agentic Browser',
-            'identifier' => self::AGENTIC_FAKE_COOKIE,
-            'source' => 'cookie',
-            'verified' => false,
-        );
-    }
-
-    /**
      * @param array<string, string> $headers
-     * @return array{agent:string, identifier:string, source:string, verified:bool}|false
+     * @return array{agent:string, identifier:string, source:string, verified:bool, certainty:string}|false
      */
     private static function identifyAgenticBrowser(array $headers) {
         $signed = self::agenticFromSignatureAgent($headers['Signature-Agent'] ?? '');
@@ -1184,7 +1107,7 @@ class Net {
     }
 
     /**
-     * @return array{agent:string, identifier:string, source:string, verified:bool}|false
+     * @return array{agent:string, identifier:string, source:string, verified:bool, certainty:string}|false
      */
     private static function agenticFromSignatureAgent($header) {
         if ( ! is_string($header) || $header === '' ) {
@@ -1204,13 +1127,14 @@ class Net {
                 'identifier' => $known['identifier'],
                 'source' => 'signature-agent',
                 'verified' => false,
+                'certainty' => 'educated-guess',
             );
         }
         return false;
     }
 
     /**
-     * @return array{agent:string, identifier:string, source:string, verified:bool}|false
+     * @return array{agent:string, identifier:string, source:string, verified:bool, certainty:string}|false
      */
     private static function agenticFromUserAgent($header) {
         if ( ! is_string($header) || $header === '' ) {
@@ -1226,6 +1150,7 @@ class Net {
                 'identifier' => $known['identifier'],
                 'source' => 'user-agent',
                 'verified' => false,
+                'certainty' => 'educated-guess',
             );
         }
         return false;
