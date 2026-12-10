@@ -106,7 +106,7 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($pretend, AgenticBrowser::sureAgenticBrowser());
     }
 
-    public function testFakeCookieIsIgnoredOutsideLocalhost()
+    public function testFakeCookieIsHonoredOutsideLocalhost()
     {
         global $CFG;
         $CFG->wwwroot = 'https://lti.example.edu/tsugi';
@@ -114,12 +114,12 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $_COOKIE[AgenticBrowser::AGENTIC_FAKE_COOKIE] = 'true';
         AgenticBrowser::resetAgenticBrowserDetection();
 
-        $this->assertFalse(AgenticBrowser::fakeAgenticCookieAllowed());
-        $this->assertFalse(AgenticBrowser::fakeAgenticCookieEnabled());
+        $this->assertTrue(AgenticBrowser::fakeAgenticCookieEnabled());
         $found = AgenticBrowser::detectAgenticBrowser();
         $this->assertIsArray($found);
-        $this->assertSame('ChatGPT', $found['agent']);
-        $this->assertSame('signature-agent', $found['source']);
+        $this->assertSame('Fake Agentic Browser', $found['agent']);
+        $this->assertSame('cookie', $found['source']);
+        $this->assertSame('sure', $found['certainty']);
     }
 
     public function testAvatarBadgeKeepsAGreaterThanInsideAlt()

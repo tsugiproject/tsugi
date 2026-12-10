@@ -18,9 +18,7 @@ if ( ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && is_string($fakePosted) ) {
     if ( \Tsugi\Controllers\Tool::csrfRedirect(LTIX::curPageUrlNoQuery()) ) {
         return;
     }
-    if ( AgenticBrowser::fakeAgenticCookieAllowed() ) {
-        AgenticBrowser::setFakeAgenticCookie($fakePosted === 'on');
-    }
+    AgenticBrowser::setFakeAgenticCookie($fakePosted === 'on');
     header('Location: '.LTIX::curPageUrlNoQuery());
     return;
 }
@@ -84,7 +82,6 @@ $OUTPUT->flashMessages();
 <?php
 $fakeOn = AgenticBrowser::fakeAgenticCookieEnabled();
 $fakeCookie = htmlspecialchars(AgenticBrowser::AGENTIC_FAKE_COOKIE, ENT_QUOTES, 'UTF-8');
-if ( AgenticBrowser::fakeAgenticCookieAllowed() ) {
 ?>
 <form method="post" style="margin-bottom: 1em;">
 <?= \Tsugi\Controllers\Tool::csrfField() ?>
@@ -92,11 +89,10 @@ if ( AgenticBrowser::fakeAgenticCookieAllowed() ) {
 <p>This browser is pretending. The cookie <code><?= $fakeCookie ?></code> is <code>true</code>, so Tsugi treats it as a fake agentic browser.</p>
 <button type="submit" class="btn btn-default" name="fake_agentic" value="off">Stop pretending</button>
 <?php } else { ?>
-<p>No agentic browser required. This sets <code><?= $fakeCookie ?></code> to <code>true</code> on this browser so you can test the sparkle and the login count on localhost.</p>
+<p>No agentic browser required. This sets <code><?= $fakeCookie ?></code> to <code>true</code> on this browser so you can test the sparkle and the login count.</p>
 <button type="submit" class="btn btn-default" name="fake_agentic" value="on">Pretend this browser is agentic</button>
 <?php } ?>
 </form>
-<?php } ?>
 <?php
 Table::pagedTable($newrows, $searchfields, $orderfields, false, $params);
 

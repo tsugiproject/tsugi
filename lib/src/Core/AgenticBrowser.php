@@ -7,7 +7,7 @@ use Tsugi\Util\Net;
 /**
  * Tsugi's view of whether this request looks like an agentic browser.
  *
- * Net inspects the request headers. This class adds the localhost test
+ * Net inspects the request headers. This class adds the admin test
  * cookie and is what the rest of Tsugi calls. The check is observational.
  */
 class AgenticBrowser {
@@ -62,7 +62,7 @@ class AgenticBrowser {
      * A strict match: this request is an agentic browser we can stand behind.
      *
      * Returns the detection only when certainty is "sure". Header matches
-     * are educated guesses, so they return false here. The localhost test
+     * are educated guesses, so they return false here. The admin test
      * cookie is sure, so this path can be exercised without a real agent.
      * A verified signature can join this method later by setting certainty
      * to "sure".
@@ -81,29 +81,9 @@ class AgenticBrowser {
     }
 
     /**
-     * True when this site is a localhost install, where the test cookie is honored.
-     */
-    public static function fakeAgenticCookieAllowed() {
-        global $CFG;
-        $root = (is_object($CFG) && isset($CFG->wwwroot)) ? $CFG->wwwroot : '';
-        if ( ! is_string($root) || $root === '' ) {
-            return false;
-        }
-        $host = parse_url($root, PHP_URL_HOST);
-        if ( ! is_string($host) || $host === '' ) {
-            return false;
-        }
-        $host = strtolower($host);
-        return $host === 'localhost' || $host === '127.0.0.1' || $host === '::1';
-    }
-
-    /**
      * True when this browser is pretending, via the admin test cookie.
      */
     public static function fakeAgenticCookieEnabled() {
-        if ( ! self::fakeAgenticCookieAllowed() ) {
-            return false;
-        }
         $value = $_COOKIE[self::AGENTIC_FAKE_COOKIE] ?? null;
         return is_string($value) && $value === 'true';
     }
