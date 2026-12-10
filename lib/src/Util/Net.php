@@ -14,6 +14,96 @@ class Net {
 
     public static $VERIFY_PEER = false;
 
+    /** @var bool */
+    private static $agenticBrowserResolved = false;
+
+    /** @var array<string, mixed>|false */
+    private static $agenticBrowser = false;
+
+    /**
+     * Documented agentic browsers that sign with Web Bot Auth.
+     *
+     * The host is the Signature-Agent origin. This is a detection list, not
+     * a complete catalog. OpenAI's cloud browser uses "https://chatgpt.com". Google-Agent uses
+     * g="https://agent.bot.goog". The other hosts are published key-directory
+     * origins for agent browsers. A signature is not checked here.
+     *
+     * @var array<string, array{agent:string, identifier:string}>
+     */
+    private static $agenticSignatureHosts = array(
+        'chatgpt.com' => array(
+            'agent' => 'ChatGPT',
+            'identifier' => 'https://chatgpt.com',
+        ),
+        'agent.bot.goog' => array(
+            'agent' => 'Google-Agent',
+            'identifier' => 'https://agent.bot.goog',
+        ),
+        'www.browserbase.com' => array(
+            'agent' => 'Browserbase',
+            'identifier' => 'https://www.browserbase.com',
+        ),
+        'api.manus.im' => array(
+            'agent' => 'Manus',
+            'identifier' => 'https://api.manus.im',
+        ),
+        'muse.ai' => array(
+            'agent' => 'Muse',
+            'identifier' => 'https://muse.ai',
+        ),
+        'www.kernel.sh' => array(
+            'agent' => 'Kernel',
+            'identifier' => 'https://www.kernel.sh',
+        ),
+        'api.anchorbrowser.io' => array(
+            'agent' => 'Anchor Browser',
+            'identifier' => 'https://api.anchorbrowser.io',
+        ),
+        'agent.getonlane.com' => array(
+            'agent' => 'Lane',
+            'identifier' => 'https://agent.getonlane.com',
+        ),
+        'cloudsurf.shopify.io' => array(
+            'agent' => 'Shopify Cloudsurf',
+            'identifier' => 'https://cloudsurf.shopify.io',
+        ),
+        'web-bot-auth.cloudflare-browser-rendering-085.workers.dev' => array(
+            'agent' => 'Cloudflare Browser Run',
+            'identifier' => 'https://web-bot-auth.cloudflare-browser-rendering-085.workers.dev',
+        ),
+    );
+
+    /**
+     * Documented User-Agent product tokens for agentic browsers.
+     *
+     * Google-Agent is the token Google documents for agents that navigate
+     * and act on a user's request. Claude-Agent is the token Anthropic
+     * documents for browsers it hosts. PerplexityBot is Perplexity's search
+     * crawler. Perplexity-User is the fetcher Perplexity sends for a user
+     * question, and the suffix AgentShield saw on Comet's backend request.
+     * Ordinary Chrome does not use these tokens.
+     *
+     * @var array<string, array{agent:string, identifier:string}>
+     */
+    private static $agenticUserAgentTokens = array(
+        'Google-Agent' => array(
+            'agent' => 'Google-Agent',
+            'identifier' => 'Google-Agent',
+        ),
+        'Claude-Agent' => array(
+            'agent' => 'Claude-Agent',
+            'identifier' => 'Claude-Agent',
+        ),
+        'PerplexityBot' => array(
+            'agent' => 'PerplexityBot',
+            'identifier' => 'PerplexityBot',
+        ),
+        'Perplexity-User' => array(
+            'agent' => 'Perplexity-User',
+            'identifier' => 'Perplexity-User',
+        ),
+    );
+
     public static function getLastGETURL() {
         global $LastGETURL;
         return $LastGETURL;
@@ -940,6 +1030,159 @@ class Net {
                 );
             }
         }
+    }
+
+    /**
+     * What the current request headers suggest about an agentic browser.
+     *
+     * Returns metadata or false. The result is memoized for this PHP
+     * request. This reads headers only: no cookie, no database, no network,
+     * and no cryptographic verification. verified is false until a signature
+     * is actually checked. A header match is an "educated-guess", because
+     * the header can be copied and the detection list is incomplete.
+     *
+     * @return array{agent:string, identifier:string, source:string, verified:bool, certainty:string}|false
+     */
+    public static function detectAgenticBrowser() {
+        if ( self::$agenticBrowserResolved ) {
+            return self::$agenticBrowser;
+        }
+        self::$agenticBrowser = self::identifyAgenticBrowser(self::agenticRequestHeaders());
+        self::$agenticBrowserResolved = true;
+        return self::$agenticBrowser;
+    }
+
+    /**
+     * Forget the memoized header detection. The next call reads the request again.
+     */
+    public static function resetAgenticBrowserDetection() {
+        self::$agenticBrowserResolved = false;
+        self::$agenticBrowser = false;
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @return array{agent:string, identifier:string, source:string, verified:bool, certainty:string}|false
+     */
+    private static function identifyAgenticBrowser(array $headers) {
+        $signed = self::agenticFromSignatureAgent($headers['Signature-Agent'] ?? '');
+        if ( is_array($signed) ) {
+            return $signed;
+        }
+        return self::agenticFromUserAgent($headers['User-Agent'] ?? '');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function agenticRequestHeaders() {
+        $headers = array();
+        $server = array(
+            'HTTP_SIGNATURE_AGENT' => 'Signature-Agent',
+            'HTTP_USER_AGENT' => 'User-Agent',
+        );
+        foreach ( $server as $key => $name ) {
+            if ( isset($_SERVER[$key]) && is_string($_SERVER[$key]) && $_SERVER[$key] !== '' ) {
+                $headers[$name] = $_SERVER[$key];
+            }
+        }
+        if ( ! function_exists('getallheaders') ) {
+            return $headers;
+        }
+        $all = getallheaders();
+        if ( ! is_array($all) ) {
+            return $headers;
+        }
+        foreach ( $all as $name => $value ) {
+            if ( ! is_string($name) || ! is_string($value) || $value === '' ) {
+                continue;
+            }
+            if ( strcasecmp($name, 'Signature-Agent') === 0 && ! isset($headers['Signature-Agent']) ) {
+                $headers['Signature-Agent'] = $value;
+            } else if ( strcasecmp($name, 'User-Agent') === 0 && ! isset($headers['User-Agent']) ) {
+                $headers['User-Agent'] = $value;
+            }
+        }
+        return $headers;
+    }
+
+    /**
+     * @return array{agent:string, identifier:string, source:string, verified:bool, certainty:string}|false
+     */
+    private static function agenticFromSignatureAgent($header) {
+        if ( ! is_string($header) || $header === '' ) {
+            return false;
+        }
+        if ( ! preg_match_all('/"([^"\\\\]*)"/', $header, $matches) ) {
+            return false;
+        }
+        foreach ( $matches[1] as $quoted ) {
+            $host = self::httpsOriginHost($quoted);
+            if ( $host === null || ! isset(self::$agenticSignatureHosts[$host]) ) {
+                continue;
+            }
+            $known = self::$agenticSignatureHosts[$host];
+            return array(
+                'agent' => $known['agent'],
+                'identifier' => $known['identifier'],
+                'source' => 'signature-agent',
+                'verified' => false,
+                'certainty' => 'educated-guess',
+            );
+        }
+        return false;
+    }
+
+    /**
+     * @return array{agent:string, identifier:string, source:string, verified:bool, certainty:string}|false
+     */
+    private static function agenticFromUserAgent($header) {
+        if ( ! is_string($header) || $header === '' ) {
+            return false;
+        }
+        foreach ( self::$agenticUserAgentTokens as $token => $known ) {
+            $pattern = '/(^|[^A-Za-z0-9_-])'.preg_quote($token, '/').'([^A-Za-z0-9_-]|$)/';
+            if ( ! preg_match($pattern, $header) ) {
+                continue;
+            }
+            return array(
+                'agent' => $known['agent'],
+                'identifier' => $known['identifier'],
+                'source' => 'user-agent',
+                'verified' => false,
+                'certainty' => 'educated-guess',
+            );
+        }
+        return false;
+    }
+
+    /**
+     * Host of a quoted https origin, or null when it is not one.
+     */
+    private static function httpsOriginHost($value) {
+        if ( ! is_string($value) ) {
+            return null;
+        }
+        $value = trim($value);
+        if ( $value === '' || preg_match('/\s/', $value) ) {
+            return null;
+        }
+        $parts = parse_url($value);
+        if ( ! is_array($parts) || ($parts['scheme'] ?? '') !== 'https' ) {
+            return null;
+        }
+        if ( ! isset($parts['host']) || $parts['host'] === '' ) {
+            return null;
+        }
+        if ( isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
+            || isset($parts['query']) || isset($parts['fragment']) ) {
+            return null;
+        }
+        $path = $parts['path'] ?? '';
+        if ( $path !== '' && $path !== '/' ) {
+            return null;
+        }
+        return strtolower($parts['host']);
     }
 
 }

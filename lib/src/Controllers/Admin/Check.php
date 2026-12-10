@@ -12,6 +12,7 @@ class Check extends Admin {
 
     public static function routes(Application $app) {
         self::map($app, self::class, 'recent', self::paths('recent'));
+        self::map($app, self::class, 'agentic', self::paths('agentic'));
         self::map($app, self::class, 'cache', self::paths('cache'));
         self::map($app, self::class, 'mcache', self::paths('mcache'));
         self::map($app, self::class, 'crypt', self::paths('crypt'));
@@ -25,6 +26,11 @@ class Check extends Admin {
     public function recent() {
         if ( $r = $this->gate('admin.recent') ) return $r;
         $this->view('check/recent.php');
+    }
+
+    public function agentic() {
+        if ( $r = $this->gate('admin.agentic') ) return $r;
+        $this->view('check/agentic.php');
     }
 
     public function cache() {

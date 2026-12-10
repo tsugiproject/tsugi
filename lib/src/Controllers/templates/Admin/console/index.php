@@ -127,6 +127,7 @@ if ( $php_charset && strtoupper($php_charset) !== 'UTF-8' ) {
   onclick="showModalIframeUrl(this.title, 'iframe-dialog', 'iframe-frame', 'recent', _TSUGI.spinnerUrl); return false;" >
   Recent Logins
   </a></li>
+<li><a href="agentic">Recent Agentic Browser Usage</a></li>
 <li><a href="modules/">Manage Installed Modules</a></li>
 <li>
   <a href="#" title="Upgrade Database" 
