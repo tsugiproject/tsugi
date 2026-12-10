@@ -1154,7 +1154,7 @@ $('a').each(function (x) {
                 $badge = trim(self::agenticBrowserJewel());
                 if ( $badge !== '' ) {
                     $wrapped = preg_replace_callback(
-                        '/<img\b[^>]*>/',
+                        '/<img\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i',
                         function ($match) use ($badge) {
                             return '<span class="tsugi-avatar-badge-wrap">'.$match[0].$badge.'</span>';
                         },
@@ -1177,7 +1177,7 @@ $('a').each(function (x) {
         }
         $retval .= $pad.'  <ul class="dropdown-menu">'."\n";
         foreach($entry->href as $child) {
-           $retval .= $this->recurseNav($child, $depth+1);
+           $retval .= $this->recurseNav($child, $depth+1, $is_tool_nav);
         }
         $retval .= $pad."  </ul>\n";
         $retval .= $pad."</li>\n";

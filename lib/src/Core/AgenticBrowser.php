@@ -81,9 +81,29 @@ class AgenticBrowser {
     }
 
     /**
+     * True when this site is a localhost install, where the test cookie is honored.
+     */
+    public static function fakeAgenticCookieAllowed() {
+        global $CFG;
+        $root = (is_object($CFG) && isset($CFG->wwwroot)) ? $CFG->wwwroot : '';
+        if ( ! is_string($root) || $root === '' ) {
+            return false;
+        }
+        $host = parse_url($root, PHP_URL_HOST);
+        if ( ! is_string($host) || $host === '' ) {
+            return false;
+        }
+        $host = strtolower($host);
+        return $host === 'localhost' || $host === '127.0.0.1' || $host === '::1';
+    }
+
+    /**
      * True when this browser is pretending, via the admin test cookie.
      */
     public static function fakeAgenticCookieEnabled() {
+        if ( ! self::fakeAgenticCookieAllowed() ) {
+            return false;
+        }
         $value = $_COOKIE[self::AGENTIC_FAKE_COOKIE] ?? null;
         return is_string($value) && $value === 'true';
     }

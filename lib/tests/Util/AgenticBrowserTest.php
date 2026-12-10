@@ -106,6 +106,59 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($pretend, AgenticBrowser::sureAgenticBrowser());
     }
 
+    public function testFakeCookieIsIgnoredOutsideLocalhost()
+    {
+        global $CFG;
+        $CFG->wwwroot = 'https://lti.example.edu/tsugi';
+        $this->present('"https://chatgpt.com"', 'Mozilla/5.0 Chrome/131.0.0.0');
+        $_COOKIE[AgenticBrowser::AGENTIC_FAKE_COOKIE] = 'true';
+        AgenticBrowser::resetAgenticBrowserDetection();
+
+        $this->assertFalse(AgenticBrowser::fakeAgenticCookieAllowed());
+        $this->assertFalse(AgenticBrowser::fakeAgenticCookieEnabled());
+        $found = AgenticBrowser::detectAgenticBrowser();
+        $this->assertIsArray($found);
+        $this->assertSame('ChatGPT', $found['agent']);
+        $this->assertSame('signature-agent', $found['source']);
+    }
+
+    public function testAvatarBadgeKeepsAGreaterThanInsideAlt()
+    {
+        global $CFG;
+        $CFG->wwwroot = 'http://localhost/tsugi';
+        $this->present('"https://chatgpt.com"', 'Mozilla/5.0 Chrome/131.0.0.0');
+
+        $set = new \Tsugi\UI\MenuSet();
+        $set->setHome('Tsugi', 'http://localhost/tsugi/');
+        $menu = new \Tsugi\UI\Menu();
+        $menu->addLink('Logout', 'http://localhost/tsugi/logout');
+        $set->addRight('<img src="https://example.test/a.png" alt="A > B" style="height: 2em; width: 2em;"/>', $menu);
+
+        $html = (new Output())->menuNav($set);
+        $this->assertStringContainsString('alt="A > B"', $html);
+        $this->assertStringContainsString('tsugi-avatar-badge-wrap', $html);
+        $this->assertDoesNotMatchRegularExpression('/alt="A <span/', $html);
+    }
+
+    public function testNestedToolMenuImageDoesNotGetABadge()
+    {
+        global $CFG;
+        $CFG->wwwroot = 'http://localhost/tsugi';
+        $this->present('"https://chatgpt.com"', 'Mozilla/5.0 Chrome/131.0.0.0');
+
+        $set = new \Tsugi\UI\MenuSet();
+        $set->setHome('Course', 'http://localhost/tsugi/courses/1/home');
+        $child = new \Tsugi\UI\Menu();
+        $child->addLink('Logout', 'http://localhost/tsugi/logout');
+        $parent = new \Tsugi\UI\Menu();
+        $parent->addLink('<img src="https://example.test/a.png" alt="Nested" />', $child);
+        $set->addRight('More', $parent);
+
+        $html = (new Output())->menuNav($set, true);
+        $this->assertStringNotContainsString('tsugi-agentic-browser', $html);
+        $this->assertStringNotContainsString('tsugi-avatar-badge-wrap', $html);
+    }
+
     public function testFakeCookieMustBeTheStringTrue()
     {
         foreach ( array('false', '1', 'TRUE', 'yes', '') as $value ) {
@@ -506,6 +559,8 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('Recent Agentic Browser Usage', $template);
         $this->assertStringContainsString('Pretend this browser is agentic', $template);
         $this->assertStringContainsString('AGENTIC_FAKE_COOKIE', $template);
+        $this->assertStringContainsString('csrfField()', $template);
+        $this->assertStringContainsString('csrfRedirect(', $template);
         $this->assertStringContainsString('agentic_at IS NOT NULL', $template);
         $schema = file_get_contents(dirname(__DIR__, 2).'/src/Services/Lti/database.php');
         $this->assertStringContainsString('agentic_count', $schema);
