@@ -200,6 +200,8 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
             'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ClaudeBot/1.0; +https://www.anthropic.com',
             'CCBot/2.0 (https://commoncrawl.org/faq/)',
             'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0)',
+            'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
+            'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)',
         );
         foreach ( $agents as $ua ) {
             $this->present(null, $ua);
@@ -286,30 +288,6 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         ), AgenticBrowser::detectAgenticBrowser());
 
         $this->present('"https://browserbase.com"', 'Mozilla/5.0 Chrome/131.0.0.0');
-        $this->assertFalse(AgenticBrowser::detectAgenticBrowser());
-    }
-
-    public function testPerplexityBotAndUserFetcher()
-    {
-        $this->present(null, 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)');
-        $this->assertSame(array(
-            'agent' => 'PerplexityBot',
-            'identifier' => 'PerplexityBot',
-            'source' => 'user-agent',
-            'verified' => false,
-            'certainty' => 'educated-guess',
-        ), AgenticBrowser::detectAgenticBrowser());
-
-        $this->present(null, 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)');
-        $this->assertSame(array(
-            'agent' => 'Perplexity-User',
-            'identifier' => 'Perplexity-User',
-            'source' => 'user-agent',
-            'verified' => false,
-            'certainty' => 'educated-guess',
-        ), AgenticBrowser::detectAgenticBrowser());
-
-        $this->present(null, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36');
         $this->assertFalse(AgenticBrowser::detectAgenticBrowser());
     }
 
@@ -557,6 +535,8 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $template = file_get_contents(dirname(__DIR__, 2).'/src/Controllers/templates/Admin/check/agentic.php');
         $this->assertStringContainsString('isAdmin()', $template);
         $this->assertStringContainsString('Recent Agentic Browser Usage', $template);
+        $this->assertStringContainsString('likely agentic browser usage', $template);
+        $this->assertStringNotContainsString('identified an agentic browser', $template);
         $this->assertStringContainsString('Pretend this browser is agentic', $template);
         $this->assertStringContainsString('AGENTIC_FAKE_COOKIE', $template);
         $this->assertStringContainsString('csrfField()', $template);

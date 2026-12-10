@@ -59,11 +59,11 @@ foreach ( $rows as $row ) {
         'email' => $row['email'] ?? '',
         '_header_email' => 'Email',
         'agent' => AgenticBrowser::agenticBrowserName($raw),
-        '_header_agent' => 'Agentic browser',
+        '_header_agent' => 'Likely agentic browser',
         'agentic_at' => $row['agentic_at'] ?? '',
         '_header_agentic_at' => 'Most recent',
         'agentic_count' => $row['agentic_count'] ?? '',
-        '_header_agentic_count' => 'Agentic logins',
+        '_header_agentic_count' => 'Likely agentic logins',
         'login_count' => $row['login_count'] ?? '',
         '_header_login_count' => 'Total logins',
         'metadata' => 'JSON',
@@ -78,7 +78,7 @@ $OUTPUT->topNav();
 $OUTPUT->flashMessages();
 ?>
 <h1>Recent Agentic Browser Usage</h1>
-<p>Logins and launches that identified an agentic browser. This is an observation, not an academic integrity report.</p>
+<p>Logins and launches that look like likely agentic browser usage. Header matches are unverified observations, not an academic integrity report.</p>
 <?php
 $fakeOn = AgenticBrowser::fakeAgenticCookieEnabled();
 $fakeCookie = htmlspecialchars(AgenticBrowser::AGENTIC_FAKE_COOKIE, ENT_QUOTES, 'UTF-8');
