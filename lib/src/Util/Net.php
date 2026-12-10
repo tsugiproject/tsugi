@@ -78,10 +78,9 @@ class Net {
      *
      * Google-Agent is the token Google documents for agents that navigate
      * and act on a user's request. Claude-Agent is the token Anthropic
-     * documents for browsers it hosts. PerplexityBot is Perplexity's search
-     * crawler. Perplexity-User is the fetcher Perplexity sends for a user
-     * question, and the suffix AgentShield saw on Comet's backend request.
-     * Ordinary Chrome does not use these tokens.
+     * documents for browsers it hosts. Ordinary Chrome does not use these
+     * tokens. Search crawlers and user-directed fetchers are left out,
+     * because they do not identify an agentic browser.
      *
      * @var array<string, array{agent:string, identifier:string}>
      */
@@ -93,14 +92,6 @@ class Net {
         'Claude-Agent' => array(
             'agent' => 'Claude-Agent',
             'identifier' => 'Claude-Agent',
-        ),
-        'PerplexityBot' => array(
-            'agent' => 'PerplexityBot',
-            'identifier' => 'PerplexityBot',
-        ),
-        'Perplexity-User' => array(
-            'agent' => 'Perplexity-User',
-            'identifier' => 'Perplexity-User',
         ),
     );
 
