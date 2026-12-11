@@ -1,5 +1,5 @@
 <?php
-// Observed agentic-browser logins. Not an academic integrity report.
+// Observed agentic-browser sessions. Not an academic integrity report.
 
 use \Tsugi\UI\Table;
 use \Tsugi\Core\LTIX;
@@ -63,7 +63,7 @@ foreach ( $rows as $row ) {
         'agentic_at' => $row['agentic_at'] ?? '',
         '_header_agentic_at' => 'Most recent',
         'agentic_count' => $row['agentic_count'] ?? '',
-        '_header_agentic_count' => 'Likely agentic logins',
+        '_header_agentic_count' => 'Agentic sessions',
         'login_count' => $row['login_count'] ?? '',
         '_header_login_count' => 'Total logins',
         'metadata' => 'JSON',
@@ -78,7 +78,7 @@ $OUTPUT->topNav();
 $OUTPUT->flashMessages();
 ?>
 <h1>Recent Agentic Browser Usage</h1>
-<p>Logins and launches that look like likely agentic browser usage. Header matches are unverified observations, not an academic integrity report.</p>
+<p>Sessions that look like likely agentic browser usage. Recorded once per session. Header matches are unverified observations, not an academic integrity report.</p>
 <?php
 $fakeOn = AgenticBrowser::fakeAgenticCookieEnabled();
 $fakeCookie = htmlspecialchars(AgenticBrowser::AGENTIC_FAKE_COOKIE, ENT_QUOTES, 'UTF-8');
@@ -89,7 +89,7 @@ $fakeCookie = htmlspecialchars(AgenticBrowser::AGENTIC_FAKE_COOKIE, ENT_QUOTES, 
 <p>This browser is pretending. The cookie <code><?= $fakeCookie ?></code> is <code>true</code>, so Tsugi treats it as a fake agentic browser.</p>
 <button type="submit" class="btn btn-default" name="fake_agentic" value="off">Stop pretending</button>
 <?php } else { ?>
-<p>No agentic browser required. This sets <code><?= $fakeCookie ?></code> to <code>true</code> on this browser so you can test the sparkle and the login count.</p>
+<p>No agentic browser required. This sets <code><?= $fakeCookie ?></code> to <code>true</code> on this browser so you can test the sparkle and the session count.</p>
 <button type="submit" class="btn btn-default" name="fake_agentic" value="on">Pretend this browser is agentic</button>
 <?php } ?>
 </form>

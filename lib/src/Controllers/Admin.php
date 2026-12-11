@@ -182,6 +182,9 @@ class Admin extends Tool {
                     $identity = self::IDENTITY_UNAVAILABLE;
                 }
             }
+            if ( $identity === self::IDENTITY_READY && $user_id > 0 ) {
+                \Tsugi\Core\AgenticBrowser::noteSession();
+            }
             try {
                 ReqScope::provision($user_id, 0, null, ReqScope::ORIGIN_SITE);
             } catch ( \Throwable $ex ) {

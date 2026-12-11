@@ -2329,6 +2329,9 @@ class LTIX {
             \Tsugi\Controllers\Courses::releaseUnmountedCourse();
         }
 
+        // Once per session. Login and launch accounting do not do this.
+        AgenticBrowser::noteSession();
+
         $LTI = $_SESSION[TSUGI_SESSION_LTI] ?? null;
         if ( self::launchContextApplies(is_array($LTI) ? $LTI : null) ) {
             self::rejectDeletedContext($PDOX, $LTI);
@@ -3268,8 +3271,6 @@ class LTIX {
         if ( ! isset($row['user_id']) ) return;
         if ( ! isset($PDOX) || ! $PDOX ) return;
 
-        // Observational only. A real consequence should use AgenticBrowser::sureAgenticBrowser().
-        $agent = AgenticBrowser::likelyAgenticBrowser();
         $ip = Net::getIP();
         $sets = array('login_at=NOW()', 'login_count=login_count+1');
         $params = array(':user_id' => $row['user_id']);
@@ -3277,32 +3278,8 @@ class LTIX {
             $sets[] = 'ipaddr=:IP';
             $params[':IP'] = $ip;
         }
-        $agentJson = false;
-        if ( is_array($agent) ) {
-            $encoded = json_encode($agent, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-            if ( is_string($encoded) ) {
-                $agentJson = $encoded;
-                $sets[] = 'agentic_count=agentic_count+1';
-                $sets[] = 'agentic_at=NOW()';
-                $sets[] = 'agentic_json=:AGENTIC_JSON';
-                $params[':AGENTIC_JSON'] = $agentJson;
-            }
-        }
         $sql = "UPDATE {$CFG->dbprefix}lti_user SET ".implode(', ', $sets)." WHERE user_id = :user_id";
         $stmt = $PDOX->queryReturnError($sql, $params);
-        // Login accounting still runs when the agentic columns are not there yet.
-        if ( ! $stmt->success && $agentJson !== false ) {
-            $detail = isset($stmt->errorImplode) ? $stmt->errorImplode : '';
-            error_log("Unable to record agentic browser user_id=".$row['user_id']." ".$detail);
-            $sets = array('login_at=NOW()', 'login_count=login_count+1');
-            $params = array(':user_id' => $row['user_id']);
-            if ( $ip !== NULL ) {
-                $sets[] = 'ipaddr=:IP';
-                $params[':IP'] = $ip;
-            }
-            $sql = "UPDATE {$CFG->dbprefix}lti_user SET ".implode(', ', $sets)." WHERE user_id = :user_id";
-            $stmt = $PDOX->queryReturnError($sql, $params);
-        }
 
         if ( ! $stmt->success ) {
             error_log("Unable to update login_at user_id=".$row['user_id']);

@@ -368,7 +368,7 @@ array( "{$CFG->dbprefix}lti_user",
     login_count         BIGINT DEFAULT 0,
     login_time          BIGINT DEFAULT 0,
 
-    -- Observed agentic-browser logins. Not a misconduct record.
+    -- Observed agentic-browser sessions. One update per PHP session.
     -- agentic_json is the latest detection only (JSON text, not a history).
     agentic_count       BIGINT NOT NULL DEFAULT 0,
     agentic_at          TIMESTAMP NULL,
@@ -1964,7 +1964,7 @@ $DATABASE_UPGRADE = function($oldversion) {
         // Owner. Not a foreign key. A fresh lti_client CREATE already has it.
         array('lti_client', 'user_id', 'INTEGER NULL'),
 
-        // 2026-12-10 Observed agentic-browser logins. Existing users stay at zero.
+        // 2026-12-10 Observed agentic-browser sessions. Existing users stay at zero.
         array('lti_user', 'agentic_count', 'BIGINT NOT NULL DEFAULT 0'),
         array('lti_user', 'agentic_at', 'TIMESTAMP NULL'),
         array('lti_user', 'agentic_json', 'MEDIUMTEXT NULL'),
