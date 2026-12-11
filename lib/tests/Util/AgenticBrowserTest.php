@@ -6,12 +6,11 @@ use Tsugi\UI\Output;
 use Tsugi\Core\AgenticBrowser;
 
 /**
- * Observational agentic-browser detection and the login accounting around it.
+ * Observational agentic-browser detection and the once-per-session record.
  *
- * Detection is a soft header match against published operator docs. Login
- * accounting goes through LTIX::noteLoggedIn, which is the one place
- * Google OAuth, Google Classroom, and LTI 1.1 / 1.3 already increment
- * login_count.
+ * Detection is a soft header match against published operator docs. The
+ * sparkle reads the current request. The user row is updated from the
+ * request path, once per PHP session, not from login or launch accounting.
  */
 class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
 {
@@ -79,12 +78,20 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('Agentic browser detected', $jewel);
 
         LTIX::noteLoggedIn(array('user_id' => 7));
+        $login = $this->userUpdates();
+        $this->assertCount(1, $login);
+        $this->assertStringNotContainsString('agentic_', $login[0][0]);
+
+        $_SESSION['id'] = 7;
+        AgenticBrowser::noteSession();
         $user = $this->userUpdates();
-        $this->assertCount(1, $user);
-        $stored = json_decode($user[0][1][':AGENTIC_JSON'], true);
+        $this->assertCount(2, $user);
+        $stored = json_decode($user[1][1][':AGENTIC_JSON'], true);
         $this->assertSame('Fake Agentic Browser', $stored['agent']);
         $this->assertSame('cookie', $stored['source']);
         $this->assertSame('sure', $stored['certainty']);
+        AgenticBrowser::noteSession();
+        $this->assertCount(2, $this->userUpdates());
     }
 
     public function testLikelyMatchIsUsedAndSureMatchStaysStrict()
@@ -410,24 +417,34 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         }
     }
 
-    public function testAgenticLoginUpdatesTheUserOnceAtomically()
+    public function testAgenticSessionRecordsOnceAndLoginDoesNot()
     {
         $this->present('"https://chatgpt.com"', null);
         $_SERVER['REMOTE_ADDR'] = '203.0.113.10';
         LTIX::noteLoggedIn(array('user_id' => 7, 'context_id' => 3, 'key_id' => 9));
 
+        $login = $this->userUpdates();
+        $this->assertCount(1, $login);
+        $this->assertStringContainsString('login_count=login_count+1', $login[0][0]);
+        $this->assertStringNotContainsString('agentic_', $login[0][0]);
+        $this->assertStringContainsString('ipaddr=:IP', $login[0][0]);
+        $this->assertSame('203.0.113.10', $login[0][1][':IP']);
+
+        $_SESSION['id'] = 7;
+        AgenticBrowser::noteSession();
+        AgenticBrowser::noteSession();
+
         $user = $this->userUpdates();
-        $this->assertCount(1, $user);
-        $this->assertStringContainsString('login_count=login_count+1', $user[0][0]);
-        $this->assertStringContainsString('agentic_count=agentic_count+1', $user[0][0]);
-        $this->assertStringContainsString('agentic_at=NOW()', $user[0][0]);
-        $this->assertStringContainsString('ipaddr=:IP', $user[0][0]);
-        $this->assertSame(7, $user[0][1][':user_id']);
-        $this->assertSame('203.0.113.10', $user[0][1][':IP']);
-        $stored = json_decode($user[0][1][':AGENTIC_JSON'], true);
+        $this->assertCount(2, $user);
+        $this->assertStringContainsString('agentic_count=agentic_count+1', $user[1][0]);
+        $this->assertStringContainsString('agentic_at=NOW()', $user[1][0]);
+        $this->assertStringNotContainsString('login_count', $user[1][0]);
+        $this->assertSame(7, $user[1][1][':user_id']);
+        $stored = json_decode($user[1][1][':AGENTIC_JSON'], true);
         $this->assertSame('ChatGPT', $stored['agent']);
         $this->assertFalse($stored['verified']);
         $this->assertSame('educated-guess', $stored['certainty']);
+        $this->assertTrue($_SESSION[AgenticBrowser::SESSION_NOTED]);
 
         $others = 0;
         foreach ( $this->pdo->queries as $query ) {
@@ -440,19 +457,83 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(2, $others);
     }
 
-    public function testAFailedAgenticUpdateStillCountsTheLogin()
+    public function testAFailedAgenticUpdateDoesNotRetryOrTouchLogin()
     {
         $this->present('g="https://agent.bot.goog"', null);
         $this->pdo->failAgentic = true;
+        $_SESSION['id'] = 4;
         LTIX::noteLoggedIn(array('user_id' => 4));
+        AgenticBrowser::noteSession();
+        AgenticBrowser::noteSession();
 
         $user = $this->userUpdates();
         $this->assertCount(2, $user);
+        $this->assertStringContainsString('login_count=login_count+1', $user[0][0]);
+        $this->assertStringNotContainsString('agentic_', $user[0][0]);
+        $this->assertTrue($user[0]['success']);
+        $this->assertStringContainsString('agentic_count=agentic_count+1', $user[1][0]);
+        $this->assertFalse($user[1]['success']);
+        $this->assertTrue($_SESSION[AgenticBrowser::SESSION_NOTED]);
+    }
+
+    public function testLoggedOutAndOrdinarySessionsDoNotRecord()
+    {
+        $this->present('"https://chatgpt.com"', null);
+        AgenticBrowser::noteSession();
+        $this->assertSame(array(), $this->pdo->queries);
+        $this->assertArrayNotHasKey(AgenticBrowser::SESSION_NOTED, $_SESSION);
+
+        $_SESSION['id'] = 7;
+        $this->present(null, 'Mozilla/5.0 Chrome/131.0.0.0');
+        AgenticBrowser::noteSession();
+        $this->assertSame(array(), $this->pdo->queries);
+        $this->assertArrayNotHasKey(AgenticBrowser::SESSION_NOTED, $_SESSION);
+
+        $_COOKIE[AgenticBrowser::AGENTIC_FAKE_COOKIE] = 'true';
+        AgenticBrowser::resetAgenticBrowserDetection();
+        AgenticBrowser::noteSession();
+        $this->assertCount(1, $this->userUpdates());
+    }
+
+    public function testLaunchRowUserIsRecordedWithoutASiteId()
+    {
+        $this->present('"https://chatgpt.com"', null);
+        $_SESSION['lti'] = array('user_id' => 11);
+        AgenticBrowser::noteSession();
+        AgenticBrowser::noteSession();
+
+        $user = $this->userUpdates();
+        $this->assertCount(1, $user);
+        $this->assertSame(11, $user[0][1][':user_id']);
         $this->assertStringContainsString('agentic_count=agentic_count+1', $user[0][0]);
-        $this->assertStringNotContainsString('agentic_', $user[1][0]);
-        $this->assertStringContainsString('login_count=login_count+1', $user[1][0]);
-        $this->assertFalse($user[0]['success']);
-        $this->assertTrue($user[1]['success']);
+    }
+
+    public function testCookielessRelaunchDebouncesAndLogoutCountsAgain()
+    {
+        $this->present('"https://chatgpt.com"', null);
+        $_SESSION['lti'] = array('user_id' => 11);
+        $_SESSION['tsugi_permanent_start_time'] = 100;
+        AgenticBrowser::noteSession();
+        $this->assertCount(1, $this->userUpdates());
+        $this->assertStringStartsWith('tsugi_permanent_', AgenticBrowser::SESSION_NOTED);
+
+        $kept = array();
+        foreach ( $_SESSION as $key => $value ) {
+            if ( strpos($key, 'tsugi_permanent_') !== 0 ) {
+                continue;
+            }
+            $kept[$key] = $value;
+        }
+        $_SESSION = $kept;
+        $_SESSION['lti'] = array('user_id' => 11);
+        AgenticBrowser::resetAgenticBrowserDetection();
+        AgenticBrowser::noteSession();
+        $this->assertCount(1, $this->userUpdates());
+
+        $_SESSION = array('id' => 11);
+        AgenticBrowser::resetAgenticBrowserDetection();
+        AgenticBrowser::noteSession();
+        $this->assertCount(2, $this->userUpdates());
     }
 
     public function testFailedAuthenticationDoesNotUpdateTheUser()
@@ -472,7 +553,9 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
         $this->assertIsArray(AgenticBrowser::detectAgenticBrowser());
         $this->assertSame(array(), $this->pdo->queries);
 
-        LTIX::noteLoggedIn(array('user_id' => 7));
+        $_SESSION['id'] = 7;
+        AgenticBrowser::noteSession();
+        AgenticBrowser::noteSession();
         $this->assertCount(1, $this->userUpdates());
     }
 
@@ -518,6 +601,37 @@ class AgenticBrowserTest extends \PHPUnit\Framework\TestCase
             '/if \( \$start_time === false \) \{\s*LTIX::noteLoggedIn\(\$lti\);/s',
             $classroom
         );
+
+        $noted = new ReflectionMethod(LTIX::class, 'noteLoggedIn');
+        $notedLines = file($noted->getFileName());
+        $notedBody = implode('', array_slice(
+            $notedLines,
+            $noted->getStartLine() - 1,
+            $noted->getEndLine() - $noted->getStartLine() + 1
+        ));
+        $this->assertStringNotContainsString('agentic', $notedBody);
+
+        $request = new ReflectionMethod(LTIX::class, 'requireDataPrivate');
+        $requestLines = file($request->getFileName());
+        $requestBody = implode('', array_slice(
+            $requestLines,
+            $request->getStartLine() - 1,
+            $request->getEndLine() - $request->getStartLine() + 1
+        ));
+        $this->assertStringContainsString('AgenticBrowser::noteSession()', $requestBody);
+
+        $admin = new ReflectionMethod(\Tsugi\Controllers\Admin::class, 'provisionAdminIdentity');
+        $adminLines = file($admin->getFileName());
+        $adminBody = implode('', array_slice(
+            $adminLines,
+            $admin->getStartLine() - 1,
+            $admin->getEndLine() - $admin->getStartLine() + 1
+        ));
+        $this->assertStringContainsString('AgenticBrowser::noteSession()', $adminBody);
+        $this->assertStringNotContainsString('noteSession', $google);
+        $this->assertStringNotContainsString('agentic_', $google);
+        $this->assertStringNotContainsString('noteSession', $classroom);
+        $this->assertStringNotContainsString('agentic_', $classroom);
     }
 
     public function testAgenticAdminRequiresAnAdministrator()
