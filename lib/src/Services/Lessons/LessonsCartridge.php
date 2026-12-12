@@ -414,25 +414,14 @@ class LessonsCartridge {
         if ( ! self::isCartridgeWebUrl($plain) ) {
             return null;
         }
-        return $plain;
+        return trim($plain);
     }
 
     /**
      * @param string $url
      */
     private static function isCartridgeWebUrl($url) {
-        if ( ! is_string($url) ) {
-            return false;
-        }
-        $url = trim($url);
-        if ( $url === '' || str_starts_with($url, '//') ) {
-            return false;
-        }
-        if ( preg_match('/^([a-z][a-z0-9+.-]*):/i', $url, $m) ) {
-            $scheme = strtolower($m[1]);
-            return $scheme === 'http' || $scheme === 'https';
-        }
-        return true;
+        return LessonsService::isSafeWebUrl($url);
     }
 
     private static function processItem($item, $module, $sub_module, $zip, $cc_dom, $topic, array $options) {

@@ -494,6 +494,12 @@ class LessonsNormalizeTest extends \PHPUnit\Framework\TestCase
             array('type' => 'slide', 'title' => 'S', 'href' => '{apphome}/lectures/a.pptx'),
             array('type' => 'slide', 'title' => 'E', 'href' => 'https://example.com/a.pptx'),
             array('type' => 'video', 'title' => 'V', 'youtube' => 'abc', 'kaltura_id' => '1_x', 'media' => 'a.m4v'),
+            array(
+                'type' => 'video',
+                'title' => 'Clip',
+                'href' => 'https://video.example/embed/1',
+                'target' => 'modal',
+            ),
             array('type' => 'discussion', 'title' => 'D', 'launch' => 'mod/tdiscus/', 'resource_link_id' => 'd1'),
             array('type' => 'discussion', 'title' => 'D2', 'launch' => 'tsugi/tool/tdiscus/', 'resource_link_id' => 'd2'),
             array('type' => 'lti', 'title' => 'D3', 'launch' => 'tsugi/tool/tdiscus/', 'resource_link_id' => 'd3'),
@@ -707,6 +713,74 @@ class LessonsNormalizeTest extends \PHPUnit\Framework\TestCase
         $this->assertStringNotContainsString('href="https://www.youtube.com/watch?v=oxJQB4f2MMs"', $kaltura_html);
     }
 
+    public function testFileVideoUrlAndTargetSurviveNormalize() {
+        $item = array(
+            'type' => 'video',
+            'title' => 'Why Program',
+            'href' => 'https://video.example/embed/1',
+            'target' => 'modal',
+        );
+        $once = LessonsNormalize::normalizeItem($item);
+        $this->assertSame('web_link', $once['type']);
+        $this->assertSame('video', $once['subtype']);
+        $this->assertSame('https://video.example/embed/1', $once['href']);
+        $this->assertSame('modal', $once['target']);
+        $this->assertSame($once, LessonsNormalize::normalizeItem($once));
+
+        $doc = array(
+            'title' => 'Course',
+            'modules' => array(array(
+                'title' => 'Week',
+                'anchor' => 'week',
+                'items' => array($item),
+            )),
+        );
+        $exported = json_decode(LessonsNormalize::serializeV2($doc), true);
+        $imported = LessonsNormalize::normalizeDocument($exported);
+        $kept = $imported['modules'][0]['items'][0];
+        $this->assertSame('web_link', $kept['type']);
+        $this->assertSame('video', $kept['subtype']);
+        $this->assertSame('https://video.example/embed/1', $kept['href']);
+        $this->assertSame('modal', $kept['target']);
+    }
+
+    public function testFileVideoHrefHonorsOpenTarget() {
+        $lessons = new class extends LessonsService {
+            public function __construct() {
+            }
+        };
+        $module = (object) array('title' => 'Test Module');
+        $base = array(
+            'type' => 'video',
+            'title' => 'Why Program',
+            'href' => 'https://video.example/embed/1',
+        );
+
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) $base, $module);
+        $blank = ob_get_clean();
+        $this->assertStringContainsString('target="_blank"', $blank);
+        $this->assertStringContainsString('href="https://video.example/embed/1"', $blank);
+
+        $modal = $base;
+        $modal['target'] = 'modal';
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) $modal, $module);
+        $modal_html = ob_get_clean();
+        $this->assertStringContainsString('tsugi-link-modal', $modal_html);
+        $this->assertStringContainsString('tsugiOpenLinkModal', $modal_html);
+        $this->assertStringContainsString('href="https://video.example/embed/1"', $modal_html);
+        $this->assertStringContainsString('tsugi-lessons-module-video', $modal_html);
+
+        $inline = $base;
+        $inline['target'] = 'embed';
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) $inline, $module);
+        $inline_html = ob_get_clean();
+        $this->assertStringContainsString('tsugi-inline-embed', $inline_html);
+        $this->assertStringContainsString('src="https://video.example/embed/1"', $inline_html);
+    }
+
     public function testPlainVideoHonorsOpenTarget() {
         $lessons = new class extends LessonsService {
             public function __construct() {
@@ -769,6 +843,17 @@ class LessonsNormalizeTest extends \PHPUnit\Framework\TestCase
         $html = ob_get_clean();
         $this->assertStringNotContainsString('javascript:', $html);
         $this->assertStringContainsString('Nope', $html);
+
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) array(
+            'type' => 'web_link',
+            'title' => 'Broken',
+            'href' => "java\nscript:alert(1)",
+        ), $module);
+        $broken = ob_get_clean();
+        $this->assertStringNotContainsString('javascript', $broken);
+        $this->assertStringNotContainsString('alert(1)', $broken);
+        $this->assertStringContainsString('Broken', $broken);
     }
 
     public function testConstructorDoesNotTreatSiblingDomainsAsCourseOwned() {
