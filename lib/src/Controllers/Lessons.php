@@ -2091,6 +2091,10 @@ $(function(){
                 echo($gclass ? $videotitle . ': <ul>' : '<ul class="bxslider">'."\n");
                 foreach($carousel as $video ) {
                     echo('<li>');
+                    if ( self::renderLegacyAuthorVideo($video, $gclass) ) {
+                        echo('</li>');
+                        continue;
+                    }
                     if ( $gclass ) {
                         $yurl = U::youtubeWatchUrl($video->youtube);
                         self::classroomLink($video->title, $yurl);
@@ -2130,6 +2134,10 @@ $(function(){
                 foreach($videos as $video ) {
                     $media_file = $video->media ?? null;
                     echo('<li typeof="oer:SupportingMaterial" class="tsugi-lessons-module-video">');
+                    if ( self::renderLegacyAuthorVideo($video, $gclass) ) {
+                        echo("</li>\n");
+                        continue;
+                    }
                     $kaltura_url = LessonsService::kalturaEmbedUrl($video);
                     if ( $kaltura_url ) {
                         if ( $gclass ) {
@@ -3500,15 +3508,45 @@ $(function(){
     }
 
     /**
+     * A file-based video with an author URL (href or url that is not the
+     * YouTube watch address copied from a youtube id). Uses the same Open
+     * choice as a manifest video: modal, new page, embed, or same page.
+     * No target stays a new page.
+     *
+     * @param object $video
+     * @param bool $gclass
+     * @return bool true when this video was rendered
+     */
+    private static function renderLegacyAuthorVideo($video, $gclass) {
+        $plain = LessonsService::plainVideoUrl($video);
+        if ( ! is_string($plain) || $plain === '' ) {
+            return false;
+        }
+        $plain = LessonsService::expandLink($plain);
+        $safe = self::safeWebHref($plain);
+        if ( $safe === '' ) {
+            return false;
+        }
+        $title = isset($video->title) && is_string($video->title) ? $video->title : '';
+        if ( $gclass ) {
+            self::classroomLink($title, $plain);
+            return true;
+        }
+        self::renderPlainVideoOpen($video, $safe, $title, false);
+        return true;
+    }
+
+    /**
      * A plain video URL uses the same Open choice as other web links.
      * No target stays a new page, which is how these links already opened.
      *
      * @param object $item
      * @param string $safe_href Already HTML-encoded URL
      * @param string $title
+     * @param bool $with_icon Legacy video lists have no per-item icon
      */
-    private static function renderPlainVideoOpen($item, $safe_href, $title) {
-        $icon = LessonsNormalize::iconKey($item);
+    private static function renderPlainVideoOpen($item, $safe_href, $title, $with_icon=true) {
+        $icon = $with_icon ? LessonsNormalize::iconKey($item) : false;
         $mode = self::webLinkOpenMode($item);
         if ( $mode === 'modal' ) {
             self::renderWebLinkModal($item, $safe_href, $title, $icon, 'tsugi-lessons-link', true);
@@ -3519,7 +3557,9 @@ $(function(){
             return;
         }
         echo('<a href="'.$safe_href.'"'.self::webLinkTargetAttrs($item).' class="tsugi-lessons-link" typeof="oer:MediaObject" style="display: inline-flex; align-items: center;">');
-        self::renderItemIcon($icon);
+        if ( $icon !== null && $icon !== false ) {
+            self::renderItemIcon($icon);
+        }
         echo(htmlentities($title).'</a>');
     }
 

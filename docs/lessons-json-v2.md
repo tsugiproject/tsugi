@@ -97,6 +97,13 @@ names Common Cartridge uses. `modal` and `embed` are Tsugi conventions.
 Import, authoring, export, and launch each resolve those against the LTI
 names. See [launch-target.md](launch-target.md).
 
+A file-based video can use the same address and open choice. On a `video`
+item, or on an entry in a legacy `videos` list, `href` (or `url`) is the
+embed page and `target` is `modal`, `_blank`, `embed`, or `_self`. With no
+`target`, the link opens in a new page. A YouTube id with no author URL is
+still a YouTube video. Normalization keeps the author URL and `target`, and
+stores the item as `web_link` / `video`.
+
 ## Unknown fields
 
 Recognized fields may be promoted (`header`/`text` → `heading`/`title`,
