@@ -3170,20 +3170,10 @@ $(function(){
      * Allow local paths and http(s) only. Encode for an href attribute.
      */
     private static function safeWebHref($href) {
-        if ( ! is_string($href) ) {
+        if ( ! LessonsService::isSafeWebUrl($href) ) {
             return '';
         }
-        $href = trim($href);
-        if ( $href === '' || str_starts_with($href, '//') ) {
-            return '';
-        }
-        if ( preg_match('/^([a-z][a-z0-9+.-]*):/i', $href, $m) ) {
-            $scheme = strtolower($m[1]);
-            if ( $scheme !== 'http' && $scheme !== 'https' ) {
-                return '';
-            }
-        }
-        return htmlspecialchars($href, ENT_QUOTES, 'UTF-8');
+        return htmlspecialchars(trim($href), ENT_QUOTES, 'UTF-8');
     }
 
     /**

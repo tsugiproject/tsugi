@@ -843,6 +843,17 @@ class LessonsNormalizeTest extends \PHPUnit\Framework\TestCase
         $html = ob_get_clean();
         $this->assertStringNotContainsString('javascript:', $html);
         $this->assertStringContainsString('Nope', $html);
+
+        ob_start();
+        \Tsugi\Controllers\Lessons::renderItem($lessons, (object) array(
+            'type' => 'web_link',
+            'title' => 'Broken',
+            'href' => "java\nscript:alert(1)",
+        ), $module);
+        $broken = ob_get_clean();
+        $this->assertStringNotContainsString('javascript', $broken);
+        $this->assertStringNotContainsString('alert(1)', $broken);
+        $this->assertStringContainsString('Broken', $broken);
     }
 
     public function testConstructorDoesNotTreatSiblingDomainsAsCourseOwned() {

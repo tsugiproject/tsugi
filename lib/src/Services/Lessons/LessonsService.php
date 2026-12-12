@@ -1593,8 +1593,8 @@ class LessonsService {
         $plain = self::plainVideoUrl($item);
         if ( is_string($plain) && $plain !== '' ) {
             $plain = self::expandLink($plain);
-            if ( self::isPublicVideoUrl($plain) ) {
-                return $plain;
+            if ( self::isSafeWebUrl($plain) ) {
+                return trim($plain);
             }
         }
         $kaltura = self::kalturaEmbedUrl($item);
@@ -1609,16 +1609,22 @@ class LessonsService {
     }
 
     /**
-     * http, https, or a path. javascript: and data: are not a video address.
+     * http, https, or a path. javascript: and data: are not a lesson address.
+     *
+     * A control character or space anywhere in the value is rejected before
+     * the scheme check. "java\nscript:" would otherwise look like a path.
      *
      * @param string $url
      */
-    private static function isPublicVideoUrl($url) {
+    public static function isSafeWebUrl($url) {
         if ( ! is_string($url) ) {
             return false;
         }
         $url = trim($url);
         if ( $url === '' || str_starts_with($url, '//') ) {
+            return false;
+        }
+        if ( preg_match('/[\x00-\x20\x7f]/', $url) ) {
             return false;
         }
         if ( preg_match('/^([a-z][a-z0-9+.-]*):/i', $url, $m) ) {
