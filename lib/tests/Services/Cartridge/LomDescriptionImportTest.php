@@ -10,6 +10,7 @@ use Tsugi\Services\Cartridge\Matcher;
 use Tsugi\Services\Cartridge\Package;
 use Tsugi\Services\Cartridge\Session;
 use Tsugi\Services\Lessons\LessonsCartridge;
+use Tsugi\Services\Lessons\LessonsLegacyExport;
 use Tsugi\Services\Quiz1\SampleQuiz1;
 
 class CartridgeLomDescriptionImportTest extends \PHPUnit\Framework\TestCase
@@ -328,6 +329,83 @@ class CartridgeLomDescriptionImportTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    public function testManifestCartridgeKeepsVideoUrlAndTarget() {
+        $l = (object) array(
+            'lessons' => (object) array(
+                'title' => 'Course',
+                'modules' => array(
+                    (object) array(
+                        'title' => 'Week 1',
+                        'anchor' => 'w1',
+                        'items' => array(
+                            (object) array(
+                                'type' => 'web_link',
+                                'subtype' => 'video',
+                                'title' => 'Modal clip',
+                                'href' => 'https://video.example/embed/modal',
+                                'target' => 'modal',
+                            ),
+                            (object) array(
+                                'type' => 'web_link',
+                                'subtype' => 'video',
+                                'title' => 'Inline clip',
+                                'href' => 'https://video.example/embed/inline',
+                                'target' => 'embed',
+                            ),
+                            (object) array(
+                                'type' => 'web_link',
+                                'subtype' => 'video',
+                                'title' => 'New page clip',
+                                'href' => 'https://video.example/embed/page',
+                                'target' => '_blank',
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        );
+        $byHref = $this->roundTripLessons($l, 'manifest');
+        $this->assertSame('modal', $byHref['https://video.example/embed/modal']['target']);
+        $this->assertSame('embed', $byHref['https://video.example/embed/inline']['target']);
+        $this->assertSame('_blank', $byHref['https://video.example/embed/page']['target']);
+    }
+
+    public function testFileCartridgeKeepsVideoUrlAndTarget() {
+        $l = (object) array(
+            'lessons' => (object) array(
+                'title' => 'Course',
+                'modules' => array(
+                    (object) array(
+                        'title' => 'Legacy videos',
+                        'anchor' => 'legacy',
+                        'videos' => array(
+                            (object) array(
+                                'title' => 'Modal lecture',
+                                'href' => 'https://video.example/embed/legacy',
+                                'target' => 'modal',
+                            ),
+                        ),
+                    ),
+                    (object) array(
+                        'title' => 'File items',
+                        'anchor' => 'items',
+                        'items' => array(
+                            (object) array(
+                                'type' => 'video',
+                                'title' => 'Inline lecture',
+                                'href' => 'https://video.example/embed/items',
+                                'target' => 'embed',
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        );
+        $byHref = $this->roundTripLessons($l, 'file');
+        $this->assertSame('modal', $byHref['https://video.example/embed/legacy']['target']);
+        $this->assertSame('embed', $byHref['https://video.example/embed/items']['target']);
+    }
+
     public function testImportReadsQuizResourceLinkIdFromLom() {
         $l = (object) array(
             'lessons' => (object) array(
@@ -412,6 +490,64 @@ class CartridgeLomDescriptionImportTest extends \PHPUnit\Framework\TestCase
         LessonsCartridge::writeZip($l, $zip, array('tsugi_lms' => 'generic'));
         $zip->close();
         return $path;
+    }
+
+    /**
+     * Export the way course copy does, then import the web links the way a manifest course does.
+     *
+     * @param object $l
+     * @param string $kind manifest or file
+     * @return array<string, array<string, mixed>> href => lesson item
+     */
+    private function roundTripLessons($l, $kind) {
+        $path = $this->dir.'/'.$kind.'-videos.imscc';
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($path, \ZipArchive::CREATE) === true);
+        if ( $kind === 'file' ) {
+            LessonsLegacyExport::writeZip($l, $zip, array('tsugi_lms' => 'tsugi', 'title' => 'Course import'));
+        } else {
+            LessonsCartridge::writeZip($l, $zip, array('tsugi_lms' => 'tsugi'));
+        }
+        $zip->close();
+
+        $pkg = Package::open($path);
+        try {
+            $modules = $this->importMaterializedModules($pkg);
+        } finally {
+            $pkg->close();
+        }
+        $byHref = array();
+        foreach ( $modules as $module ) {
+            foreach ( $module['items'] as $item ) {
+                if ( isset($item['href']) && is_string($item['href']) ) {
+                    $byHref[$item['href']] = $item;
+                }
+            }
+        }
+        return $byHref;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function importMaterializedModules(Package $pkg) {
+        $actions = array();
+        $lessonsByRes = array();
+        $claimed = array();
+        $fileHrefToLocal = array();
+        $materialize = new \ReflectionMethod(Importer::class, 'materialize');
+        foreach ( $pkg->importableResources() as $res ) {
+            $id = (string) ($res['identifier'] ?? '');
+            $kind = Fingerprint::localKind((string) ($res['type'] ?? ''), (string) ($res['href'] ?? ''));
+            $made = $materialize->invokeArgs(null, array($pkg, $res, $kind, 0, 0, $fileHrefToLocal, &$claimed, false));
+            $actions[$id] = Matcher::NEW;
+            if ( is_array($made['lesson'] ?? null) ) {
+                $lessonsByRes[$id] = $made['lesson'];
+            }
+        }
+        $session = new Session(10, 3);
+        $build = new \ReflectionMethod(Importer::class, 'buildLessonsModules');
+        return $build->invoke(null, $pkg, $session, $actions, $lessonsByRes);
     }
 
     /**

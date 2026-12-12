@@ -1583,11 +1583,20 @@ class LessonsService {
 
     /**
      * Preferred public URL for a lesson video item.
-     * Prefers Kaltura embed when kaltura_embed + kaltura_id are available.
+     *
+     * An author href or url wins. Otherwise a Kaltura embed when
+     * kaltura_embed and kaltura_id are available, otherwise a YouTube watch URL.
      *
      * @return string|null
      */
     public static function videoUrlForItem($item) {
+        $plain = self::plainVideoUrl($item);
+        if ( is_string($plain) && $plain !== '' ) {
+            $plain = self::expandLink($plain);
+            if ( self::isSafeWebUrl($plain) ) {
+                return trim($plain);
+            }
+        }
         $kaltura = self::kalturaEmbedUrl($item);
         if ( $kaltura ) {
             return $kaltura;
@@ -1597,6 +1606,32 @@ class LessonsService {
             return U::youtubeWatchUrl($youtube);
         }
         return null;
+    }
+
+    /**
+     * http, https, or a path. javascript: and data: are not a lesson address.
+     *
+     * A control character or space anywhere in the value is rejected before
+     * the scheme check. "java\nscript:" would otherwise look like a path.
+     *
+     * @param string $url
+     */
+    public static function isSafeWebUrl($url) {
+        if ( ! is_string($url) ) {
+            return false;
+        }
+        $url = trim($url);
+        if ( $url === '' || str_starts_with($url, '//') ) {
+            return false;
+        }
+        if ( preg_match('/[\x00-\x20\x7f]/', $url) ) {
+            return false;
+        }
+        if ( preg_match('/^([a-z][a-z0-9+.-]*):/i', $url, $m) ) {
+            $scheme = strtolower($m[1]);
+            return $scheme === 'http' || $scheme === 'https';
+        }
+        return true;
     }
 
     /**

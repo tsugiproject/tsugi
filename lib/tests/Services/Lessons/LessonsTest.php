@@ -1193,6 +1193,114 @@ class LessonsTest extends \PHPUnit\Framework\TestCase
         $this->assertStringNotContainsString('target="_blank" rel="noopener noreferrer" class="tsugi-lessons-link"', $output);
     }
 
+    public function testLegacyAuthorVideoHonorsOpenTarget() {
+        global $_SESSION, $_SERVER;
+        $_SESSION = [];
+        $_SERVER['REQUEST_URI'] = '/lessons/test';
+        $json = json_encode(array(
+            'title' => 'File course',
+            'steps' => false,
+            'modules' => array(array(
+                'title' => 'Week',
+                'anchor' => 'week',
+                'videos' => array(
+                    array(
+                        'title' => 'Modal lecture',
+                        'href' => 'https://video.example/embed/modal',
+                        'target' => 'modal',
+                    ),
+                    array(
+                        'title' => 'Inline lecture',
+                        'href' => 'https://video.example/embed/inline',
+                        'target' => 'embed',
+                    ),
+                    array(
+                        'title' => 'Same lecture',
+                        'href' => 'https://video.example/embed/same',
+                        'target' => '_self',
+                    ),
+                    array(
+                        'title' => 'Tab lecture',
+                        'href' => 'https://video.example/embed/tab',
+                    ),
+                ),
+            )),
+        ));
+        $lessons = \Tsugi\Services\Lessons\LessonsService::fromJson($json, 'week');
+        $lessons->toolHome = '/lessons';
+        $html = \Tsugi\Controllers\Lessons::renderSingle($lessons, true);
+        $this->assertStringContainsString('tsugi-link-modal', $html);
+        $this->assertStringContainsString('tsugiOpenLinkModal', $html);
+        $this->assertStringContainsString('href="https://video.example/embed/modal"', $html);
+        $this->assertStringContainsString('Modal lecture', $html);
+        $this->assertStringContainsString('tsugi-inline-embed', $html);
+        $this->assertStringContainsString('src="https://video.example/embed/inline"', $html);
+        $this->assertStringContainsString('href="https://video.example/embed/same"', $html);
+        $this->assertStringNotContainsString('href="https://video.example/embed/same" target="_blank"', $html);
+        $this->assertStringContainsString('href="https://video.example/embed/tab" target="_blank"', $html);
+        $this->assertStringNotContainsString('youtube.com', $html);
+    }
+
+    public function testBrokenAuthorUrlFallsBackToYoutube() {
+        global $CFG, $_SESSION, $_SERVER;
+        $_SESSION = [];
+        $_SERVER['REQUEST_URI'] = '/lessons/test';
+        $previous = $CFG->youtube_use_labnol ?? null;
+        $CFG->youtube_use_labnol = false;
+        $bad = "java\nscript:alert(1)";
+        $json = json_encode(array(
+            'title' => 'File course',
+            'steps' => false,
+            'modules' => array(array(
+                'title' => 'Week',
+                'anchor' => 'week',
+                'videos' => array(array(
+                    'title' => 'Old lecture',
+                    'href' => $bad,
+                    'youtube' => 'abc123',
+                )),
+            )),
+        ));
+        try {
+            $this->assertFalse(\Tsugi\Services\Lessons\LessonsService::isSafeWebUrl($bad));
+            $this->assertFalse(\Tsugi\Services\Lessons\LessonsService::isSafeWebUrl('javascript:alert(1)'));
+            $this->assertTrue(\Tsugi\Services\Lessons\LessonsService::isSafeWebUrl('https://video.example/embed/1'));
+            $this->assertSame(
+                'https://www.youtube.com/watch?v=abc123',
+                \Tsugi\Services\Lessons\LessonsService::videoUrlForItem((object) array(
+                    'href' => $bad,
+                    'youtube' => 'abc123',
+                ))
+            );
+            $lessons = \Tsugi\Services\Lessons\LessonsService::fromJson($json, 'week');
+            $lessons->toolHome = '/lessons';
+            $html = \Tsugi\Controllers\Lessons::renderSingle($lessons, true);
+            $this->assertStringContainsString('href="https://www.youtube.com/watch?v=abc123"', $html);
+            $this->assertStringContainsString('Old lecture', $html);
+            $this->assertStringNotContainsString('javascript', $html);
+            $this->assertStringNotContainsString('alert(1)', $html);
+        } finally {
+            $CFG->youtube_use_labnol = $previous;
+        }
+    }
+
+    public function testUrlOnlyVideoIsAResource() {
+        $module = (object) array(
+            'title' => 'Test Module',
+            'videos' => array(
+                (object) array(
+                    'title' => 'Embed',
+                    'href' => 'https://video.example/embed/1',
+                    'target' => 'modal',
+                ),
+            ),
+        );
+        $resources = \Tsugi\Services\Lessons\LessonsService::getUrlResources($module);
+        $this->assertCount(1, $resources);
+        $this->assertSame('video', $resources[0]->type);
+        $this->assertSame('https://video.example/embed/1', $resources[0]->url);
+    }
+
     public function testLegacyYoutubePlayButtonCarriesTheWatchUrl() {
         global $CFG, $_SESSION, $_SERVER;
         $_SESSION = [];
