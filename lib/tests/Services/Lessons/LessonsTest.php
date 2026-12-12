@@ -1265,6 +1265,7 @@ class LessonsTest extends \PHPUnit\Framework\TestCase
             $this->assertFalse(\Tsugi\Services\Lessons\LessonsService::isSafeWebUrl($bad));
             $this->assertFalse(\Tsugi\Services\Lessons\LessonsService::isSafeWebUrl('javascript:alert(1)'));
             $this->assertTrue(\Tsugi\Services\Lessons\LessonsService::isSafeWebUrl('https://video.example/embed/1'));
+            $this->assertTrue(\Tsugi\Services\Lessons\LessonsService::isSafeWebUrl('https://video.example/My Video.mp4'));
             $this->assertSame(
                 'https://www.youtube.com/watch?v=abc123',
                 \Tsugi\Services\Lessons\LessonsService::videoUrlForItem((object) array(

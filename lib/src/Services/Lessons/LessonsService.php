@@ -1611,8 +1611,9 @@ class LessonsService {
     /**
      * http, https, or a path. javascript: and data: are not a lesson address.
      *
-     * A control character or space anywhere in the value is rejected before
-     * the scheme check. "java\nscript:" would otherwise look like a path.
+     * A control character anywhere in the value is rejected before the
+     * scheme check. "java\nscript:" would otherwise look like a path.
+     * An ordinary space stays, so an older address like "My Video.mp4" still works.
      *
      * @param string $url
      */
@@ -1624,7 +1625,7 @@ class LessonsService {
         if ( $url === '' || str_starts_with($url, '//') ) {
             return false;
         }
-        if ( preg_match('/[\x00-\x20\x7f]/', $url) ) {
+        if ( preg_match('/[\x00-\x1f\x7f]/', $url) ) {
             return false;
         }
         if ( preg_match('/^([a-z][a-z0-9+.-]*):/i', $url, $m) ) {
