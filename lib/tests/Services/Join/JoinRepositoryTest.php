@@ -72,5 +72,12 @@ class JoinRepositoryTest extends \PHPUnit\Framework\TestCase
         $this->assertFalse(JoinRepository::isOpen($row));
         $row['join_open'] = 1;
         $this->assertTrue(JoinRepository::isOpen($row));
+        $row['enabled'] = 0;
+        unset($row['join_open']);
+        $row['expires_at'] = date('Y-m-d H:i:s', time() + 3600);
+        $this->assertFalse(JoinRepository::isOpen($row));
+        $this->assertTrue(JoinRepository::isUnexpired($row));
+        $row['enabled'] = 1;
+        $this->assertTrue(JoinRepository::isOpen($row));
     }
 }

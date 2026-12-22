@@ -16,14 +16,18 @@ class JoinRepository {
     const MAX_DAYS = 7;
 
     /**
-     * True when lti_course_join exists.
+     * True when lti_course_join exists and has the enabled switch.
      */
     public static function tableReady() {
         global $CFG, $PDOX;
         if ( $PDOX === null || $PDOX === false ) {
             $PDOX = LTIX::getConnection();
         }
-        return $PDOX->metadata($CFG->dbprefix.'lti_course_join') !== false;
+        $table = $CFG->dbprefix.'lti_course_join';
+        if ( $PDOX->metadata($table) === false ) {
+            return false;
+        }
+        return $PDOX->columnExists('enabled', $table);
     }
 
     /**
@@ -51,7 +55,7 @@ class JoinRepository {
 
     /**
      * Load or create the join row for this course.
-     * A new row starts closed. Save or Extend opens joining.
+     * A new row starts closed. Save, Extend, or Turn on opens joining.
      *
      * @param mixed $context_id
      * @return array<string,mixed>|null
@@ -80,8 +84,9 @@ class JoinRepository {
         }
         LTIX::getConnection();
         $row = $PDOX->rowDie(
-            "SELECT J.join_id, J.context_id, J.token, J.pin, J.expires_at,
-                    (J.expires_at >= NOW()) AS join_open,
+            "SELECT J.join_id, J.context_id, J.token, J.pin, J.expires_at, J.enabled,
+                    (J.enabled = 1 AND J.expires_at >= NOW()) AS join_open,
+                    (J.expires_at >= NOW()) AS join_unexpired,
                     C.title AS course_title
              FROM {$CFG->dbprefix}lti_course_join AS J
              JOIN {$CFG->dbprefix}lti_context AS C ON C.context_id = J.context_id
@@ -104,8 +109,9 @@ class JoinRepository {
         }
         LTIX::getConnection();
         $row = $PDOX->rowDie(
-            "SELECT J.join_id, J.context_id, J.token, J.pin, J.expires_at,
-                    (J.expires_at >= NOW()) AS join_open,
+            "SELECT J.join_id, J.context_id, J.token, J.pin, J.expires_at, J.enabled,
+                    (J.enabled = 1 AND J.expires_at >= NOW()) AS join_open,
+                    (J.expires_at >= NOW()) AS join_unexpired,
                     C.title AS course_title
              FROM {$CFG->dbprefix}lti_course_join AS J
              JOIN {$CFG->dbprefix}lti_context AS C ON C.context_id = J.context_id
@@ -154,6 +160,37 @@ class JoinRepository {
     }
 
     /**
+     * Stop admitting students now. PIN, URL, and expiry stay as stored.
+     *
+     * @param mixed $context_id
+     * @return array{ok:true}|array{ok:false,error:string}
+     */
+    public static function close($context_id) {
+        $row = self::ensureForContext($context_id);
+        if ( ! is_array($row) ) {
+            return array('ok' => false, 'error' => 'Join table is missing. Run Upgrade Database.');
+        }
+        return self::writeEnabled((int) $row['context_id'], 0);
+    }
+
+    /**
+     * Admit students again if the PIN has not expired.
+     *
+     * @param mixed $context_id
+     * @return array{ok:true}|array{ok:false,error:string}
+     */
+    public static function open($context_id) {
+        $row = self::ensureForContext($context_id);
+        if ( ! is_array($row) ) {
+            return array('ok' => false, 'error' => 'Join table is missing. Run Upgrade Database.');
+        }
+        if ( ! self::isUnexpired($row) ) {
+            return array('ok' => false, 'error' => 'This PIN has expired. Save or extend it before turning joining on.');
+        }
+        return self::writeEnabled((int) $row['context_id'], 1);
+    }
+
+    /**
      * True when this row can still admit a student.
      *
      * @param array<string,mixed>|null $row
@@ -165,6 +202,41 @@ class JoinRepository {
         }
         if ( array_key_exists('join_open', $row) ) {
             return (int) $row['join_open'] === 1;
+        }
+        if ( ! self::isEnabled($row) ) {
+            return false;
+        }
+        return self::isUnexpired($row);
+    }
+
+    /**
+     * True when the instructor has joining switched on.
+     *
+     * @param array<string,mixed>|null $row
+     * @return bool
+     */
+    public static function isEnabled($row) {
+        if ( ! is_array($row) ) {
+            return false;
+        }
+        if ( ! array_key_exists('enabled', $row) ) {
+            return true;
+        }
+        return (int) $row['enabled'] === 1;
+    }
+
+    /**
+     * True when expires_at is still in the future on the DB clock when known.
+     *
+     * @param array<string,mixed>|null $row
+     * @return bool
+     */
+    public static function isUnexpired($row) {
+        if ( ! is_array($row) ) {
+            return false;
+        }
+        if ( array_key_exists('join_unexpired', $row) ) {
+            return (int) $row['join_unexpired'] === 1;
         }
         if ( ! isset($row['expires_at']) ) {
             return false;
@@ -217,7 +289,7 @@ class JoinRepository {
             return array('ok' => true, 'context_id' => $cid, 'already' => true);
         }
         if ( ! self::isOpen($row) ) {
-            return array('ok' => false, 'error' => 'This join PIN has expired. Ask the instructor to extend it.');
+            return array('ok' => false, 'error' => 'Joining is closed. Ask the instructor to open it.');
         }
         if ( ! self::pinMatches($row, $pin) ) {
             return array('ok' => false, 'error' => 'That PIN is not correct.');
@@ -404,9 +476,9 @@ class JoinRepository {
             $pin = sprintf('%06d', random_int(0, 999999));
             $stmt = $PDOX->queryReturnError(
                 "INSERT INTO {$CFG->dbprefix}lti_course_join
-                    (context_id, token, pin, expires_at, created_at, updated_at)
+                    (context_id, token, pin, expires_at, enabled, created_at, updated_at)
                  VALUES
-                    (:CID, :TOK, :PIN, DATE_SUB(NOW(), INTERVAL 1 SECOND), NOW(), NOW())",
+                    (:CID, :TOK, :PIN, DATE_SUB(NOW(), INTERVAL 1 SECOND), 0, NOW(), NOW())",
                 array(
                     ':CID' => $context_id,
                     ':TOK' => $token,
@@ -437,6 +509,7 @@ class JoinRepository {
             "UPDATE {$CFG->dbprefix}lti_course_join
              SET pin = :PIN,
                  expires_at = LEAST(CONCAT(:EXP, ' 23:59:59'), DATE_ADD(NOW(), INTERVAL 7 DAY)),
+                 enabled = 1,
                  updated_at = NOW()
              WHERE context_id = :CID",
             array(
@@ -491,9 +564,31 @@ class JoinRepository {
         $stmt = $PDOX->queryReturnError(
             "UPDATE {$CFG->dbprefix}lti_course_join
              SET expires_at = DATE_ADD(NOW(), INTERVAL 7 DAY),
+                 enabled = 1,
                  updated_at = NOW()
              WHERE context_id = :CID",
             array(
+                ':CID' => $context_id,
+            )
+        );
+        return self::writeResult($stmt);
+    }
+
+    /**
+     * @param int $context_id
+     * @param int $enabled
+     * @return array{ok:true}|array{ok:false,error:string}
+     */
+    private static function writeEnabled($context_id, $enabled) {
+        global $CFG, $PDOX;
+        LTIX::getConnection();
+        $stmt = $PDOX->queryReturnError(
+            "UPDATE {$CFG->dbprefix}lti_course_join
+             SET enabled = :EN,
+                 updated_at = NOW()
+             WHERE context_id = :CID",
+            array(
+                ':EN' => $enabled ? 1 : 0,
                 ':CID' => $context_id,
             )
         );

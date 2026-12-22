@@ -23,7 +23,7 @@ if ( ! isset($action) ) {
 <main class="container" id="main-content">
 <h1><?= htmlspecialchars(__('Join a course')) ?></h1>
 <?php if ( ! $open ) { ?>
-<p><?= htmlspecialchars(__('This join PIN has expired. Ask the instructor to extend it.')) ?></p>
+<p><?= htmlspecialchars(__('Joining is closed. Ask the instructor to open it.')) ?></p>
 <?php } else if ( $course_title !== '' ) { ?>
 <p><?= htmlspecialchars(sprintf(__('Enter the PIN for %s.'), $course_title)) ?></p>
 <?php } else { ?>

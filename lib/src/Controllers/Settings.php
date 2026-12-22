@@ -3429,6 +3429,8 @@ re-check your login status.
         $min_date = JoinRepository::todayDate();
         $max_date = JoinRepository::maxExpiresDate();
         $open = $table_ok && JoinRepository::isOpen($row);
+        $enabled = $table_ok && JoinRepository::isEnabled($row);
+        $unexpired = $table_ok && JoinRepository::isUnexpired($row);
         $save_url = $invite_url;
         $setup_tab = 'invite';
         $qr_lib = $this->staticUrl('qrcode.js');
@@ -3478,6 +3480,24 @@ re-check your login status.
                 U::flashError(__($result['error'] ?? 'Could not extend the join PIN.'));
             } else {
                 U::flashSuccess(__('Join PIN extended for one week.'));
+            }
+            return new RedirectResponse($invite_url);
+        }
+        if ( $action === 'close' ) {
+            $result = JoinRepository::close($context_id);
+            if ( empty($result['ok']) ) {
+                U::flashError(__($result['error'] ?? 'Could not turn joining off.'));
+            } else {
+                U::flashSuccess(__('Joining is off.'));
+            }
+            return new RedirectResponse($invite_url);
+        }
+        if ( $action === 'open' ) {
+            $result = JoinRepository::open($context_id);
+            if ( empty($result['ok']) ) {
+                U::flashError(__($result['error'] ?? 'Could not turn joining on.'));
+            } else {
+                U::flashSuccess(__('Joining is on.'));
             }
             return new RedirectResponse($invite_url);
         }
