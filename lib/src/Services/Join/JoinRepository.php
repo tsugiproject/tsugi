@@ -51,6 +51,7 @@ class JoinRepository {
 
     /**
      * Load or create the join row for this course.
+     * A new row starts closed. Save or Extend opens joining.
      *
      * @param mixed $context_id
      * @return array<string,mixed>|null
@@ -124,16 +125,16 @@ class JoinRepository {
      * @return array{ok:true}|array{ok:false,error:string}
      */
     public static function save($context_id, $pin, $expires_date) {
-        $row = self::ensureForContext($context_id);
-        if ( ! is_array($row) ) {
-            return array('ok' => false, 'error' => 'Join table is missing. Run Upgrade Database.');
-        }
         $pin = self::normalizePin($pin);
         if ( $pin === false ) {
             return array('ok' => false, 'error' => 'PIN must be 4 to 16 letters or digits.');
         }
         if ( ! self::dateInWindow($expires_date) ) {
             return array('ok' => false, 'error' => 'Expiration must be today through 7 days from now.');
+        }
+        $row = self::ensureForContext($context_id);
+        if ( ! is_array($row) ) {
+            return array('ok' => false, 'error' => 'Join table is missing. Run Upgrade Database.');
         }
         return self::writePinDate((int) $row['context_id'], $pin, trim((string) $expires_date));
     }
@@ -149,7 +150,7 @@ class JoinRepository {
         if ( ! is_array($row) ) {
             return array('ok' => false, 'error' => 'Join table is missing. Run Upgrade Database.');
         }
-        return self::writePinExtend((int) $row['context_id'], (string) $row['pin']);
+        return self::writeExtend((int) $row['context_id']);
     }
 
     /**
@@ -211,7 +212,7 @@ class JoinRepository {
             return array('ok' => false, 'error' => 'That join link was not found.');
         }
         $cid = (int) $row['context_id'];
-        $already = CatalogRepository::isMember($cid, $uid);
+        $already = self::isActiveMember($cid, $uid);
         if ( $already ) {
             return array('ok' => true, 'context_id' => $cid, 'already' => true);
         }
@@ -221,10 +222,35 @@ class JoinRepository {
         if ( ! self::pinMatches($row, $pin) ) {
             return array('ok' => false, 'error' => 'That PIN is not correct.');
         }
-        if ( ! CatalogRepository::enrollLearner($cid, $uid) ) {
+        if ( ! self::admitLearner($cid, $uid) ) {
             return array('ok' => false, 'error' => 'Could not join that course.');
         }
         return array('ok' => true, 'context_id' => $cid, 'already' => false);
+    }
+
+    /**
+     * True when this user has a current (not soft-deleted) membership.
+     *
+     * @param mixed $context_id
+     * @param mixed $user_id
+     * @return bool
+     */
+    public static function isActiveMember($context_id, $user_id) {
+        global $CFG, $PDOX;
+
+        $cid = (int) $context_id;
+        $uid = (int) $user_id;
+        if ( $cid < 1 || $uid < 1 ) {
+            return false;
+        }
+        LTIX::getConnection();
+        $row = $PDOX->rowDie(
+            "SELECT membership_id FROM {$CFG->dbprefix}lti_membership
+             WHERE context_id = :CID AND user_id = :UID
+               AND (deleted IS NULL OR deleted = 0)",
+            array(':CID' => $cid, ':UID' => $uid)
+        );
+        return is_array($row) && isset($row['membership_id']);
     }
 
     /**
@@ -380,7 +406,7 @@ class JoinRepository {
                 "INSERT INTO {$CFG->dbprefix}lti_course_join
                     (context_id, token, pin, expires_at, created_at, updated_at)
                  VALUES
-                    (:CID, :TOK, :PIN, DATE_ADD(NOW(), INTERVAL 7 DAY), NOW(), NOW())",
+                    (:CID, :TOK, :PIN, DATE_SUB(NOW(), INTERVAL 1 SECOND), NOW(), NOW())",
                 array(
                     ':CID' => $context_id,
                     ':TOK' => $token,
@@ -423,21 +449,51 @@ class JoinRepository {
     }
 
     /**
+     * Restore a soft-deleted membership, or insert a learner row.
+     *
      * @param int $context_id
-     * @param string $pin
+     * @param int $user_id
+     * @return bool
+     */
+    private static function admitLearner($context_id, $user_id) {
+        global $CFG, $PDOX;
+
+        $cid = (int) $context_id;
+        $uid = (int) $user_id;
+        if ( $cid < 1 || $uid < 1 ) {
+            return false;
+        }
+        if ( self::isActiveMember($cid, $uid) ) {
+            return true;
+        }
+        LTIX::getConnection();
+        $PDOX->queryReturnError(
+            "UPDATE {$CFG->dbprefix}lti_membership
+             SET deleted = 0, deleted_at = NULL, updated_at = NOW()
+             WHERE context_id = :CID AND user_id = :UID AND deleted = 1",
+            array(':CID' => $cid, ':UID' => $uid)
+        );
+        if ( self::isActiveMember($cid, $uid) ) {
+            return true;
+        }
+        return CatalogRepository::enrollLearner($cid, $uid);
+    }
+
+    /**
+     * Push expiry to 7 days from now. The current PIN stays as stored.
+     *
+     * @param int $context_id
      * @return array{ok:true}|array{ok:false,error:string}
      */
-    private static function writePinExtend($context_id, $pin) {
+    private static function writeExtend($context_id) {
         global $CFG, $PDOX;
         LTIX::getConnection();
         $stmt = $PDOX->queryReturnError(
             "UPDATE {$CFG->dbprefix}lti_course_join
-             SET pin = :PIN,
-                 expires_at = DATE_ADD(NOW(), INTERVAL 7 DAY),
+             SET expires_at = DATE_ADD(NOW(), INTERVAL 7 DAY),
                  updated_at = NOW()
              WHERE context_id = :CID",
             array(
-                ':PIN' => $pin,
                 ':CID' => $context_id,
             )
         );

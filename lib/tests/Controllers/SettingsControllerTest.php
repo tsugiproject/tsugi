@@ -83,7 +83,7 @@ class SettingsControllerTest extends \PHPUnit\Framework\TestCase
         $this->assertContains('/settings/images', $uris);
         $this->assertContains('/settings/configuration', $uris);
         $this->assertContains('/settings/catalogs', $uris);
-        $this->assertContains('/settings/joiners', $uris);
+        $this->assertContains('/settings/invite', $uris);
         $this->assertContains('/settings/export/download', $uris);
     }
 
@@ -97,14 +97,14 @@ class SettingsControllerTest extends \PHPUnit\Framework\TestCase
         $badges = strpos($html, '>Badges<');
         $catalogs = strpos($html, '>Catalogs<');
         $tools = strpos($html, '>External Tools<');
-        $joiners = strpos($html, '>Joiners<');
+        $invite = strpos($html, '>Invite<');
         $this->assertNotFalse($badges);
         $this->assertNotFalse($catalogs);
-        $this->assertNotFalse($joiners);
+        $this->assertNotFalse($invite);
         $this->assertNotFalse($tools);
         $this->assertLessThan($catalogs, $badges);
-        $this->assertLessThan($joiners, $catalogs);
-        $this->assertLessThan($tools, $joiners);
+        $this->assertLessThan($invite, $catalogs);
+        $this->assertLessThan($tools, $invite);
 
         $catalogs = array(
             array('name' => 'DJ4E', 'url' => 'https://video.example/catalog.json'),

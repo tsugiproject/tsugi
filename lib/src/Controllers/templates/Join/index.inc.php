@@ -40,7 +40,7 @@ if ( ! isset($action) ) {
     <?php } ?>
     <div class="form-group">
         <label for="pin"><?= htmlspecialchars(__('PIN')) ?></label>
-        <input type="text" class="form-control" id="pin" name="pin" required autocomplete="one-time-code" inputmode="text" maxlength="16">
+        <input type="text" class="form-control" id="pin" name="pin" autocomplete="one-time-code" inputmode="text" maxlength="16">
     </div>
     <p>
         <button type="submit" class="btn btn-primary"><?= htmlspecialchars(__('Join')) ?></button>

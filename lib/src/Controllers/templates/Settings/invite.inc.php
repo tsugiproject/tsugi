@@ -41,7 +41,7 @@ if ( ! isset($save_url) ) {
 <p><?= htmlspecialchars(__('The join table is missing. Run Upgrade Database in the Administration console, then return here.')) ?></p>
 <?php return; } ?>
 <?php if ( ! $open ) { ?>
-<p><strong><?= htmlspecialchars(__('This PIN has expired. Students cannot join until you extend it.')) ?></strong></p>
+<p><strong><?= htmlspecialchars(__('Joining is closed. Save or extend the PIN before students can join.')) ?></strong></p>
 <?php } ?>
 <div class="form-group" style="max-width:40em;">
     <label for="join_url"><?= htmlspecialchars(__('Join URL')) ?></label>

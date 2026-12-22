@@ -55,7 +55,7 @@ use Tsugi\Core\ReqScope;
  * a course context is not. Do not call requireAuth() on those pages.
  *
  * Course-mounted (/courses/{id}/settings): theme, navigation, images, badges,
- * joiners (PIN, URL, QR, expiry), this course's configuration (course title, anonymous lessons),
+ * invite (PIN, URL, QR, expiry), this course's configuration (course title, anonymous lessons),
  * add, edit, and delete an LTI 1.1 tool for this course, Common Cartridge import/export,
  * copy from another owned course, and delete course for the active manifest.
  * Instructor + manifest only. Nested dispatch from
@@ -95,7 +95,7 @@ class Settings extends Tool {
         self::mapPage($app, $prefix.'/badges', 'badges', true);
         self::mapPage($app, $prefix.'/configuration', 'configuration', true);
         self::mapPage($app, $prefix.'/catalogs', 'catalogs', true);
-        self::mapPage($app, $prefix.'/joiners', 'joiners', true);
+        self::mapPage($app, $prefix.'/invite', 'invite', true);
         self::mapPage($app, $prefix.'/tools/dynamic/status', 'toolsDynamicStatus', false);
         self::mapPage($app, $prefix.'/tools/dynamic/done', 'toolsDynamicDone', false);
         self::mapPage($app, $prefix.'/tools/dynamic', 'toolsDynamic', true);
@@ -3387,13 +3387,13 @@ re-check your login status.
     /**
      * Course-mounted Settings: join URL, PIN, expiry, and QR.
      */
-    public function joiners(Request $request)
+    public function invite(Request $request)
     {
         if ( ! self::isCourseRoute() ) {
             return new RedirectResponse($this->pageUrl());
         }
         if ( $request->isMethod('POST') ) {
-            return $this->joinersPost();
+            return $this->invitePost();
         }
 
         global $OUTPUT;
@@ -3408,7 +3408,7 @@ re-check your login status.
         $tools_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'tools'));
         $configuration_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'configuration'));
         $catalogs_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'catalogs'));
-        $joiners_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'joiners'));
+        $invite_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'invite'));
         $gate = $this->courseGate();
         if ( $gate ) {
             return $gate;
@@ -3429,8 +3429,8 @@ re-check your login status.
         $min_date = JoinRepository::todayDate();
         $max_date = JoinRepository::maxExpiresDate();
         $open = $table_ok && JoinRepository::isOpen($row);
-        $save_url = $joiners_url;
-        $setup_tab = 'joiners';
+        $save_url = $invite_url;
+        $setup_tab = 'invite';
         $qr_lib = $this->staticUrl('qrcode.js');
         $qr_js = $this->staticUrl('tsugi-join-qr.js');
         $qr_js_path = __DIR__ . '/static/Settings/tsugi-join-qr.js';
@@ -3446,7 +3446,7 @@ re-check your login status.
         <main class="container" id="main-content">
             <?php include __DIR__ . '/templates/Settings/tabs.inc.php'; ?>
             <div style="margin-top:10px;">
-            <?php include __DIR__ . '/templates/Settings/joiners.inc.php'; ?>
+            <?php include __DIR__ . '/templates/Settings/invite.inc.php'; ?>
             </div>
         </main>
         <?php
@@ -3459,14 +3459,14 @@ re-check your login status.
      *
      * @return RedirectResponse
      */
-    private function joinersPost()
+    private function invitePost()
     {
-        $joiners_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'joiners'));
+        $invite_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'invite'));
         $gate = $this->courseGate();
         if ( $gate ) {
             return $gate;
         }
-        $csrf = self::requireCsrf($joiners_url);
+        $csrf = self::requireCsrf($invite_url);
         if ( $csrf ) {
             return $csrf;
         }
@@ -3479,7 +3479,7 @@ re-check your login status.
             } else {
                 U::flashSuccess(__('Join PIN extended for one week.'));
             }
-            return new RedirectResponse($joiners_url);
+            return new RedirectResponse($invite_url);
         }
         $result = JoinRepository::save(
             $context_id,
@@ -3491,7 +3491,7 @@ re-check your login status.
         } else {
             U::flashSuccess(__('Join PIN saved.'));
         }
-        return new RedirectResponse($joiners_url);
+        return new RedirectResponse($invite_url);
     }
 
     /**

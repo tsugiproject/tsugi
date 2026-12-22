@@ -171,7 +171,7 @@ class Join extends Tool {
         if ( $context_id < 1 || $uid < 1 ) {
             return false;
         }
-        return CatalogRepository::isMember($context_id, $uid);
+        return JoinRepository::isActiveMember($context_id, $uid);
     }
 
     /**

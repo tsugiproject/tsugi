@@ -1,12 +1,12 @@
 <?php
 /**
- * Course Settings tabs: Theme, Navigation, Images, Badges, Catalogs, Joiners,
+ * Course Settings tabs: Theme, Navigation, Images, Badges, Catalogs, Invite,
  * External Tools, External Links, Import, Export, Course Copy, Delete, Configuration.
  *
  * Expected: $setup_url, $navigation_url, $images_url, $badges_url, $tools_url,
  * $lesson_links_url, $import_url, $export_url, $copy_url, $delete_url,
- * $catalogs_url, $joiners_url, $configuration_url,
- * $setup_tab ('theme'|'navigation'|'images'|'badges'|'tools'|'links'|'import'|'export'|'copy'|'delete'|'catalogs'|'joiners'|'configuration')
+ * $catalogs_url, $invite_url, $configuration_url,
+ * $setup_tab ('theme'|'navigation'|'images'|'badges'|'tools'|'links'|'import'|'export'|'copy'|'delete'|'catalogs'|'invite'|'configuration')
  */
 if ( ! isset($setup_tab) ) {
     $setup_tab = 'theme';
@@ -59,11 +59,11 @@ if ( ! isset($catalogs_url) || ! is_string($catalogs_url) || $catalogs_url === '
     $tail = $query === false ? '' : substr($setup_url, $query);
     $catalogs_url = rtrim($path, '/') . '/catalogs' . $tail;
 }
-if ( ! isset($joiners_url) || ! is_string($joiners_url) || $joiners_url === '' ) {
+if ( ! isset($invite_url) || ! is_string($invite_url) || $invite_url === '' ) {
     $query = strpos($setup_url, '?');
     $path = $query === false ? $setup_url : substr($setup_url, 0, $query);
     $tail = $query === false ? '' : substr($setup_url, $query);
-    $joiners_url = rtrim($path, '/') . '/joiners' . $tail;
+    $invite_url = rtrim($path, '/') . '/invite' . $tail;
 }
 ?>
 <h1><?= htmlspecialchars(\Tsugi\Controllers\Settings::courseHeadingTitle()) ?></h1>
@@ -83,8 +83,8 @@ if ( ! isset($joiners_url) || ! is_string($joiners_url) || $joiners_url === '' )
   <li class="<?= $setup_tab === 'catalogs' ? 'active' : '' ?>">
     <a href="<?= htmlspecialchars($catalogs_url) ?>"><?= __('Catalogs') ?></a>
   </li>
-  <li class="<?= $setup_tab === 'joiners' ? 'active' : '' ?>">
-    <a href="<?= htmlspecialchars($joiners_url) ?>"><?= __('Joiners') ?></a>
+  <li class="<?= $setup_tab === 'invite' ? 'active' : '' ?>">
+    <a href="<?= htmlspecialchars($invite_url) ?>"><?= __('Invite') ?></a>
   </li>
   <li class="<?= $setup_tab === 'tools' ? 'active' : '' ?>">
     <a href="<?= htmlspecialchars($tools_url) ?>"><?= __('External Tools') ?></a>
