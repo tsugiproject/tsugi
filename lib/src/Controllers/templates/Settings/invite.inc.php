@@ -42,21 +42,25 @@ if ( ! isset($save_url) ) {
     $save_url = '';
 }
 ?>
-<p><?= htmlspecialchars(__('Students open this URL, log in, and enter the PIN. The PIN expires after at most one week. Turn joining off to stop new students immediately, then turn it back on.')) ?></p>
 <?php if ( ! $table_ok ) { ?>
 <p><?= htmlspecialchars(__('The join table is missing. Run Upgrade Database in the Administration console, then return here.')) ?></p>
 <?php return; } ?>
-<?php if ( $open ) { ?>
+<?php if ( ! $open ) { ?>
+<form method="post" action="<?= htmlspecialchars($save_url) ?>">
+    <?= \Tsugi\Controllers\Settings::csrfField() ?>
+    <input type="hidden" name="join_action" value="open">
+    <p>
+        <button type="submit" class="btn btn-primary"><?= htmlspecialchars(__('Turn on joining')) ?></button>
+    </p>
+</form>
+<?php return; } ?>
+<p><?= htmlspecialchars(__('Students open the join URL, log in, and enter the PIN. The PIN expires after at most one week. Turn joining off to stop new students immediately, then turn it back on.')) ?></p>
 <p><strong><?= htmlspecialchars(__('Joining is on.')) ?></strong></p>
-<?php } else if ( ! $unexpired ) { ?>
-<p><strong><?= htmlspecialchars(__('This PIN has expired. Save or extend it before students can join.')) ?></strong></p>
-<?php } else { ?>
-<p><strong><?= htmlspecialchars(__('Joining is off. Students cannot join until you turn it on.')) ?></strong></p>
-<?php } ?>
 <div class="form-group" style="max-width:40em;">
     <label for="join_url"><?= htmlspecialchars(__('Join URL')) ?></label>
     <input type="text" class="form-control" id="join_url" readonly value="<?= htmlspecialchars($join_url, ENT_QUOTES, 'UTF-8') ?>" onclick="this.select();">
 </div>
+
 <div id="join-qr" style="margin: 12px 0 20px;"></div>
 <style>
 #join-qr-overlay {
@@ -179,7 +183,6 @@ if ( ! isset($save_url) ) {
         <button type="submit" class="btn btn-default"><?= htmlspecialchars(__('Extend one week')) ?></button>
     </p>
 </form>
-<?php if ( $open ) { ?>
 <form method="post" action="<?= htmlspecialchars($save_url) ?>">
     <?= \Tsugi\Controllers\Settings::csrfField() ?>
     <input type="hidden" name="join_action" value="close">
@@ -187,15 +190,6 @@ if ( ! isset($save_url) ) {
         <button type="submit" class="btn btn-default"><?= htmlspecialchars(__('Turn off joining')) ?></button>
     </p>
 </form>
-<?php } else if ( $unexpired ) { ?>
-<form method="post" action="<?= htmlspecialchars($save_url) ?>">
-    <?= \Tsugi\Controllers\Settings::csrfField() ?>
-    <input type="hidden" name="join_action" value="open">
-    <p>
-        <button type="submit" class="btn btn-primary"><?= htmlspecialchars(__('Turn on joining')) ?></button>
-    </p>
-</form>
-<?php } ?>
 <?php if ( ! empty($qr_lib) && ! empty($qr_js) && $join_url !== '' ) { ?>
 <script src="<?= htmlspecialchars($qr_lib) ?>"></script>
 <script src="<?= htmlspecialchars($qr_js) ?>"></script>

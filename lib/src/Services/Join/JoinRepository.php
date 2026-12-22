@@ -174,7 +174,7 @@ class JoinRepository {
     }
 
     /**
-     * Admit students again if the PIN has not expired.
+     * Admit students again. An expired PIN is extended for one week.
      *
      * @param mixed $context_id
      * @return array{ok:true}|array{ok:false,error:string}
@@ -185,7 +185,7 @@ class JoinRepository {
             return array('ok' => false, 'error' => 'Join table is missing. Run Upgrade Database.');
         }
         if ( ! self::isUnexpired($row) ) {
-            return array('ok' => false, 'error' => 'This PIN has expired. Save or extend it before turning joining on.');
+            return self::writeExtend((int) $row['context_id']);
         }
         return self::writeEnabled((int) $row['context_id'], 1);
     }
@@ -522,7 +522,7 @@ class JoinRepository {
     }
 
     /**
-     * Restore a soft-deleted membership, or insert a learner row.
+     * Restore a soft-deleted membership as a learner, or insert a learner row.
      *
      * @param int $context_id
      * @param int $user_id
@@ -540,12 +540,19 @@ class JoinRepository {
             return true;
         }
         LTIX::getConnection();
-        $PDOX->queryReturnError(
+        $stmt = $PDOX->queryReturnError(
             "UPDATE {$CFG->dbprefix}lti_membership
-             SET deleted = 0, deleted_at = NULL, updated_at = NOW()
+             SET deleted = 0, deleted_at = NULL, role = :ROLE, role_override = NULL, updated_at = NOW()
              WHERE context_id = :CID AND user_id = :UID AND deleted = 1",
-            array(':CID' => $cid, ':UID' => $uid)
+            array(
+                ':ROLE' => LTIX::ROLE_LEARNER,
+                ':CID' => $cid,
+                ':UID' => $uid,
+            )
         );
+        if ( ! is_object($stmt) || ! $stmt->success ) {
+            return false;
+        }
         if ( self::isActiveMember($cid, $uid) ) {
             return true;
         }
