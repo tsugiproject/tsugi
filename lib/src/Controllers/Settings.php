@@ -3420,6 +3420,10 @@ re-check your login status.
         $table_ok = $table_ok && is_array($row);
         $join_url = $table_ok ? JoinRepository::joinUrl($row['token']) : '';
         $pin = $table_ok ? (string) $row['pin'] : '';
+        $course_title = $table_ok && isset($row['course_title']) ? trim((string) $row['course_title']) : '';
+        if ( $course_title === '' ) {
+            $course_title = self::courseHeadingTitle();
+        }
         $expires_at = $table_ok ? (string) $row['expires_at'] : '';
         $expires_date = $table_ok ? JoinRepository::expiresDateValue($row['expires_at']) : '';
         $min_date = JoinRepository::todayDate();
