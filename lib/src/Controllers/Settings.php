@@ -26,6 +26,7 @@ use Tsugi\Services\Cartridge\Package;
 use Tsugi\Services\Cartridge\Pending;
 use Tsugi\Services\Courses\CourseDelete;
 use Tsugi\Services\Courses\CoursesService;
+use Tsugi\Services\Join\JoinRepository;
 use Tsugi\LinkedIn\LinkedIn;
 use Tsugi\Services\Badges\CourseBadges;
 use Tsugi\Services\CourseNav\CourseNav;
@@ -54,7 +55,7 @@ use Tsugi\Core\ReqScope;
  * a course context is not. Do not call requireAuth() on those pages.
  *
  * Course-mounted (/courses/{id}/settings): theme, navigation, images, badges,
- * this course's configuration (course title, anonymous lessons),
+ * invite (PIN, URL, QR, expiry), this course's configuration (course title, anonymous lessons),
  * add, edit, and delete an LTI 1.1 tool for this course, Common Cartridge import/export,
  * copy from another owned course, and delete course for the active manifest.
  * Instructor + manifest only. Nested dispatch from
@@ -94,6 +95,7 @@ class Settings extends Tool {
         self::mapPage($app, $prefix.'/badges', 'badges', true);
         self::mapPage($app, $prefix.'/configuration', 'configuration', true);
         self::mapPage($app, $prefix.'/catalogs', 'catalogs', true);
+        self::mapPage($app, $prefix.'/invite', 'invite', true);
         self::mapPage($app, $prefix.'/tools/dynamic/status', 'toolsDynamicStatus', false);
         self::mapPage($app, $prefix.'/tools/dynamic/done', 'toolsDynamicDone', false);
         self::mapPage($app, $prefix.'/tools/dynamic', 'toolsDynamic', true);
@@ -3380,6 +3382,136 @@ re-check your login status.
             U::flashSuccess(__('Saved catalog.'));
         }
         return new RedirectResponse($catalogs_url);
+    }
+
+    /**
+     * Course-mounted Settings: join URL, PIN, expiry, and QR.
+     */
+    public function invite(Request $request)
+    {
+        if ( ! self::isCourseRoute() ) {
+            return new RedirectResponse($this->pageUrl());
+        }
+        if ( $request->isMethod('POST') ) {
+            return $this->invitePost();
+        }
+
+        global $OUTPUT;
+
+        $setup_url = U::addSession($this->toolHome(self::ROUTE));
+        $navigation_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'navigation'));
+        $export_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'export'));
+        $import_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'import'));
+        $images_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'images'));
+        $badges_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'badges'));
+        $delete_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'delete'));
+        $tools_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'tools'));
+        $configuration_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'configuration'));
+        $catalogs_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'catalogs'));
+        $invite_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'invite'));
+        $gate = $this->courseGate();
+        if ( $gate ) {
+            return $gate;
+        }
+
+        $context_id = self::settingsContextId();
+        $table_ok = $context_id > 0 && JoinRepository::tableReady();
+        $row = $table_ok ? JoinRepository::ensureForContext($context_id) : null;
+        $table_ok = $table_ok && is_array($row);
+        $join_url = $table_ok ? JoinRepository::joinUrl($row['token']) : '';
+        $pin = $table_ok ? (string) $row['pin'] : '';
+        $course_title = $table_ok && isset($row['course_title']) ? trim((string) $row['course_title']) : '';
+        if ( $course_title === '' ) {
+            $course_title = self::courseHeadingTitle();
+        }
+        $expires_at = $table_ok ? (string) $row['expires_at'] : '';
+        $expires_date = $table_ok ? JoinRepository::expiresDateValue($row['expires_at']) : '';
+        $min_date = JoinRepository::todayDate();
+        $max_date = JoinRepository::maxExpiresDate();
+        $open = $table_ok && JoinRepository::isOpen($row);
+        $enabled = $table_ok && JoinRepository::isEnabled($row);
+        $unexpired = $table_ok && JoinRepository::isUnexpired($row);
+        $save_url = $invite_url;
+        $setup_tab = 'invite';
+        $qr_lib = $this->staticUrl('qrcode.js');
+        $qr_js = $this->staticUrl('tsugi-join-qr.js');
+        $qr_js_path = __DIR__ . '/static/Settings/tsugi-join-qr.js';
+        if ( is_file($qr_js_path) ) {
+            $qr_js .= (strpos($qr_js, '?') === false ? '?' : '&') . 'v=' . filemtime($qr_js_path);
+        }
+
+        $OUTPUT->header();
+        $OUTPUT->bodyStart();
+        $OUTPUT->topNav();
+        $OUTPUT->flashMessages();
+        ?>
+        <main class="container" id="main-content">
+            <?php include __DIR__ . '/templates/Settings/tabs.inc.php'; ?>
+            <div style="margin-top:10px;">
+            <?php include __DIR__ . '/templates/Settings/invite.inc.php'; ?>
+            </div>
+        </main>
+        <?php
+        $OUTPUT->footer();
+        return '';
+    }
+
+    /**
+     * Save the join PIN and expiry, or extend expiry by one week.
+     *
+     * @return RedirectResponse
+     */
+    private function invitePost()
+    {
+        $invite_url = U::addSession(self::joinToolHome($this->toolHome(self::ROUTE), 'invite'));
+        $gate = $this->courseGate();
+        if ( $gate ) {
+            return $gate;
+        }
+        $csrf = self::requireCsrf($invite_url);
+        if ( $csrf ) {
+            return $csrf;
+        }
+        $context_id = self::settingsContextId();
+        $action = U::get($_POST, 'join_action', 'save');
+        if ( $action === 'extend' ) {
+            $result = JoinRepository::extend($context_id);
+            if ( empty($result['ok']) ) {
+                U::flashError(__($result['error'] ?? 'Could not extend the join PIN.'));
+            } else {
+                U::flashSuccess(__('Join PIN extended for one week.'));
+            }
+            return new RedirectResponse($invite_url);
+        }
+        if ( $action === 'close' ) {
+            $result = JoinRepository::close($context_id);
+            if ( empty($result['ok']) ) {
+                U::flashError(__($result['error'] ?? 'Could not turn joining off.'));
+            } else {
+                U::flashSuccess(__('Joining is off.'));
+            }
+            return new RedirectResponse($invite_url);
+        }
+        if ( $action === 'open' ) {
+            $result = JoinRepository::open($context_id);
+            if ( empty($result['ok']) ) {
+                U::flashError(__($result['error'] ?? 'Could not turn joining on.'));
+            } else {
+                U::flashSuccess(__('Joining is on.'));
+            }
+            return new RedirectResponse($invite_url);
+        }
+        $result = JoinRepository::save(
+            $context_id,
+            U::get($_POST, 'pin', ''),
+            U::get($_POST, 'expires_date', '')
+        );
+        if ( empty($result['ok']) ) {
+            U::flashError(__($result['error'] ?? 'Could not save the join PIN.'));
+        } else {
+            U::flashSuccess(__('Join PIN saved.'));
+        }
+        return new RedirectResponse($invite_url);
     }
 
     /**

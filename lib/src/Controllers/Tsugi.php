@@ -46,6 +46,7 @@ class Tsugi extends \Tsugi\Lumos\Application {
             \Tsugi\Controllers\Student::routes($this);
             \Tsugi\Controllers\LaunchController::routes($this);
             \Tsugi\Controllers\Login::routes($this);
+            \Tsugi\Controllers\Join::routes($this);
             \Tsugi\Controllers\GoogleClassroom::routes($this);
             \Tsugi\Controllers\Logout::routes($this);
             \Tsugi\Controllers\Map::routes($this);
