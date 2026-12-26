@@ -315,6 +315,73 @@ class Qti12ExporterTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('alpha]]>beta', $prompt->textContent);
     }
 
+    public function testEntityOnlyHtmlUsesTextHtml() {
+        $quiz = new Quiz1();
+        $quiz->id = 4;
+        $quiz->title = 'Chevron';
+        $q = new Question();
+        $q->id = 41;
+        $q->sequence = 1;
+        $q->type = QuestionTypes::MULTIPLE_CHOICE;
+        $q->prompt = 'Displaying the chevron prompt (&gt;&gt;&gt;)';
+        $q->points = 1;
+        $q->answers = array(
+            Answer::make('A statement', true, 1, 411),
+            Answer::make('2 &lt; 3 &amp; 4 &gt; 1', false, 2, 412),
+            Answer::make('Plain answer', false, 3, 413),
+        );
+        $quiz->questions[] = $q;
+
+        $xml = Qti12Exporter::export($quiz);
+        $xp = $this->xpath($this->load($xml));
+        $item = $this->item($xp, 'Q1_ITEM_41');
+        $prompt = $xp->query('q:presentation/q:material/q:mattext', $item)->item(0);
+        $this->assertSame('text/html', $prompt->getAttribute('texttype'));
+        $this->assertStringContainsString('&gt;&gt;&gt;', $prompt->textContent);
+
+        $encoded = $xp->query('q:presentation//q:response_label[@ident="Q1_ANS_412"]//q:mattext', $item)->item(0);
+        $this->assertSame('text/html', $encoded->getAttribute('texttype'));
+
+        $plain = $xp->query('q:presentation//q:response_label[@ident="Q1_ANS_413"]//q:mattext', $item)->item(0);
+        $this->assertSame('text/plain', $plain->getAttribute('texttype'));
+        $this->assertSame('Plain answer', trim($plain->textContent));
+    }
+
+    public function testGiftChevronPromptExportsAsHtml() {
+        $gift = <<<'GIFT'
+::Question 1 - multiple choice, shuffle::[html]
+When Python is running in the interactive mode and displaying the chevron prompt (>>>) - what question is Python asking you?
+{
+=
+ What Python statement would you like me to run?
+~
+ What Python script would you like me to run?
+~
+ What is your favourite color?
+~
+ What is the next machine language instruction to run?
+}
+GIFT;
+        list($quiz,) = \Tsugi\Services\Quiz1\GiftImporter::import($gift);
+        $quiz->id = 5;
+        $quiz->title = 'Chevron GIFT';
+        $question = $quiz->questions[0];
+        $question->id = 51;
+        $question->quiz_id = 5;
+        $seq = 1;
+        foreach ( $question->answers as $answer ) {
+            $answer->id = 510 + $seq;
+            $seq++;
+        }
+
+        $xml = Qti12Exporter::export($quiz);
+        $xp = $this->xpath($this->load($xml));
+        $prompt = $xp->query('q:presentation/q:material/q:mattext', $this->item($xp, 'Q1_ITEM_51'))->item(0);
+        $this->assertSame('text/html', $prompt->getAttribute('texttype'));
+        $this->assertStringContainsString('&gt;&gt;&gt;', $prompt->textContent);
+        $this->assertStringNotContainsString('(>>>)', $xml);
+    }
+
     public function testHtmlInQuestionAnswerAndEssaySolution() {
         $quiz = new Quiz1();
         $quiz->id = 3;

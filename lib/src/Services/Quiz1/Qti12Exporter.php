@@ -400,15 +400,26 @@ class Qti12Exporter {
     }
 
     /**
-     * CC requires mattext content in CDATA. text/html when markup is present.
+     * CC requires mattext content in CDATA. Quiz1 stores HTML, so markup or
+     * entities such as &gt; must be text/html. Canvas shows text/plain entities
+     * literally.
      */
     private static function mattext(\DOMDocument $dom, $content) {
         $content = (string) $content;
-        $looks_html = $content !== strip_tags($content);
         $el = $dom->createElementNS(self::NS, 'mattext');
-        $el->setAttribute('texttype', $looks_html ? 'text/html' : 'text/plain');
+        $el->setAttribute('texttype', self::looksLikeHtml($content) ? 'text/html' : 'text/plain');
         // libxml splits ]]> across adjacent CDATA nodes; do not pre-escape it.
         $el->appendChild($dom->createCDATASection($content));
         return $el;
+    }
+
+    /**
+     * True when strip_tags would miss HTML: tags, or entities with no tags.
+     */
+    private static function looksLikeHtml($content) {
+        if ( $content !== strip_tags($content) ) {
+            return true;
+        }
+        return $content !== html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 }
