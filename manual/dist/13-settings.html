@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 13: Theme, images, badges, tools, and catalogs – Teaching with Tsugi</title>
+  <link rel="stylesheet" href="book.css" />
+  <script>
+  function onChapterSelect(sel) {
+    if (sel && sel.value) window.location = sel.value;
+  }
+  </script>
+</head>
+<body>
+<main class="book-page">
+<p class="book-home"><a href="index.html">Teaching with Tsugi</a></p>
+<div class="chapter-jump">
+<select id="chapters" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html" selected>Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+<h1 data-number="13" id="theme-images-badges-tools-and-catalogs"><span
+class="header-section-number">13</span> Theme, images, badges, tools,
+and catalogs</h1>
+<p>This chapter covers the Settings tabs that dress the course and
+connect it to the outside world.</p>
+<h2 data-number="13.1" id="theme"><span
+class="header-section-number">13.1</span> Theme</h2>
+<p>Settings &gt; Theme offers palettes such as Tsugi Blue, Django Green,
+Postgres Blue, Navy, Electric, Light Grey, and two high-contrast
+palettes. Site default keeps the site colors.</p>
+<p>A person can still choose a high-contrast override on their own
+profile. The course theme is the default dress.</p>
+<h2 data-number="13.2" id="images"><span
+class="header-section-number">13.2</span> Images</h2>
+<p>Settings &gt; Images takes a PNG or JPEG. The browser crops it to the
+required shape and converts it to JPEG. The server checks the same
+limits.</p>
+<ul>
+<li>The <strong>16×9 course image</strong> is used on the all-courses
+list and can appear as the Home hero.</li>
+<li>The <strong>square icon</strong> appears on the course card and on
+the Home button when one is set.</li>
+</ul>
+<p>Upload both if you can. A title placeholder works, and a real picture
+is easier to find in a list of courses.</p>
+<h2 data-number="13.3" id="configuration"><span
+class="header-section-number">13.3</span> Configuration</h2>
+<p>Settings &gt; Configuration holds the course title and <strong>Allow
+anonymous viewing of lessons</strong>.</p>
+<p>Anonymous viewing lets anyone open the lessons, including people who
+are not logged in and people who are not in the class. The catalog can
+then offer a preview. Course files show Login Required, and a file URL
+still requires a login. Published pages are included. Unpublished pages
+stay closed. Discussions and external tools show Login Required. Quizzes
+stay closed.</p>
+<p>Use anonymous viewing for an open course or a catalog preview. Leave
+it off for a closed class.</p>
+<h2 data-number="13.4" id="badges"><span
+class="header-section-number">13.4</span> Badges</h2>
+<p>A badge is a picture a student earns from assignment scores.</p>
+<ol type="1">
+<li>Upload a PNG into Files &gt; Public. Name it with letters, numbers,
+and underscores.</li>
+<li>Open Settings &gt; Badges.</li>
+<li>Add a badge, pick the picture, set the completion percent, and
+choose the assignments that count.</li>
+</ol>
+<p>A completion badge can offer Add to LinkedIn when the site is
+configured for that. Students open Badges from the menu once you place
+it.</p>
+<h2 data-number="13.5" id="catalogs"><span
+class="header-section-number">13.5</span> Catalogs</h2>
+<p>Settings &gt; Catalogs holds named JSON catalogs this course can
+search from a lesson. A catalog is a source of URLs, published as JSON
+Feed 1.1.</p>
+<p>When you add a web link, <strong>Search catalog</strong> lists those
+catalogs. Choosing a row writes that item’s address onto the lesson and
+fills an empty title.</p>
+<p>A Tsugi Video collection is one of those URLs. The address looks like
+<code>/watch/{collection}/catalog.json</code>. Taking the catalog off
+the course does not change links already saved.</p>
+<h2 data-number="13.6" id="external-tools"><span
+class="header-section-number">13.6</span> External tools</h2>
+<p>Settings &gt; External Tools is where LTI tools join the course.</p>
+<ul>
+<li><strong>+ Add LTI 1.1 Tool</strong> asks for a launch URL and a
+secret, plus name and email privacy.</li>
+<li><strong>+ Add LTI 1.3 Tool</strong> is the manual form for a 1.3
+tool.</li>
+<li><strong>LTI Dynamic Registration URL</strong> starts registration
+from the tool’s register address. The tool is created when registration
+finishes.</li>
+</ul>
+<p>After a tool is installed, open its test launch before you place it
+in a lesson. Name and email go out only when those privacy boxes are
+checked.</p>
+<p>Same-server dynamic registration uses a one-time unlock code from the
+tenant. That path is for a tool hosted on this Tsugi.</p>
+<h2 data-number="13.7" id="external-links"><span
+class="header-section-number">13.7</span> External links</h2>
+<p>Settings &gt; External Links lists placements: lesson links, pages,
+and the rest. Use it when a tool is installed and you want to see where
+the course already points.</p>
+<h2 data-number="13.8" id="google-classroom"><span
+class="header-section-number">13.8</span> Google Classroom</h2>
+<p>When the site is configured, Settings can connect to Google
+Classroom. A Classroom icon on a lesson tool installs it as a Classroom
+assignment. A score in Tsugi can be patched onto the Classroom
+submission. This is a separate connection from Google login.</p>
+<div class="chapter-jump">
+<select id="chapters_footer" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html" selected>Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+</main>
+</body>
+</html>

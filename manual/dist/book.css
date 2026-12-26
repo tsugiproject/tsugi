@@ -1,0 +1,252 @@
+/* Screen and print styles for the Tsugi instructor manual. */
+
+:root {
+  --ink: #1a1a1a;
+  --muted: #5a5a5a;
+  --rule: #d8d8d8;
+  --link: #0b57d0;
+  --paper: #fff;
+  --code-bg: #f4f4f4;
+  --note-bg: #f7f4ea;
+  --note-border: #c4b48a;
+}
+
+html {
+  font-size: 18px;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  line-height: 1.55;
+}
+
+a {
+  color: var(--link);
+}
+
+header#title-block-header {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+header#title-block-header h1.title {
+  font-size: 2.4rem;
+  line-height: 1.15;
+  margin: 0 0 0.4rem;
+}
+
+p.subtitle {
+  font-size: 1.15rem;
+  color: var(--muted);
+  margin: 0 0 1rem;
+}
+
+p.author,
+p.date {
+  margin: 0.15rem 0;
+  color: var(--muted);
+}
+
+nav#TOC {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 0.5rem;
+}
+
+nav#TOC > ul {
+  padding-left: 1.2rem;
+}
+
+nav#TOC a {
+  text-decoration: none;
+}
+
+nav#TOC a:hover {
+  text-decoration: underline;
+}
+
+body > *:not(header):not(nav):not(script):not(style),
+main.book-page {
+  max-width: 42rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+main.book-page {
+  padding-top: 1.25rem;
+  padding-bottom: 3rem;
+}
+
+.book-home {
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+}
+
+.book-home a {
+  text-decoration: none;
+  color: var(--muted);
+}
+
+.chapter-jump {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0.4rem 0 1rem;
+}
+
+.chapter-jump select {
+  max-width: 100%;
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 0.25rem 0.4rem;
+}
+
+main.book-page header#title-block-header,
+main.book-page nav#TOC {
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+main.book-page h1:first-of-type {
+  margin-top: 0.6rem;
+}
+
+h1 {
+  font-size: 1.85rem;
+  line-height: 1.2;
+  margin: 2.6rem 0 0.8rem;
+  padding-top: 0.4rem;
+}
+
+h2 {
+  font-size: 1.3rem;
+  margin: 2rem 0 0.55rem;
+}
+
+h3 {
+  font-size: 1.08rem;
+  margin: 1.4rem 0 0.4rem;
+}
+
+p, li {
+  font-size: 1.02rem;
+}
+
+ul, ol {
+  padding-left: 1.3rem;
+}
+
+li {
+  margin: 0.25rem 0;
+}
+
+blockquote {
+  margin: 1.2rem 0;
+  padding: 0.7rem 1rem;
+  background: var(--note-bg);
+  border-left: 4px solid var(--note-border);
+}
+
+blockquote p {
+  margin: 0.3rem 0;
+}
+
+code, pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+}
+
+code {
+  background: var(--code-bg);
+  padding: 0.08em 0.28em;
+}
+
+pre {
+  background: var(--code-bg);
+  padding: 0.9rem 1rem;
+  overflow: auto;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.8rem 0 1.2rem;
+  font-size: 0.95rem;
+}
+
+th, td {
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--rule);
+  padding: 0.4rem 0.55rem 0.4rem 0;
+}
+
+th {
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 2rem 0;
+}
+
+@media print {
+  html {
+    font-size: 11pt;
+  }
+
+  body {
+    color: #000;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .book-home,
+  .chapter-jump {
+    display: none;
+  }
+
+  header#title-block-header,
+  nav#TOC,
+  body > *:not(header):not(nav):not(script):not(style),
+  main.book-page {
+    max-width: none;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  h1 {
+    page-break-before: always;
+  }
+
+  header#title-block-header h1.title,
+  nav#TOC + h1,
+  body > h1:first-of-type {
+    page-break-before: avoid;
+  }
+
+  h2, h3 {
+    page-break-after: avoid;
+  }
+
+  pre, table, blockquote {
+    page-break-inside: avoid;
+  }
+}

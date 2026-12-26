@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 8: Files – Teaching with Tsugi</title>
+  <link rel="stylesheet" href="book.css" />
+  <script>
+  function onChapterSelect(sel) {
+    if (sel && sel.value) window.location = sel.value;
+  }
+  </script>
+</head>
+<body>
+<main class="book-page">
+<p class="book-home"><a href="index.html">Teaching with Tsugi</a></p>
+<div class="chapter-jump">
+<select id="chapters" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html" selected>Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+<h1 data-number="8" id="files"><span
+class="header-section-number">8</span> Files</h1>
+<p>Files holds the documents, images, and downloads for the course.
+Folders keep the pile usable.</p>
+<h2 data-number="8.1" id="folders-that-matter"><span
+class="header-section-number">8.1</span> Folders that matter</h2>
+<p>Three folder names have special access rules.</p>
+<table>
+<colgroup>
+<col style="width: 32%" />
+<col style="width: 68%" />
+</colgroup>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Who can open it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Student</td>
+<td>Students browsing Files see this folder</td>
+</tr>
+<tr>
+<td>Public</td>
+<td>Not listed for students. Anyone with the link can open the file,
+even without login</td>
+</tr>
+<tr>
+<td>Private</td>
+<td>Instructors only. A direct link is refused for everyone else</td>
+</tr>
+</tbody>
+</table>
+<p>The course root and other folders are for instructors while you
+organize. Students who open Files land in Student.</p>
+<p>A common pattern: stage a file in Private, then move or copy it into
+Student when the week starts.</p>
+<h2 data-number="8.2" id="upload-replace-delete"><span
+class="header-section-number">8.2</span> Upload, replace, delete</h2>
+<p>Upload into the folder you have open. You can replace a file and keep
+the same place in the course. Delete a file, then delete an empty folder
+when you no longer need it.</p>
+<p>An HTML file asks you to type <code>I am sure</code> before Tsugi
+serves it. That pause is there because HTML can run in the browser.</p>
+<h2 data-number="8.3" id="place-a-file"><span
+class="header-section-number">8.3</span> Place a file</h2>
+<p>A file can appear as:</p>
+<ul>
+<li>A Lessons item of type File</li>
+<li>A Home block</li>
+<li>A download students find in the Student folder</li>
+<li>A badge picture, if it is a PNG in Public</li>
+</ul>
+<p>The lesson stores the file identity, so replacing the bytes can
+update what students download. After a replace, open the lesson item
+once and confirm the title and the file are still the ones you want.</p>
+<h2 data-number="8.4" id="badge-pictures"><span
+class="header-section-number">8.4</span> Badge pictures</h2>
+<p>Badge pictures live in Files &gt; Public. The file name, without
+<code>.png</code>, is the badge code. Use letters, numbers, and
+underscores, like <code>hello_world.png</code>. Chapter 13 covers the
+badge itself.</p>
+<h2 data-number="8.5" id="what-students-see-1"><span
+class="header-section-number">8.5</span> What students see</h2>
+<p>A student who opens Files sees the Student folder. Public files stay
+unlisted. Private files stay closed. A lesson or a Home block can still
+point at a file you placed on purpose.</p>
+<p>If anonymous lesson viewing is on, a file URL still requires a login.
+The outline can be public. The downloads stay with the class.</p>
+<div class="chapter-jump">
+<select id="chapters_footer" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html" selected>Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+</main>
+</body>
+</html>

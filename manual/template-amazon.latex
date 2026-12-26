@@ -1,0 +1,61 @@
+\documentclass[$if(fontsize)$$fontsize$,$endif$]{$documentclass$}
+\usepackage[size=journal,gutter=0.75in,trim,bleed]{createspace}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amssymb,amsmath}
+\usepackage{textcomp}
+\usepackage{array,calc}
+\usepackage{longtable,booktabs}
+\usepackage{fancyvrb}
+\usepackage{graphicx}
+\usepackage[unicode=true]{hyperref}
+\hypersetup{breaklinks=true,
+            bookmarks=true,
+            pdfauthor={$author-meta$},
+            pdftitle={$title-meta$},
+            colorlinks=true,
+            linkcolor=blue,
+            urlcolor=blue,
+            citecolor=blue,
+            pdfborder={0 0 0}}
+\urlstyle{same}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 2pt minus 1pt}
+\setlength{\emergencystretch}{3em}
+\setcounter{secnumdepth}{5}
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+\title{$title$$if(subtitle)$\\\vspace{0.5em}{\large $subtitle$}$endif$}
+\author{$for(author)$$author$$sep$ \and $endfor$}
+\date{$date$}
+
+\makeatletter
+\renewcommand*\l@section{\@dottedtocline{1}{1em}{3em}}
+\makeatother
+
+\begin{document}
+\frontmatter
+\maketitle
+
+\chapter*{Copyright}
+$if(rights)$$rights$$else$Copyright \copyright{} Tsugi Project$endif$
+
+This print interior follows the same CreateSpace journal trim used by
+\emph{Python for Everybody}: 6.69 by 9.61 inches, with bleed and crop marks.
+
+\input{preface.tex}
+
+$if(toc)$
+{
+\hypersetup{linkcolor=blue}
+\setcounter{tocdepth}{$toc-depth$}
+\tableofcontents
+}
+$endif$
+
+\mainmatter
+$body$
+
+\end{document}

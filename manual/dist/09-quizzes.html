@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 9: Quizzes – Teaching with Tsugi</title>
+  <link rel="stylesheet" href="book.css" />
+  <script>
+  function onChapterSelect(sel) {
+    if (sel && sel.value) window.location = sel.value;
+  }
+  </script>
+</head>
+<body>
+<main class="book-page">
+<p class="book-home"><a href="index.html">Teaching with Tsugi</a></p>
+<div class="chapter-jump">
+<select id="chapters" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html" selected>Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+<h1 data-number="9" id="quizzes"><span
+class="header-section-number">9</span> Quizzes</h1>
+<p>Tsugi has a native quiz editor called Quiz1. The store entry named
+Quizzes is Gift, a separate LTI tool. This chapter is about the native
+quizzes that belong to the course.</p>
+<h2 data-number="9.1" id="create-a-quiz"><span
+class="header-section-number">9.1</span> Create a quiz</h2>
+<p>Open <strong>Quizzes</strong>. Create a quiz, or use <strong>Create
+sample quiz (all question types)</strong> if you want a tour of the
+editor.</p>
+<p>A quiz has a title and a list of questions. Each question has points.
+Students take the quiz from Quizzes or from a Lessons item.</p>
+<h2 data-number="9.2" id="question-types"><span
+class="header-section-number">9.2</span> Question types</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>What the student does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Multiple choice (one answer)</td>
+<td>Pick one choice</td>
+</tr>
+<tr>
+<td>Multiple choice (several answers)</td>
+<td>Pick every choice that applies</td>
+</tr>
+<tr>
+<td>True / False</td>
+<td>Pick True or False</td>
+</tr>
+<tr>
+<td>Essay</td>
+<td>Write a response for you to grade</td>
+</tr>
+<tr>
+<td>Fill in the blank</td>
+<td>Type an accepted answer. Matching ignores case</td>
+</tr>
+<tr>
+<td>Pattern match</td>
+<td>Type text that contains one of the patterns</td>
+</tr>
+</tbody>
+</table>
+<p>Computer-scored questions are graded on submit. An essay stays
+pending until you grade it.</p>
+<h2 data-number="9.3" id="publish"><span
+class="header-section-number">9.3</span> Publish</h2>
+<p>A quiz starts unpublished. Students cannot take it until you publish
+it. The quiz list shows the publish control. After you publish, place
+the quiz in Lessons so it sits on the week it belongs to.</p>
+<p>Save the lesson before you change publish on a new quiz item.</p>
+<h2 data-number="9.4" id="take-view-print"><span
+class="header-section-number">9.4</span> Take, view, print</h2>
+<p>Instructors can open the take page, view the quiz, and print it. The
+take page also offers <strong>Edit quiz</strong>.</p>
+<p>A submitted sample quiz with an essay can show a computer score that
+is still pending manual grading. The grade book shows the percent once a
+score exists.</p>
+<h2 data-number="9.5" id="import-and-export-questions"><span
+class="header-section-number">9.5</span> Import and export
+questions</h2>
+<p>From a quiz you can import GIFT or QTI, and export either format.
+Import <strong>adds</strong> questions to that quiz. Bad or unsupported
+items are skipped with a warning. The rest still import.</p>
+<p>GIFT has no pattern-match type. Those items export as short answer
+and import as fill in the blank. Numerical and matching GIFT items are
+skipped.</p>
+<p>A zip of quiz files is accepted when it contains QTI. That zip is not
+a course cartridge. Course cartridges belong on Settings &gt;
+Import.</p>
+<h2 data-number="9.6" id="place-the-quiz"><span
+class="header-section-number">9.6</span> Place the quiz</h2>
+<p>Add a Lessons item of type Quiz and pick the quiz from the course
+list. After it is published, you can set a due date. That date shows on
+Home, the calendar, Content, Outline, and Student View.</p>
+<p>A quiz that is not in Lessons can still be opened from Quizzes. The
+Assignments list and Common Cartridge export care about quizzes that
+appear in the outline.</p>
+<h2 data-number="9.7" id="gift-if-you-need-it"><span
+class="header-section-number">9.7</span> Gift, if you need it</h2>
+<p>If the course already uses the Gift LTI tool, install it as an
+external tool and place it as an LTI link. Gift and Quiz1 can both live
+on a site. They do not share a question bank.</p>
+<div class="chapter-jump">
+<select id="chapters_footer" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html" selected>Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+</main>
+</body>
+</html>

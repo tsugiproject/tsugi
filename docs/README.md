@@ -6,6 +6,7 @@ their code (for example `tool/`, `admin/`).
 | Guide | Topic |
 |-------|--------|
 | [feature-list.md](feature-list.md) | Demo checklist: Plus, lessons, catalog, store, admin, and the rest |
+| [../manual/README.md](../manual/README.md) | Instructor manual for courses you author: Markdown source, HTML, PDF, EPUB, and Amazon print interior |
 | [composer.md](composer.md) | Composer updates, committed `vendor/`, pre-commit checks |
 | [mcp.md](mcp.md) | MCP server at `/mcp`: public `ping`, user bearer token, `whoami`, shared `courses`, student `pages`, `files`, `outline`, and `due_dates` |
 | [mailpit.md](mailpit.md) | Catch local dev mail with Mailpit on macOS and Linux |

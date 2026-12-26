@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 5: Navigation – Teaching with Tsugi</title>
+  <link rel="stylesheet" href="book.css" />
+  <script>
+  function onChapterSelect(sel) {
+    if (sel && sel.value) window.location = sel.value;
+  }
+  </script>
+</head>
+<body>
+<main class="book-page">
+<p class="book-home"><a href="index.html">Teaching with Tsugi</a></p>
+<div class="chapter-jump">
+<select id="chapters" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html" selected>Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+<h1 data-number="5" id="navigation"><span
+class="header-section-number">5</span> Navigation</h1>
+<p>Settings &gt; Navigation is where you decide what the course menu
+contains.</p>
+<p>Home is always in the upper left. You can rename the Home label. The
+avatar menu is always on the right. Student View stays in the avatar
+menu before Settings, and Settings stays before Logout. Both are
+instructors only.</p>
+<h2 data-number="5.1" id="place-a-tool"><span
+class="header-section-number">5.1</span> Place a tool</h2>
+<p>Each row is a tool or a widget. Check <strong>Upper left</strong>,
+<strong>Upper right</strong>, or <strong>Avatar dropdown</strong>.
+Widgets can sit only in the top left or top right.</p>
+<p><strong>Instructor only</strong> hides that item from students.
+Roster is always instructor only.</p>
+<p>Drag a row, or use Reorder, to change the order. Save when you are
+done. A course can have at most 24 extra navigation links.</p>
+<p>Useful placements for a first course:</p>
+<ul>
+<li>Assignments, Announcements, Discussions, and Grades on the left,
+once those tools have something to show</li>
+<li>Calendar on the left or as a widget</li>
+<li>Roster in the avatar menu</li>
+<li>Analytics and Map only if you will use them</li>
+</ul>
+<h2 data-number="5.2" id="lessons-views"><span
+class="header-section-number">5.2</span> Lessons views</h2>
+<p>Lessons stays under Home. Students see one link: the default view, or
+an available view they pick on Home.</p>
+<p>Card View, Content, and Outline each have:</p>
+<ul>
+<li><strong>Default</strong> — the view the Lessons link opens. Only one
+view can be the default. If none is marked, Card View is the
+default.</li>
+<li><strong>Available</strong> — a view students may pick on Home</li>
+<li><strong>Instructor test</strong> — a test link in your avatar menu.
+Students do not see test links.</li>
+</ul>
+<p><strong>Show content progress checkboxes</strong> puts a box on
+readings, media, quizzes, and tools. Mark this done is remembered across
+Card View, Content, and Outline. A student can still hide the boxes on
+Home.</p>
+<h2 data-number="5.3" id="add-a-nav-link"><span
+class="header-section-number">5.3</span> Add a nav link</h2>
+<p><strong>Add nav link</strong> opens an item editor. You can point at
+a module, a web link, a discussion, an LTI tool, a quiz, a page, or a
+file.</p>
+<p>A quiz, an LTI tool, or a discussion has to already be in the lesson.
+The lists offer what a student can open. A web link or an LTI tool can
+open in a new window or in a modal. A new link starts in the avatar
+menu. Move it to the left or the right, or reorder it with the other
+links.</p>
+<h2 data-number="5.4" id="leave-and-exit"><span
+class="header-section-number">5.4</span> Leave and exit</h2>
+<p><strong>Leave course</strong> closes the window. The browser allows
+that when the window was opened for the course. Plus courses use Leave
+course in place of Logout.</p>
+<p><strong>Exit course</strong> returns to the site home. It appears
+when the site has a home to return to.</p>
+<p><strong>Logout</strong> is only shown when the user is logged in.
+Keep Logout on unless the course has another way out.</p>
+<div class="chapter-jump">
+<select id="chapters_footer" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html" selected>Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+</main>
+</body>
+</html>

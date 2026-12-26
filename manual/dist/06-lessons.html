@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 6: Lessons – Teaching with Tsugi</title>
+  <link rel="stylesheet" href="book.css" />
+  <script>
+  function onChapterSelect(sel) {
+    if (sel && sel.value) window.location = sel.value;
+  }
+  </script>
+</head>
+<body>
+<main class="book-page">
+<p class="book-home"><a href="index.html">Teaching with Tsugi</a></p>
+<div class="chapter-jump">
+<select id="chapters" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html" selected>Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+<h1 data-number="6" id="lessons"><span
+class="header-section-number">6</span> Lessons</h1>
+<p>Lessons is the course outline. Students walk it. You author it.</p>
+<h2 data-number="6.1" id="open-author"><span
+class="header-section-number">6.1</span> Open Author</h2>
+<p>On Lessons, Content, or Outline, instructors see
+<strong>Author</strong>. That button appears on a course you can edit. A
+file-based site course does not offer Author.</p>
+<p>The author screen lists modules. <strong>Expand all</strong> and
+<strong>Collapse all</strong> fold the list. <strong>Save
+Changes</strong> writes a new version of the outline.
+<strong>Discard</strong> throws away unsaved edits.</p>
+<p>You can also export the stored outline, export Lessons JSON v2, or
+import a <code>lessons.json</code> file from this screen.</p>
+<h2 data-number="6.2" id="modules"><span
+class="header-section-number">6.2</span> Modules</h2>
+<p><strong>Add module</strong> creates a new module. Give it a title
+students will recognize: “Week 1: Getting started” is kinder than
+“Module 1”.</p>
+<p>Inside a module you add items. A heading groups the items under it.
+Reorder modules and items by dragging.</p>
+<p>Nothing is stored until you save. If you leave the page with unsaved
+work, those edits are still only in the browser.</p>
+<h2 data-number="6.3" id="item-types"><span
+class="header-section-number">6.3</span> Item types</h2>
+<p>When you add an item, choose a type:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Heading</td>
+<td>A label inside the module</td>
+</tr>
+<tr>
+<td>Web link</td>
+<td>A URL: reading, video, slides, assignment, or solution</td>
+</tr>
+<tr>
+<td>Page</td>
+<td>A page that already lives in this course</td>
+</tr>
+<tr>
+<td>File</td>
+<td>A file that already lives in this course</td>
+</tr>
+<tr>
+<td>Discussion</td>
+<td>A topic in the course discussion tool</td>
+</tr>
+<tr>
+<td>Quiz</td>
+<td>A native quiz you already created</td>
+</tr>
+<tr>
+<td>LTI link</td>
+<td>An external tool already installed on the course</td>
+</tr>
+</tbody>
+</table>
+<p>Create the page, file, quiz, or tool first. The lesson picker can
+only point at things the course already has.</p>
+<h3 data-number="6.3.1" id="web-links"><span
+class="header-section-number">6.3.1</span> Web links</h3>
+<p>A web link has a subtype: Reference, Video, Slides, Assignment, or
+Solution. The subtype chooses the icon and, for an assignment, puts the
+item on the Assignments list.</p>
+<p>A video can carry a YouTube id or a Kaltura id. You can also paste an
+ordinary embed address.</p>
+<p>If the course has catalogs, <strong>Search catalog</strong> can fill
+the address from a published list. The lesson stores the chosen item’s
+address. Chapter 13 covers catalogs. A Tsugi Video collection is one of
+those catalogs.</p>
+<h3 data-number="6.3.2" id="how-a-link-opens"><span
+class="header-section-number">6.3.2</span> How a link opens</h3>
+<p>A web link can open in a new page, the same page, a modal, or
+embedded inline. Embedded inline keeps the lesson navigation around the
+frame. A modal is a dialog.</p>
+<p>An LTI link can open in a modal, a new window, or embedded
+inline.</p>
+<h3 data-number="6.3.3" id="due-dates"><span
+class="header-section-number">6.3.3</span> Due dates</h3>
+<p>Graded items can carry a due date. The time is 11:59 PM on that day.
+Until the item is published, the date is stored on the lesson. After it
+is published, changing the date here also updates the link.</p>
+<p>Save the lesson before you change publish or a due date on a new
+item.</p>
+<h2 data-number="6.4" id="what-students-see"><span
+class="header-section-number">6.4</span> What students see</h2>
+<p>On the outline and on Content, an item can show Late, Up next, or
+Completed.</p>
+<ul>
+<li>Late means the due date has passed and this student has no
+score.</li>
+<li>A score keeps the date and is not Late.</li>
+<li>A score above 80% is Completed.</li>
+</ul>
+<p>Anonymous lessons, if you turn them on, let anyone read the outline.
+Files, discussions, and tools ask for login. Quizzes stay closed.
+Chapter 13 covers that switch.</p>
+<h2 data-number="6.5" id="a-first-module"><span
+class="header-section-number">6.5</span> A first module</h2>
+<p>A first module that works:</p>
+<ol type="1">
+<li>A heading, “Start here”</li>
+<li>A welcome page</li>
+<li>A short video or reading</li>
+<li>A discussion, “Introduce yourself”</li>
+<li>A quiz, after you have published it</li>
+</ol>
+<p>Save, then open Card View and click every item. If a picker said the
+page or quiz was missing, fix it before students arrive.</p>
+<div class="chapter-jump">
+<select id="chapters_footer" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html" selected>Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+</main>
+</body>
+</html>

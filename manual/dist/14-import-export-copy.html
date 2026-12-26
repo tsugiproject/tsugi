@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 14: Import, export, copy, and delete – Teaching with Tsugi</title>
+  <link rel="stylesheet" href="book.css" />
+  <script>
+  function onChapterSelect(sel) {
+    if (sel && sel.value) window.location = sel.value;
+  }
+  </script>
+</head>
+<body>
+<main class="book-page">
+<p class="book-home"><a href="index.html">Teaching with Tsugi</a></p>
+<div class="chapter-jump">
+<select id="chapters" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html" selected>Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+<h1 data-number="14" id="import-export-copy-and-delete"><span
+class="header-section-number">14</span> Import, export, copy, and
+delete</h1>
+<p>These four tabs move a course, or retire it.</p>
+<h2 data-number="14.1" id="import-a-common-cartridge"><span
+class="header-section-number">14.1</span> Import a Common Cartridge</h2>
+<p>Settings &gt; Import accepts an IMS Common Cartridge,
+<code>.imscc</code> or <code>.zip</code>. The upload can bring files,
+pages, quizzes, web links, LTI links, discussions, and the outline.</p>
+<ol type="1">
+<li>Upload the cartridge.</li>
+<li>Tsugi holds the file for up to one hour.</li>
+<li>Choose <strong>Add this import to the course’s content</strong>, or
+<strong>Delete this course’s content before importing</strong>.</li>
+<li>Import all modules, or select the modules you want.</li>
+<li>Confirm if you chose to empty the course first.</li>
+</ol>
+<p>Delete-before-import is the dangerous option. The confirmation asks
+you to type the site domain, the course title, and the member count.</p>
+<p>A cartridge exported from localhost may carry localhost URLs. Those
+addresses will not open from a cloud LMS.</p>
+<h2 data-number="14.2" id="export-a-common-cartridge"><span
+class="header-section-number">14.2</span> Export a Common Cartridge</h2>
+<p>Settings &gt; Export downloads a cartridge. Choose the LMS that will
+use it:</p>
+<ul>
+<li>Generic (CC 1.2)</li>
+<li>Canvas (CC 1.2)</li>
+<li>Sakai (CC 1.2)</li>
+<li>Tsugi (CC 1.2)</li>
+<li>Generic (CC 1.1)</li>
+<li>Moodle (CC 1.1)</li>
+</ul>
+<p>Generic (CC 1.2) is a standards-only cartridge. Generic (CC 1.1) and
+Moodle are that same Generic content as Common Cartridge 1.1. Tsugi and
+Canvas share Canvas’s cartridge format. When the destination LMS is not
+on the list, use a Generic format.</p>
+<p>You can download all modules, or any combination. Native quizzes that
+appear in Lessons are packaged as QTI. Quizzes that are not in the
+outline stay out of the cartridge.</p>
+<p>Canvas does not implement pattern match. A Canvas export writes those
+questions as fill in the blank.</p>
+<h2 data-number="14.3" id="lessons-json"><span
+class="header-section-number">14.3</span> Lessons JSON</h2>
+<p>The Lessons author screen can export the stored outline, export
+Lessons JSON v2, or import a <code>lessons.json</code> file. That path
+is for the outline document. It is separate from Common Cartridge.</p>
+<p>A file-based site course can export Lessons JSON v2 for reading. It
+still does not become authorable in the browser.</p>
+<h2 data-number="14.4" id="course-copy"><span
+class="header-section-number">14.4</span> Course copy</h2>
+<p>Settings &gt; Course Copy copies content into this course from the
+site course, or from another course you own.</p>
+<ol type="1">
+<li>Choose the source course.</li>
+<li>Pick the modules.</li>
+<li>Add them, or delete this course’s content first.</li>
+</ol>
+<p>Copy uses the same module picker as import. Treat delete-before-copy
+with the same care.</p>
+<h2 data-number="14.5" id="delete-the-course"><span
+class="header-section-number">14.5</span> Delete the course</h2>
+<p>Settings &gt; Delete hides the course from course lists, the catalog,
+and new launches. You are sent back to the app home. An administrator
+can permanently remove it later.</p>
+<p>Delete does not immediately erase pages, files, quizzes, resource
+links, grade-book results, membership, lessons, images, or published
+badges. Those stay until an administrator clears deleted courses.</p>
+<p>The site home course cannot be deleted.</p>
+<p>To delete, type the site domain, the course title, and the member
+count. Delete stays disabled until all three match exactly.</p>
+<h2 data-number="14.6" id="a-safe-order"><span
+class="header-section-number">14.6</span> A safe order</h2>
+<p>If you are rebuilding a course from a cartridge:</p>
+<ol type="1">
+<li>Export the current course, if anything in it matters.</li>
+<li>Import into a fresh course when you can.</li>
+<li>Use delete-before-import only when this course is the one you mean
+to empty.</li>
+</ol>
+<div class="chapter-jump">
+<select id="chapters_footer" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html" selected>Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+</main>
+</body>
+</html>

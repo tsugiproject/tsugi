@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-US" xml:lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="author" content="Tsugi Project" />
+  <meta name="keywords" content="Tsugi, instructor, course, lessons, LMS" />
+  <meta name="description" content="How to create, author, and run a Tsugi course: lessons, pages, files, quizzes, grades, and Tsugi Plus." />
+  <title>Teaching with Tsugi</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <link rel="stylesheet" href="book.css" />
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Teaching with Tsugi</h1>
+<p class="subtitle">An instructor manual for courses you author in
+Tsugi</p>
+<p class="author">Tsugi Project</p>
+<p class="date">December 2026</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#preface" id="toc-preface">Preface</a>
+<ul>
+<li><a href="#how-to-use-this-book" id="toc-how-to-use-this-book">How to
+use this book</a></li>
+<li><a href="#what-this-edition-covers"
+id="toc-what-this-edition-covers">What this edition covers</a></li>
+</ul></li>
+<li><a href="#two-kinds-of-courses" id="toc-two-kinds-of-courses"><span
+class="toc-section-number">1</span> Two kinds of courses</a>
+<ul>
+<li><a href="#a-course-you-author" id="toc-a-course-you-author"><span
+class="toc-section-number">1.1</span> A course you author</a></li>
+<li><a href="#a-file-based-site-course"
+id="toc-a-file-based-site-course"><span
+class="toc-section-number">1.2</span> A file-based site course</a></li>
+<li><a href="#tsugi-plus" id="toc-tsugi-plus"><span
+class="toc-section-number">1.3</span> Tsugi Plus</a></li>
+<li><a href="#what-stays-with-the-course"
+id="toc-what-stays-with-the-course"><span
+class="toc-section-number">1.4</span> What stays with the
+course</a></li>
+</ul></li>
+<li><a href="#getting-started" id="toc-getting-started"><span
+class="toc-section-number">2</span> Getting started</a>
+<ul>
+<li><a href="#sign-in" id="toc-sign-in"><span
+class="toc-section-number">2.1</span> Sign in</a></li>
+<li><a href="#permission-to-create-a-course"
+id="toc-permission-to-create-a-course"><span
+class="toc-section-number">2.2</span> Permission to create a
+course</a></li>
+<li><a href="#create-the-course" id="toc-create-the-course"><span
+class="toc-section-number">2.3</span> Create the course</a></li>
+<li><a href="#open-a-course-later" id="toc-open-a-course-later"><span
+class="toc-section-number">2.4</span> Open a course later</a></li>
+<li><a href="#first-look" id="toc-first-look"><span
+class="toc-section-number">2.5</span> First look</a></li>
+</ul></li>
+<li><a href="#around-the-course" id="toc-around-the-course"><span
+class="toc-section-number">3</span> Around the course</a>
+<ul>
+<li><a href="#the-top-of-every-page"
+id="toc-the-top-of-every-page"><span
+class="toc-section-number">3.1</span> The top of every page</a></li>
+<li><a href="#the-starter-menu" id="toc-the-starter-menu"><span
+class="toc-section-number">3.2</span> The starter menu</a></li>
+<li><a href="#settings" id="toc-settings"><span
+class="toc-section-number">3.3</span> Settings</a></li>
+<li><a href="#lessons-has-three-faces"
+id="toc-lessons-has-three-faces"><span
+class="toc-section-number">3.4</span> Lessons has three faces</a></li>
+<li><a href="#where-work-happens" id="toc-where-work-happens"><span
+class="toc-section-number">3.5</span> Where work happens</a></li>
+</ul></li>
+<li><a href="#course-home" id="toc-course-home"><span
+class="toc-section-number">4</span> Course home</a>
+<ul>
+<li><a href="#configure-home" id="toc-configure-home"><span
+class="toc-section-number">4.1</span> Configure home</a></li>
+<li><a href="#what-students-can-change"
+id="toc-what-students-can-change"><span
+class="toc-section-number">4.2</span> What students can change</a></li>
+<li><a href="#a-home-that-teaches" id="toc-a-home-that-teaches"><span
+class="toc-section-number">4.3</span> A Home that teaches</a></li>
+</ul></li>
+<li><a href="#navigation" id="toc-navigation"><span
+class="toc-section-number">5</span> Navigation</a>
+<ul>
+<li><a href="#place-a-tool" id="toc-place-a-tool"><span
+class="toc-section-number">5.1</span> Place a tool</a></li>
+<li><a href="#lessons-views" id="toc-lessons-views"><span
+class="toc-section-number">5.2</span> Lessons views</a></li>
+<li><a href="#add-a-nav-link" id="toc-add-a-nav-link"><span
+class="toc-section-number">5.3</span> Add a nav link</a></li>
+<li><a href="#leave-and-exit" id="toc-leave-and-exit"><span
+class="toc-section-number">5.4</span> Leave and exit</a></li>
+</ul></li>
+<li><a href="#lessons" id="toc-lessons"><span
+class="toc-section-number">6</span> Lessons</a>
+<ul>
+<li><a href="#open-author" id="toc-open-author"><span
+class="toc-section-number">6.1</span> Open Author</a></li>
+<li><a href="#modules" id="toc-modules"><span
+class="toc-section-number">6.2</span> Modules</a></li>
+<li><a href="#item-types" id="toc-item-types"><span
+class="toc-section-number">6.3</span> Item types</a></li>
+<li><a href="#what-students-see" id="toc-what-students-see"><span
+class="toc-section-number">6.4</span> What students see</a></li>
+<li><a href="#a-first-module" id="toc-a-first-module"><span
+class="toc-section-number">6.5</span> A first module</a></li>
+</ul></li>
+<li><a href="#pages" id="toc-pages"><span
+class="toc-section-number">7</span> Pages</a>
+<ul>
+<li><a href="#create-a-page" id="toc-create-a-page"><span
+class="toc-section-number">7.1</span> Create a page</a></li>
+<li><a href="#edit-history-restore" id="toc-edit-history-restore"><span
+class="toc-section-number">7.2</span> Edit, history, restore</a></li>
+<li><a href="#place-a-page" id="toc-place-a-page"><span
+class="toc-section-number">7.3</span> Place a page</a></li>
+<li><a href="#what-to-write-as-a-page"
+id="toc-what-to-write-as-a-page"><span
+class="toc-section-number">7.4</span> What to write as a page</a></li>
+</ul></li>
+<li><a href="#files" id="toc-files"><span
+class="toc-section-number">8</span> Files</a>
+<ul>
+<li><a href="#folders-that-matter" id="toc-folders-that-matter"><span
+class="toc-section-number">8.1</span> Folders that matter</a></li>
+<li><a href="#upload-replace-delete"
+id="toc-upload-replace-delete"><span
+class="toc-section-number">8.2</span> Upload, replace, delete</a></li>
+<li><a href="#place-a-file" id="toc-place-a-file"><span
+class="toc-section-number">8.3</span> Place a file</a></li>
+<li><a href="#badge-pictures" id="toc-badge-pictures"><span
+class="toc-section-number">8.4</span> Badge pictures</a></li>
+<li><a href="#what-students-see-1" id="toc-what-students-see-1"><span
+class="toc-section-number">8.5</span> What students see</a></li>
+</ul></li>
+<li><a href="#quizzes" id="toc-quizzes"><span
+class="toc-section-number">9</span> Quizzes</a>
+<ul>
+<li><a href="#create-a-quiz" id="toc-create-a-quiz"><span
+class="toc-section-number">9.1</span> Create a quiz</a></li>
+<li><a href="#question-types" id="toc-question-types"><span
+class="toc-section-number">9.2</span> Question types</a></li>
+<li><a href="#publish" id="toc-publish"><span
+class="toc-section-number">9.3</span> Publish</a></li>
+<li><a href="#take-view-print" id="toc-take-view-print"><span
+class="toc-section-number">9.4</span> Take, view, print</a></li>
+<li><a href="#import-and-export-questions"
+id="toc-import-and-export-questions"><span
+class="toc-section-number">9.5</span> Import and export
+questions</a></li>
+<li><a href="#place-the-quiz" id="toc-place-the-quiz"><span
+class="toc-section-number">9.6</span> Place the quiz</a></li>
+<li><a href="#gift-if-you-need-it" id="toc-gift-if-you-need-it"><span
+class="toc-section-number">9.7</span> Gift, if you need it</a></li>
+</ul></li>
+<li><a href="#discussions-and-announcements"
+id="toc-discussions-and-announcements"><span
+class="toc-section-number">10</span> Discussions and announcements</a>
+<ul>
+<li><a href="#discussions" id="toc-discussions"><span
+class="toc-section-number">10.1</span> Discussions</a></li>
+<li><a href="#announcements" id="toc-announcements"><span
+class="toc-section-number">10.2</span> Announcements</a></li>
+<li><a href="#a-simple-weekly-rhythm"
+id="toc-a-simple-weekly-rhythm"><span
+class="toc-section-number">10.3</span> A simple weekly rhythm</a></li>
+</ul></li>
+<li><a href="#assignments-calendar-and-grades"
+id="toc-assignments-calendar-and-grades"><span
+class="toc-section-number">11</span> Assignments, calendar, and
+grades</a>
+<ul>
+<li><a href="#assignments" id="toc-assignments"><span
+class="toc-section-number">11.1</span> Assignments</a></li>
+<li><a href="#calendar" id="toc-calendar"><span
+class="toc-section-number">11.2</span> Calendar</a></li>
+<li><a href="#manage-grade-book" id="toc-manage-grade-book"><span
+class="toc-section-number">11.3</span> Manage grade book</a></li>
+<li><a href="#the-grade-book" id="toc-the-grade-book"><span
+class="toc-section-number">11.4</span> The grade book</a></li>
+<li><a href="#what-a-score-means-on-the-outline"
+id="toc-what-a-score-means-on-the-outline"><span
+class="toc-section-number">11.5</span> What a score means on the
+outline</a></li>
+<li><a href="#release-and-plus" id="toc-release-and-plus"><span
+class="toc-section-number">11.6</span> Release and Plus</a></li>
+</ul></li>
+<li><a href="#roster-invitations-and-the-catalog"
+id="toc-roster-invitations-and-the-catalog"><span
+class="toc-section-number">12</span> Roster, invitations, and the
+catalog</a>
+<ul>
+<li><a href="#roster" id="toc-roster"><span
+class="toc-section-number">12.1</span> Roster</a></li>
+<li><a href="#invite-with-a-pin" id="toc-invite-with-a-pin"><span
+class="toc-section-number">12.2</span> Invite with a PIN</a></li>
+<li><a href="#the-public-catalog" id="toc-the-public-catalog"><span
+class="toc-section-number">12.3</span> The public catalog</a></li>
+<li><a href="#which-door-to-use" id="toc-which-door-to-use"><span
+class="toc-section-number">12.4</span> Which door to use</a></li>
+</ul></li>
+<li><a href="#theme-images-badges-tools-and-catalogs"
+id="toc-theme-images-badges-tools-and-catalogs"><span
+class="toc-section-number">13</span> Theme, images, badges, tools, and
+catalogs</a>
+<ul>
+<li><a href="#theme" id="toc-theme"><span
+class="toc-section-number">13.1</span> Theme</a></li>
+<li><a href="#images" id="toc-images"><span
+class="toc-section-number">13.2</span> Images</a></li>
+<li><a href="#configuration" id="toc-configuration"><span
+class="toc-section-number">13.3</span> Configuration</a></li>
+<li><a href="#badges" id="toc-badges"><span
+class="toc-section-number">13.4</span> Badges</a></li>
+<li><a href="#catalogs" id="toc-catalogs"><span
+class="toc-section-number">13.5</span> Catalogs</a></li>
+<li><a href="#external-tools" id="toc-external-tools"><span
+class="toc-section-number">13.6</span> External tools</a></li>
+<li><a href="#external-links" id="toc-external-links"><span
+class="toc-section-number">13.7</span> External links</a></li>
+<li><a href="#google-classroom" id="toc-google-classroom"><span
+class="toc-section-number">13.8</span> Google Classroom</a></li>
+</ul></li>
+<li><a href="#import-export-copy-and-delete"
+id="toc-import-export-copy-and-delete"><span
+class="toc-section-number">14</span> Import, export, copy, and
+delete</a>
+<ul>
+<li><a href="#import-a-common-cartridge"
+id="toc-import-a-common-cartridge"><span
+class="toc-section-number">14.1</span> Import a Common
+Cartridge</a></li>
+<li><a href="#export-a-common-cartridge"
+id="toc-export-a-common-cartridge"><span
+class="toc-section-number">14.2</span> Export a Common
+Cartridge</a></li>
+<li><a href="#lessons-json" id="toc-lessons-json"><span
+class="toc-section-number">14.3</span> Lessons JSON</a></li>
+<li><a href="#course-copy" id="toc-course-copy"><span
+class="toc-section-number">14.4</span> Course copy</a></li>
+<li><a href="#delete-the-course" id="toc-delete-the-course"><span
+class="toc-section-number">14.5</span> Delete the course</a></li>
+<li><a href="#a-safe-order" id="toc-a-safe-order"><span
+class="toc-section-number">14.6</span> A safe order</a></li>
+</ul></li>
+<li><a href="#student-view" id="toc-student-view"><span
+class="toc-section-number">15</span> Student View</a>
+<ul>
+<li><a href="#enter-as-a-test-student"
+id="toc-enter-as-a-test-student"><span
+class="toc-section-number">15.1</span> Enter as a test student</a></li>
+<li><a href="#what-you-should-see" id="toc-what-you-should-see"><span
+class="toc-section-number">15.2</span> What you should see</a></li>
+<li><a href="#reset-a-test-student" id="toc-reset-a-test-student"><span
+class="toc-section-number">15.3</span> Reset a test student</a></li>
+<li><a href="#what-student-view-is-for"
+id="toc-what-student-view-is-for"><span
+class="toc-section-number">15.4</span> What Student View is for</a></li>
+</ul></li>
+<li><a href="#tsugi-plus-1" id="toc-tsugi-plus-1"><span
+class="toc-section-number">16</span> Tsugi Plus</a>
+<ul>
+<li><a href="#how-you-arrive" id="toc-how-you-arrive"><span
+class="toc-section-number">16.1</span> How you arrive</a></li>
+<li><a href="#what-is-already-there"
+id="toc-what-is-already-there"><span
+class="toc-section-number">16.2</span> What is already there</a></li>
+<li><a href="#roster-1" id="toc-roster-1"><span
+class="toc-section-number">16.3</span> Roster</a></li>
+<li><a href="#grades" id="toc-grades"><span
+class="toc-section-number">16.4</span> Grades</a></li>
+<li><a href="#what-you-still-do-in-tsugi"
+id="toc-what-you-still-do-in-tsugi"><span
+class="toc-section-number">16.5</span> What you still do in
+Tsugi</a></li>
+</ul></li>
+<li><a href="#a-first-week-checklist"
+id="toc-a-first-week-checklist"><span
+class="toc-section-number">17</span> A first-week checklist</a>
+<ul>
+<li><a href="#before-you-invite-anyone"
+id="toc-before-you-invite-anyone"><span
+class="toc-section-number">17.1</span> Before you invite anyone</a></li>
+<li><a href="#when-students-arrive" id="toc-when-students-arrive"><span
+class="toc-section-number">17.2</span> When students arrive</a></li>
+<li><a href="#after-the-first-week" id="toc-after-the-first-week"><span
+class="toc-section-number">17.3</span> After the first week</a></li>
+<li><a href="#if-something-is-missing"
+id="toc-if-something-is-missing"><span
+class="toc-section-number">17.4</span> If something is missing</a></li>
+</ul></li>
+<li><a href="#glossary" id="toc-glossary">Glossary</a></li>
+</ul>
+</nav>
+<h1 class="unnumbered" id="preface">Preface</h1>
+<p>This book is for the person who teaches the course.</p>
+<p>You will create a course, put readings and activities in order,
+invite students, watch the grade book, and check the student view before
+the first week starts. The screens named here are the ones Tsugi shows
+an instructor today.</p>
+<p>Tsugi can also host a course whose outline lives in a file on the
+server. That older shape still runs. This manual is about the course you
+author in the browser: modules, pages, files, quizzes, discussions, and
+a menu you arrange yourself.</p>
+<p>A site administrator still owns tenants, the public catalog listing,
+and the admin console. Those jobs sit outside this book except where an
+instructor has to ask for a permission, such as the right to create a
+course.</p>
+<h2 class="unnumbered" id="how-to-use-this-book">How to use this
+book</h2>
+<p>Read the first three chapters once. After that, keep the later
+chapters as a desk reference. Chapter 17 is a first-week checklist if
+you want a short path from an empty course to a class that can
+start.</p>
+<p>Button and tab names match the product. When a label is quoted, that
+is the text on the screen.</p>
+<h2 class="unnumbered" id="what-this-edition-covers">What this edition
+covers</h2>
+<ul>
+<li>Creating a course and finding your way around it</li>
+<li>Home, navigation, and the three ways to read the outline</li>
+<li>Lessons, pages, files, quizzes, and discussions</li>
+<li>Due dates, the grade book, roster, and invitations</li>
+<li>Import, export, course copy, and Student View</li>
+<li>Tsugi Plus, when the roster and grades live in another LMS</li>
+</ul>
+<p>Screenshots can come in a later edition. Until then, the steps follow
+the live screens.</p>
+<h1 data-number="1" id="two-kinds-of-courses"><span
+class="header-section-number">1</span> Two kinds of courses</h1>
+<p>Tsugi runs two kinds of course. Knowing which one you are in saves a
+lot of confusion.</p>
+<h2 data-number="1.1" id="a-course-you-author"><span
+class="header-section-number">1.1</span> A course you author</h2>
+<p>When you create a course in Tsugi, the outline lives with that
+course. You open <strong>Author</strong> on Lessons, add modules, and
+save. Each save stores a new version of the outline. Pages, files,
+quizzes, discussions, the menu, the theme, and the badges belong to that
+same course.</p>
+<p>This is the course this manual teaches. People who work on Tsugi
+sometimes call the stored outline a <em>manifest</em>. On the instructor
+screens you will mostly see Lessons, Settings, and the course title.</p>
+<p>A new course starts almost empty: a title, an empty outline, and a
+starter menu. You build the rest.</p>
+<h2 data-number="1.2" id="a-file-based-site-course"><span
+class="header-section-number">1.2</span> A file-based site course</h2>
+<p>Some Tsugi sites also run one course whose outline is a
+<code>lessons.json</code> file on the server. Python for Everybody and
+similar sites work this way. Students still see Lessons. Instructors can
+often export that outline. Authoring in the browser is for the courses
+you create, so a file-based course stays view-only unless the people who
+run the site change the file.</p>
+<p>If you teach on a file-based site and also create your own course,
+treat them as two different rooms. The site course keeps its file. Your
+course keeps its own outline.</p>
+<h2 data-number="1.3" id="tsugi-plus"><span
+class="header-section-number">1.3</span> Tsugi Plus</h2>
+<p>Tsugi Plus is a course taught inside Tsugi while another LMS keeps
+the roster, the grade columns, and the notifications. The first launch
+from that LMS creates the Tsugi course. After that, students open the
+same course link and work in Tsugi.</p>
+<p>Plus uses the same authoring screens as a course you create yourself.
+Chapter 16 covers the parts that differ: launch, roster pull, and grades
+that travel back to the LMS.</p>
+<h2 data-number="1.4" id="what-stays-with-the-course"><span
+class="header-section-number">1.4</span> What stays with the course</h2>
+<p>A course you author owns:</p>
+<ul>
+<li>The lesson outline and due dates</li>
+<li>Pages and files</li>
+<li>Native quizzes</li>
+<li>Discussions and announcements</li>
+<li>The grade book for work done in the course</li>
+<li>Navigation, theme, images, and badges</li>
+<li>Membership: who is an instructor and who is a learner</li>
+</ul>
+<p>The LMS, when you use Plus, still owns the official roster and the
+grade columns students see there.</p>
+<h1 data-number="2" id="getting-started"><span
+class="header-section-number">2</span> Getting started</h1>
+<h2 data-number="2.1" id="sign-in"><span
+class="header-section-number">2.1</span> Sign in</h2>
+<p>Most sites use Google login. After you sign in, Tsugi can show your
+course list. If the site has a home course of its own, that is a
+separate place from the courses you create.</p>
+<p>A Plus course is different: you arrive from the LMS launch, already
+inside that one course. You do not pick it from the Tsugi course
+list.</p>
+<h2 data-number="2.2" id="permission-to-create-a-course"><span
+class="header-section-number">2.2</span> Permission to create a
+course</h2>
+<p>Creating a course is a granted permission. If <strong>Add
+course</strong> is missing, open the instructor page and look for
+<strong>Apply to add course</strong>. An administrator grants the
+permission. After it is granted, sign out and back in if the button
+still does not appear.</p>
+<h2 data-number="2.3" id="create-the-course"><span
+class="header-section-number">2.3</span> Create the course</h2>
+<ol type="1">
+<li>Open <strong>Courses</strong>.</li>
+<li>Choose <strong>Add course</strong>.</li>
+<li>Enter a <strong>Title</strong>. This is the name students see.</li>
+<li>Optionally enter a <strong>Short title</strong>. The first six
+characters become the Home label in the upper left. For example, the
+title “Django for everybody” and the short title “DJ Free”.</li>
+<li>Choose <strong>Create course</strong>.</li>
+</ol>
+<p>Tsugi creates the course, makes you its instructor, and opens Home.
+The outline is empty. The starter menu already has Lessons, Files,
+Pages, Quizzes, a courses switcher, and Logout.</p>
+<h2 data-number="2.4" id="open-a-course-later"><span
+class="header-section-number">2.4</span> Open a course later</h2>
+<p>The course list shows a card for each course you belong to. Open a
+card to enter that course. Inside a course, the courses switcher can
+move you to another course you belong to.</p>
+<p>Typed course addresses look like <code>/courses/12/home</code>. Stay
+on those addresses while you work. A bare site address such as
+<code>/announcements</code> uses the site-login course, which may be a
+different course.</p>
+<h2 data-number="2.5" id="first-look"><span
+class="header-section-number">2.5</span> First look</h2>
+<p>A new course is ready to author and not yet ready to teach. A useful
+first hour:</p>
+<ol type="1">
+<li>Set the theme and course images.</li>
+<li>Write a welcome page and put it on Home.</li>
+<li>Add the first module in Lessons.</li>
+<li>Turn on joining, or list the course in the catalog, when you are
+ready for students.</li>
+</ol>
+<p>The rest of this book walks those jobs in the order most instructors
+meet them.</p>
+<h1 data-number="3" id="around-the-course"><span
+class="header-section-number">3</span> Around the course</h1>
+<h2 data-number="3.1" id="the-top-of-every-page"><span
+class="header-section-number">3.1</span> The top of every page</h2>
+<p>Every course page has the same frame.</p>
+<ul>
+<li><strong>Home</strong> sits in the upper left. You can rename that
+label in Settings &gt; Navigation.</li>
+<li>Course tools sit in the upper left, the upper right, or the avatar
+menu.</li>
+<li>Your avatar sits on the right. Instructors always find
+<strong>Student View</strong> and <strong>Settings</strong> there.
+<strong>Logout</strong> is there unless you move or remove it.</li>
+</ul>
+<p>Students see the same frame, minus anything you marked instructor
+only.</p>
+<h2 data-number="3.2" id="the-starter-menu"><span
+class="header-section-number">3.2</span> The starter menu</h2>
+<p>A new course places these on the left:</p>
+<ul>
+<li>Lessons, which opens Card View</li>
+<li>Files</li>
+<li>Pages</li>
+<li>Quizzes</li>
+</ul>
+<p>The courses switcher sits on the right. Logout sits in the avatar
+menu.</p>
+<p>Assignments, Announcements, Discussions, Grades, Calendar, Roster,
+and the rest are in the catalog. You place them when the course needs
+them. Chapter 5 covers the editor.</p>
+<h2 data-number="3.3" id="settings"><span
+class="header-section-number">3.3</span> Settings</h2>
+<p><strong>Settings</strong> is the instructor workshop. The tabs
+are:</p>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>What you do there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Theme</td>
+<td>Pick a color palette</td>
+</tr>
+<tr>
+<td>Navigation</td>
+<td>Arrange the menu and the Lessons views</td>
+</tr>
+<tr>
+<td>Images</td>
+<td>Upload the 16×9 course image and the square icon</td>
+</tr>
+<tr>
+<td>Badges</td>
+<td>Award pictures for assignment scores</td>
+</tr>
+<tr>
+<td>Catalogs</td>
+<td>Name JSON catalogs a lesson can search</td>
+</tr>
+<tr>
+<td>Invite</td>
+<td>Turn on a join URL and PIN</td>
+</tr>
+<tr>
+<td>External Tools</td>
+<td>Add LTI 1.1 or 1.3 tools</td>
+</tr>
+<tr>
+<td>External Links</td>
+<td>See where tools and links are placed</td>
+</tr>
+<tr>
+<td>Import</td>
+<td>Bring in a Common Cartridge</td>
+</tr>
+<tr>
+<td>Export</td>
+<td>Download a Common Cartridge</td>
+</tr>
+<tr>
+<td>Course Copy</td>
+<td>Copy modules from another course you own</td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>Hide the course from lists and launches</td>
+</tr>
+<tr>
+<td>Configuration</td>
+<td>Change the title and anonymous lesson viewing</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="3.4" id="lessons-has-three-faces"><span
+class="header-section-number">3.4</span> Lessons has three faces</h2>
+<p>The same outline can be read three ways:</p>
+<ul>
+<li><strong>Card View</strong> shows one module at a time, as a set of
+cards.</li>
+<li><strong>Content</strong> shows one module as a reading page, with
+Previous and Next.</li>
+<li><strong>Outline</strong> shows the whole course on one page.</li>
+</ul>
+<p>Students see one Lessons link. That link opens the default view, or a
+view they picked on Home if you offered more than one. Instructors can
+also put test links for the other views in the avatar menu.</p>
+<h2 data-number="3.5" id="where-work-happens"><span
+class="header-section-number">3.5</span> Where work happens</h2>
+<p>Think of the course as a small campus.</p>
+<ul>
+<li>Lessons is the syllabus and the path through the week.</li>
+<li>Pages and Files hold the material you wrote or uploaded.</li>
+<li>Quizzes, discussions, and LTI tools are the activities.</li>
+<li>Home is the front door: a picture, a welcome, the calendar, and what
+is due.</li>
+<li>Grades is the record of scores.</li>
+</ul>
+<p>A lesson item can point at any of those. Build the thing first, then
+place it in the outline.</p>
+<h1 data-number="4" id="course-home"><span
+class="header-section-number">4</span> Course home</h1>
+<p>Home is the first page students see after they enter the course. You
+decide what sits there.</p>
+<h2 data-number="4.1" id="configure-home"><span
+class="header-section-number">4.1</span> Configure home</h2>
+<p>Instructors see a gear on Home. Open it to choose the blocks and
+their order. Drag a row, or use the arrows. Save when the layout looks
+right.</p>
+<p>A new course starts with the hero image on the right, and with empty
+slots for a page and a file. Calendar, due dates, and the note to self
+start off.</p>
+<h3 data-number="4.1.1" id="hero-image"><span
+class="header-section-number">4.1.1</span> Hero image</h3>
+<p><strong>Include hero image</strong> can be Center, Float right, Float
+left, or No. The picture itself comes from Settings &gt; Images. Until
+you upload one, the course list uses a title placeholder.</p>
+<h3 data-number="4.1.2" id="a-page-and-a-file"><span
+class="header-section-number">4.1.2</span> A page and a file</h3>
+<p>You can place published or draft pages on Home. A draft is marked as
+a draft in the picker. Students only see a page after it is
+published.</p>
+<p>A file on Home can sit inline, or float left, right, or center. Pick
+a file the course already has. Private files stay off the student
+Home.</p>
+<p>You can add more than one page block and more than one file
+block.</p>
+<h3 data-number="4.1.3" id="calendar-and-due-dates"><span
+class="header-section-number">4.1.3</span> Calendar and due dates</h3>
+<p><strong>Show calendar</strong> puts a month view of assignment due
+dates on Home.</p>
+<p><strong>Show due date list</strong> puts a short list of what is due.
+The list keeps the latest late item and the next upcoming ones.
+<strong>View all</strong> opens the rest. The same list lives on the
+calendar page.</p>
+<p>A due date appears only after the lesson item has one. Chapter 6
+covers setting dates. Chapter 11 covers weekly dates.</p>
+<h3 data-number="4.1.4" id="note-to-self"><span
+class="header-section-number">4.1.4</span> Note to self</h3>
+<p><strong>Show note to self</strong> gives each person a short
+plain-text note for this course, up to 500 characters. The note is
+private to that person. In Student View the instructor note and the
+configure gear stay hidden.</p>
+<h2 data-number="4.2" id="what-students-can-change"><span
+class="header-section-number">4.2</span> What students can change</h2>
+<p>Students get their own gear on Home. It changes only what that person
+sees.</p>
+<ul>
+<li>Show or hide each block you placed</li>
+<li>Hide every block; the page then says to open the gear to bring them
+back</li>
+<li>Pick Default, Card View, Content, or Outline when you offer two or
+more reading views</li>
+<li>Show or hide progress checkboxes, if the course offers them</li>
+</ul>
+<p>A student cannot rearrange the course. The instructor gear is a
+different control.</p>
+<h2 data-number="4.3" id="a-home-that-teaches"><span
+class="header-section-number">4.3</span> A Home that teaches</h2>
+<p>A calm Home usually has:</p>
+<ol type="1">
+<li>The course image</li>
+<li>A short welcome page</li>
+<li>The due list, once dates exist</li>
+<li>The calendar, if the course is date-driven</li>
+</ol>
+<p>Leave the rest for later. An empty Home with a clear welcome is
+kinder than a pile of blocks on day one.</p>
+<h1 data-number="5" id="navigation"><span
+class="header-section-number">5</span> Navigation</h1>
+<p>Settings &gt; Navigation is where you decide what the course menu
+contains.</p>
+<p>Home is always in the upper left. You can rename the Home label. The
+avatar menu is always on the right. Student View stays in the avatar
+menu before Settings, and Settings stays before Logout. Both are
+instructors only.</p>
+<h2 data-number="5.1" id="place-a-tool"><span
+class="header-section-number">5.1</span> Place a tool</h2>
+<p>Each row is a tool or a widget. Check <strong>Upper left</strong>,
+<strong>Upper right</strong>, or <strong>Avatar dropdown</strong>.
+Widgets can sit only in the top left or top right.</p>
+<p><strong>Instructor only</strong> hides that item from students.
+Roster is always instructor only.</p>
+<p>Drag a row, or use Reorder, to change the order. Save when you are
+done. A course can have at most 24 extra navigation links.</p>
+<p>Useful placements for a first course:</p>
+<ul>
+<li>Assignments, Announcements, Discussions, and Grades on the left,
+once those tools have something to show</li>
+<li>Calendar on the left or as a widget</li>
+<li>Roster in the avatar menu</li>
+<li>Analytics and Map only if you will use them</li>
+</ul>
+<h2 data-number="5.2" id="lessons-views"><span
+class="header-section-number">5.2</span> Lessons views</h2>
+<p>Lessons stays under Home. Students see one link: the default view, or
+an available view they pick on Home.</p>
+<p>Card View, Content, and Outline each have:</p>
+<ul>
+<li><strong>Default</strong> — the view the Lessons link opens. Only one
+view can be the default. If none is marked, Card View is the
+default.</li>
+<li><strong>Available</strong> — a view students may pick on Home</li>
+<li><strong>Instructor test</strong> — a test link in your avatar menu.
+Students do not see test links.</li>
+</ul>
+<p><strong>Show content progress checkboxes</strong> puts a box on
+readings, media, quizzes, and tools. Mark this done is remembered across
+Card View, Content, and Outline. A student can still hide the boxes on
+Home.</p>
+<h2 data-number="5.3" id="add-a-nav-link"><span
+class="header-section-number">5.3</span> Add a nav link</h2>
+<p><strong>Add nav link</strong> opens an item editor. You can point at
+a module, a web link, a discussion, an LTI tool, a quiz, a page, or a
+file.</p>
+<p>A quiz, an LTI tool, or a discussion has to already be in the lesson.
+The lists offer what a student can open. A web link or an LTI tool can
+open in a new window or in a modal. A new link starts in the avatar
+menu. Move it to the left or the right, or reorder it with the other
+links.</p>
+<h2 data-number="5.4" id="leave-and-exit"><span
+class="header-section-number">5.4</span> Leave and exit</h2>
+<p><strong>Leave course</strong> closes the window. The browser allows
+that when the window was opened for the course. Plus courses use Leave
+course in place of Logout.</p>
+<p><strong>Exit course</strong> returns to the site home. It appears
+when the site has a home to return to.</p>
+<p><strong>Logout</strong> is only shown when the user is logged in.
+Keep Logout on unless the course has another way out.</p>
+<h1 data-number="6" id="lessons"><span
+class="header-section-number">6</span> Lessons</h1>
+<p>Lessons is the course outline. Students walk it. You author it.</p>
+<h2 data-number="6.1" id="open-author"><span
+class="header-section-number">6.1</span> Open Author</h2>
+<p>On Lessons, Content, or Outline, instructors see
+<strong>Author</strong>. That button appears on a course you can edit. A
+file-based site course does not offer Author.</p>
+<p>The author screen lists modules. <strong>Expand all</strong> and
+<strong>Collapse all</strong> fold the list. <strong>Save
+Changes</strong> writes a new version of the outline.
+<strong>Discard</strong> throws away unsaved edits.</p>
+<p>You can also export the stored outline, export Lessons JSON v2, or
+import a <code>lessons.json</code> file from this screen.</p>
+<h2 data-number="6.2" id="modules"><span
+class="header-section-number">6.2</span> Modules</h2>
+<p><strong>Add module</strong> creates a new module. Give it a title
+students will recognize: “Week 1: Getting started” is kinder than
+“Module 1”.</p>
+<p>Inside a module you add items. A heading groups the items under it.
+Reorder modules and items by dragging.</p>
+<p>Nothing is stored until you save. If you leave the page with unsaved
+work, those edits are still only in the browser.</p>
+<h2 data-number="6.3" id="item-types"><span
+class="header-section-number">6.3</span> Item types</h2>
+<p>When you add an item, choose a type:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Heading</td>
+<td>A label inside the module</td>
+</tr>
+<tr>
+<td>Web link</td>
+<td>A URL: reading, video, slides, assignment, or solution</td>
+</tr>
+<tr>
+<td>Page</td>
+<td>A page that already lives in this course</td>
+</tr>
+<tr>
+<td>File</td>
+<td>A file that already lives in this course</td>
+</tr>
+<tr>
+<td>Discussion</td>
+<td>A topic in the course discussion tool</td>
+</tr>
+<tr>
+<td>Quiz</td>
+<td>A native quiz you already created</td>
+</tr>
+<tr>
+<td>LTI link</td>
+<td>An external tool already installed on the course</td>
+</tr>
+</tbody>
+</table>
+<p>Create the page, file, quiz, or tool first. The lesson picker can
+only point at things the course already has.</p>
+<h3 data-number="6.3.1" id="web-links"><span
+class="header-section-number">6.3.1</span> Web links</h3>
+<p>A web link has a subtype: Reference, Video, Slides, Assignment, or
+Solution. The subtype chooses the icon and, for an assignment, puts the
+item on the Assignments list.</p>
+<p>A video can carry a YouTube id or a Kaltura id. You can also paste an
+ordinary embed address.</p>
+<p>If the course has catalogs, <strong>Search catalog</strong> can fill
+the address from a published list. The lesson stores the chosen item’s
+address. Chapter 13 covers catalogs. A Tsugi Video collection is one of
+those catalogs.</p>
+<h3 data-number="6.3.2" id="how-a-link-opens"><span
+class="header-section-number">6.3.2</span> How a link opens</h3>
+<p>A web link can open in a new page, the same page, a modal, or
+embedded inline. Embedded inline keeps the lesson navigation around the
+frame. A modal is a dialog.</p>
+<p>An LTI link can open in a modal, a new window, or embedded
+inline.</p>
+<h3 data-number="6.3.3" id="due-dates"><span
+class="header-section-number">6.3.3</span> Due dates</h3>
+<p>Graded items can carry a due date. The time is 11:59 PM on that day.
+Until the item is published, the date is stored on the lesson. After it
+is published, changing the date here also updates the link.</p>
+<p>Save the lesson before you change publish or a due date on a new
+item.</p>
+<h2 data-number="6.4" id="what-students-see"><span
+class="header-section-number">6.4</span> What students see</h2>
+<p>On the outline and on Content, an item can show Late, Up next, or
+Completed.</p>
+<ul>
+<li>Late means the due date has passed and this student has no
+score.</li>
+<li>A score keeps the date and is not Late.</li>
+<li>A score above 80% is Completed.</li>
+</ul>
+<p>Anonymous lessons, if you turn them on, let anyone read the outline.
+Files, discussions, and tools ask for login. Quizzes stay closed.
+Chapter 13 covers that switch.</p>
+<h2 data-number="6.5" id="a-first-module"><span
+class="header-section-number">6.5</span> A first module</h2>
+<p>A first module that works:</p>
+<ol type="1">
+<li>A heading, “Start here”</li>
+<li>A welcome page</li>
+<li>A short video or reading</li>
+<li>A discussion, “Introduce yourself”</li>
+<li>A quiz, after you have published it</li>
+</ol>
+<p>Save, then open Card View and click every item. If a picker said the
+page or quiz was missing, fix it before students arrive.</p>
+<h1 data-number="7" id="pages"><span
+class="header-section-number">7</span> Pages</h1>
+<p>Pages are course-owned readings. You write them in Tsugi, publish
+them when they are ready, and place them in Lessons or on Home.</p>
+<h2 data-number="7.1" id="create-a-page"><span
+class="header-section-number">7.1</span> Create a page</h2>
+<ol type="1">
+<li>Open <strong>Pages</strong>.</li>
+<li>Create a page.</li>
+<li>Give it a title and a body.</li>
+<li>Decide whether it is published.</li>
+</ol>
+<p><strong>Published (visible to students)</strong> is the switch that
+matters. An unpublished page stays off the student view. Instructors can
+still open it.</p>
+<p><strong>This is the main page</strong> makes that page the one shown
+at Pages. The course Home is chosen separately, with the gear on
+Home.</p>
+<p><strong>This is the front page</strong> marks a front page for the
+course. Only one page holds each of those marks. Checking a new one
+unsets the old one.</p>
+<h2 data-number="7.2" id="edit-history-restore"><span
+class="header-section-number">7.2</span> Edit, history, restore</h2>
+<p>Open a page to edit it. History keeps earlier versions. Restore
+brings an earlier version back, including the sentence you wish you had
+not deleted.</p>
+<p>The page address uses a short key made from the title. Lessons and
+Home point at that key, so a later title edit does not have to break the
+placement. Still, check the lesson after a large rewrite.</p>
+<h2 data-number="7.3" id="place-a-page"><span
+class="header-section-number">7.3</span> Place a page</h2>
+<p>A page can appear in three places:</p>
+<ul>
+<li>A Lessons item of type Page</li>
+<li>A Home block</li>
+<li>A navigation link, if you add one</li>
+</ul>
+<p>Write the page, publish it, then place it. A draft on Home is labeled
+as a draft in the instructor picker. Students should not be sent to a
+draft.</p>
+<h2 data-number="7.4" id="what-to-write-as-a-page"><span
+class="header-section-number">7.4</span> What to write as a page</h2>
+<p>Pages work well for:</p>
+<ul>
+<li>The welcome and how the course works</li>
+<li>A weekly overview</li>
+<li>Instructions that would be awkward as a PDF</li>
+<li>A syllabus you expect to revise</li>
+</ul>
+<p>Long slide decks and datasets usually belong in Files. A page can
+still link to those files.</p>
+<h1 data-number="8" id="files"><span
+class="header-section-number">8</span> Files</h1>
+<p>Files holds the documents, images, and downloads for the course.
+Folders keep the pile usable.</p>
+<h2 data-number="8.1" id="folders-that-matter"><span
+class="header-section-number">8.1</span> Folders that matter</h2>
+<p>Three folder names have special access rules.</p>
+<table>
+<colgroup>
+<col style="width: 32%" />
+<col style="width: 68%" />
+</colgroup>
+<thead>
+<tr>
+<th>Folder</th>
+<th>Who can open it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Student</td>
+<td>Students browsing Files see this folder</td>
+</tr>
+<tr>
+<td>Public</td>
+<td>Not listed for students. Anyone with the link can open the file,
+even without login</td>
+</tr>
+<tr>
+<td>Private</td>
+<td>Instructors only. A direct link is refused for everyone else</td>
+</tr>
+</tbody>
+</table>
+<p>The course root and other folders are for instructors while you
+organize. Students who open Files land in Student.</p>
+<p>A common pattern: stage a file in Private, then move or copy it into
+Student when the week starts.</p>
+<h2 data-number="8.2" id="upload-replace-delete"><span
+class="header-section-number">8.2</span> Upload, replace, delete</h2>
+<p>Upload into the folder you have open. You can replace a file and keep
+the same place in the course. Delete a file, then delete an empty folder
+when you no longer need it.</p>
+<p>An HTML file asks you to type <code>I am sure</code> before Tsugi
+serves it. That pause is there because HTML can run in the browser.</p>
+<h2 data-number="8.3" id="place-a-file"><span
+class="header-section-number">8.3</span> Place a file</h2>
+<p>A file can appear as:</p>
+<ul>
+<li>A Lessons item of type File</li>
+<li>A Home block</li>
+<li>A download students find in the Student folder</li>
+<li>A badge picture, if it is a PNG in Public</li>
+</ul>
+<p>The lesson stores the file identity, so replacing the bytes can
+update what students download. After a replace, open the lesson item
+once and confirm the title and the file are still the ones you want.</p>
+<h2 data-number="8.4" id="badge-pictures"><span
+class="header-section-number">8.4</span> Badge pictures</h2>
+<p>Badge pictures live in Files &gt; Public. The file name, without
+<code>.png</code>, is the badge code. Use letters, numbers, and
+underscores, like <code>hello_world.png</code>. Chapter 13 covers the
+badge itself.</p>
+<h2 data-number="8.5" id="what-students-see-1"><span
+class="header-section-number">8.5</span> What students see</h2>
+<p>A student who opens Files sees the Student folder. Public files stay
+unlisted. Private files stay closed. A lesson or a Home block can still
+point at a file you placed on purpose.</p>
+<p>If anonymous lesson viewing is on, a file URL still requires a login.
+The outline can be public. The downloads stay with the class.</p>
+<h1 data-number="9" id="quizzes"><span
+class="header-section-number">9</span> Quizzes</h1>
+<p>Tsugi has a native quiz editor called Quiz1. The store entry named
+Quizzes is Gift, a separate LTI tool. This chapter is about the native
+quizzes that belong to the course.</p>
+<h2 data-number="9.1" id="create-a-quiz"><span
+class="header-section-number">9.1</span> Create a quiz</h2>
+<p>Open <strong>Quizzes</strong>. Create a quiz, or use <strong>Create
+sample quiz (all question types)</strong> if you want a tour of the
+editor.</p>
+<p>A quiz has a title and a list of questions. Each question has points.
+Students take the quiz from Quizzes or from a Lessons item.</p>
+<h2 data-number="9.2" id="question-types"><span
+class="header-section-number">9.2</span> Question types</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>What the student does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Multiple choice (one answer)</td>
+<td>Pick one choice</td>
+</tr>
+<tr>
+<td>Multiple choice (several answers)</td>
+<td>Pick every choice that applies</td>
+</tr>
+<tr>
+<td>True / False</td>
+<td>Pick True or False</td>
+</tr>
+<tr>
+<td>Essay</td>
+<td>Write a response for you to grade</td>
+</tr>
+<tr>
+<td>Fill in the blank</td>
+<td>Type an accepted answer. Matching ignores case</td>
+</tr>
+<tr>
+<td>Pattern match</td>
+<td>Type text that contains one of the patterns</td>
+</tr>
+</tbody>
+</table>
+<p>Computer-scored questions are graded on submit. An essay stays
+pending until you grade it.</p>
+<h2 data-number="9.3" id="publish"><span
+class="header-section-number">9.3</span> Publish</h2>
+<p>A quiz starts unpublished. Students cannot take it until you publish
+it. The quiz list shows the publish control. After you publish, place
+the quiz in Lessons so it sits on the week it belongs to.</p>
+<p>Save the lesson before you change publish on a new quiz item.</p>
+<h2 data-number="9.4" id="take-view-print"><span
+class="header-section-number">9.4</span> Take, view, print</h2>
+<p>Instructors can open the take page, view the quiz, and print it. The
+take page also offers <strong>Edit quiz</strong>.</p>
+<p>A submitted sample quiz with an essay can show a computer score that
+is still pending manual grading. The grade book shows the percent once a
+score exists.</p>
+<h2 data-number="9.5" id="import-and-export-questions"><span
+class="header-section-number">9.5</span> Import and export
+questions</h2>
+<p>From a quiz you can import GIFT or QTI, and export either format.
+Import <strong>adds</strong> questions to that quiz. Bad or unsupported
+items are skipped with a warning. The rest still import.</p>
+<p>GIFT has no pattern-match type. Those items export as short answer
+and import as fill in the blank. Numerical and matching GIFT items are
+skipped.</p>
+<p>A zip of quiz files is accepted when it contains QTI. That zip is not
+a course cartridge. Course cartridges belong on Settings &gt;
+Import.</p>
+<h2 data-number="9.6" id="place-the-quiz"><span
+class="header-section-number">9.6</span> Place the quiz</h2>
+<p>Add a Lessons item of type Quiz and pick the quiz from the course
+list. After it is published, you can set a due date. That date shows on
+Home, the calendar, Content, Outline, and Student View.</p>
+<p>A quiz that is not in Lessons can still be opened from Quizzes. The
+Assignments list and Common Cartridge export care about quizzes that
+appear in the outline.</p>
+<h2 data-number="9.7" id="gift-if-you-need-it"><span
+class="header-section-number">9.7</span> Gift, if you need it</h2>
+<p>If the course already uses the Gift LTI tool, install it as an
+external tool and place it as an LTI link. Gift and Quiz1 can both live
+on a site. They do not share a question bank.</p>
+<h1 data-number="10" id="discussions-and-announcements"><span
+class="header-section-number">10</span> Discussions and
+announcements</h1>
+<h2 data-number="10.1" id="discussions"><span
+class="header-section-number">10.1</span> Discussions</h2>
+<p>A discussion is a topic students can write in. Tsugi uses the
+Threaded Discussion tool for the conversation.</p>
+<p>You can add a discussion from the Discussions list, or as a Lessons
+item of type Discussion. A lesson discussion needs a title. A
+description is optional.</p>
+<p>A thread written in the tool shows in the course list, and a thread
+started from the course list shows on the next lessons launch. They are
+the same conversation.</p>
+<p>Place Discussions in the menu when the course uses topics. The
+discussions widget can sit on the left or the right if you want a
+compact entry.</p>
+<p>Anonymous lesson viewing still asks for login before a discussion
+opens.</p>
+<h2 data-number="10.2" id="announcements"><span
+class="header-section-number">10.2</span> Announcements</h2>
+<p>Announcements are notes from the instructor to the class.</p>
+<ol type="1">
+<li>Place Announcements in the menu if it is not already there.</li>
+<li>Choose <strong>Add New Announcement</strong>.</li>
+<li>Write the title and the body.</li>
+<li>Post it.</li>
+</ol>
+<p>You can edit the title later. A student can mark an announcement
+read. After that, the previously seen count goes up.</p>
+<p>Use announcements for schedule changes, a room move, or a reminder
+that a quiz is open. Use a page for material that should stay put.</p>
+<h2 data-number="10.3" id="a-simple-weekly-rhythm"><span
+class="header-section-number">10.3</span> A simple weekly rhythm</h2>
+<ul>
+<li>Monday: an announcement that names the module</li>
+<li>During the week: the discussion topic in that module</li>
+<li>After the due date: a short announcement with what happens next</li>
+</ul>
+<p>Students who only open Home and Lessons still meet the discussion if
+it sits in the module. The Discussions list is the second door.</p>
+<h1 data-number="11" id="assignments-calendar-and-grades"><span
+class="header-section-number">11</span> Assignments, calendar, and
+grades</h1>
+<h2 data-number="11.1" id="assignments"><span
+class="header-section-number">11.1</span> Assignments</h2>
+<p>The Assignments list comes from lesson items marked as assignments. A
+web link with the Assignment subtype appears there. A quiz or a graded
+tool in the outline can appear there as well, once it is part of the
+course work.</p>
+<p>If Assignments is missing from the menu, place it in Settings &gt;
+Navigation.</p>
+<h2 data-number="11.2" id="calendar"><span
+class="header-section-number">11.2</span> Calendar</h2>
+<p>Calendar shows the month and the due list. Home can show the same
+month and a short due list.</p>
+<p>A due date is 11:59 PM on the day you pick. Set it on the lesson
+item, or on Manage grade book.</p>
+<h2 data-number="11.3" id="manage-grade-book"><span
+class="header-section-number">11.3</span> Manage grade book</h2>
+<p>Instructors open Grades, then <strong>Manage grade book</strong>.
+That page is where due dates and grade-book columns live.</p>
+<p><strong>Apply weekly due dates</strong> uses the module order. Pick
+the due date for all assignments in the first module. Each later module
+adds one week. Every due is 11:59 PM on that calendar day.</p>
+<p>On a Plus course, Manage grade book also shows a Line item column.
+Chapter 16 covers that.</p>
+<h2 data-number="11.4" id="the-grade-book"><span
+class="header-section-number">11.4</span> The grade book</h2>
+<p>A student sees their own grades.</p>
+<p>An instructor sees:</p>
+<ul>
+<li><strong>All Students</strong> — the class grid</li>
+<li>One activity across students</li>
+<li>One student’s grades</li>
+<li><strong>Student progress</strong></li>
+<li>The course outline, when the course has lessons</li>
+</ul>
+<p>Click a grade to store a new point total. Use that when you grade an
+essay, correct a score, or give credit by hand.</p>
+<p>On a Plus course the kebab menu can also show Server grade, Server
+updated at, and Server error when a send failed. The <strong>Grade book
+log</strong> lists line-item creates and score posts.</p>
+<h2 data-number="11.5" id="what-a-score-means-on-the-outline"><span
+class="header-section-number">11.5</span> What a score means on the
+outline</h2>
+<p>A past due date with no score is Late. A score keeps the date and is
+not Late. A score above 80% is Completed.</p>
+<p>If a student says an item is Late after they submitted, open the
+grade book and confirm the score landed on that activity.</p>
+<h2 data-number="11.6" id="release-and-plus"><span
+class="header-section-number">11.6</span> Release and Plus</h2>
+<p>On a course that lives only in Tsugi, the grade book is the
+record.</p>
+<p>On a Plus course, a numeric score can be posted up to the LMS. An
+unreleased grade stays local. Chapter 16 has the Plus details.</p>
+<h1 data-number="12" id="roster-invitations-and-the-catalog"><span
+class="header-section-number">12</span> Roster, invitations, and the
+catalog</h1>
+<p>Students have to become members before the course is theirs. Tsugi
+gives you three doors: a join PIN, the public catalog, and a Plus roster
+pull from the LMS.</p>
+<h2 data-number="12.1" id="roster"><span
+class="header-section-number">12.1</span> Roster</h2>
+<p>Place <strong>Roster</strong> in the menu. It is always instructor
+only.</p>
+<p>The people list shows memberships, including ones marked deleted. You
+can mark a membership deleted, and you can clear that flag. A deleted
+membership stays out of the active class. Their earlier work stays in
+the database.</p>
+<p>On a Plus course, Roster also has a <strong>Roster log</strong>: last
+pull, errors, and <strong>Refresh now</strong>. Chapter 16 covers the
+pull.</p>
+<h2 data-number="12.2" id="invite-with-a-pin"><span
+class="header-section-number">12.2</span> Invite with a PIN</h2>
+<p>Settings &gt; Invite is the classroom door for a course you run in
+Tsugi.</p>
+<ol type="1">
+<li>Choose <strong>Turn on joining</strong>.</li>
+<li>Copy the join URL, or show the QR code.</li>
+<li>Read the PIN to the class. The PIN is 4 to 16 letters or
+digits.</li>
+<li>Set an expiration date. It cannot be more than 7 days from now.</li>
+<li>Choose <strong>Save</strong>.</li>
+</ol>
+<p>Students open the join URL, log in, and enter the PIN. <strong>Extend
+one week</strong> moves the expiration. <strong>Turn off
+joining</strong> stops new students immediately. You can turn joining
+back on later.</p>
+<p>The QR overlay is meant for a projector. Print hides the rest of the
+page and keeps the course title, the code, and the PIN.</p>
+<h2 data-number="12.3" id="the-public-catalog"><span
+class="header-section-number">12.3</span> The public catalog</h2>
+<p>A site administrator lists a course in Admin &gt; Course Catalog.
+After that, the course can appear on the public catalog with its image
+or a title placeholder.</p>
+<p>A logged-in student can <strong>Join course</strong> from the catalog
+card. If they are already enrolled, the card offers <strong>Enter
+course</strong>.</p>
+<p>If anonymous lesson viewing is on, the catalog can offer
+<strong>Preview course content</strong>. The preview shows the outline.
+Files, discussions, and tools still ask for login. Quizzes stay
+closed.</p>
+<p>When you have both enrolled courses and other courses, the catalog
+splits them onto two tabs.</p>
+<h2 data-number="12.4" id="which-door-to-use"><span
+class="header-section-number">12.4</span> Which door to use</h2>
+<ul>
+<li>A closed class: Invite, with a PIN you read in the room or post in
+the LMS.</li>
+<li>An open class on this Tsugi site: ask the administrator to list the
+course, then let students join from the catalog.</li>
+<li>A Plus class: the LMS roster is the source. Invite and the catalog
+are the wrong doors.</li>
+</ul>
+<p>You can use Invite and the catalog together. Turn joining off when
+the add period ends.</p>
+<h1 data-number="13" id="theme-images-badges-tools-and-catalogs"><span
+class="header-section-number">13</span> Theme, images, badges, tools,
+and catalogs</h1>
+<p>This chapter covers the Settings tabs that dress the course and
+connect it to the outside world.</p>
+<h2 data-number="13.1" id="theme"><span
+class="header-section-number">13.1</span> Theme</h2>
+<p>Settings &gt; Theme offers palettes such as Tsugi Blue, Django Green,
+Postgres Blue, Navy, Electric, Light Grey, and two high-contrast
+palettes. Site default keeps the site colors.</p>
+<p>A person can still choose a high-contrast override on their own
+profile. The course theme is the default dress.</p>
+<h2 data-number="13.2" id="images"><span
+class="header-section-number">13.2</span> Images</h2>
+<p>Settings &gt; Images takes a PNG or JPEG. The browser crops it to the
+required shape and converts it to JPEG. The server checks the same
+limits.</p>
+<ul>
+<li>The <strong>16×9 course image</strong> is used on the all-courses
+list and can appear as the Home hero.</li>
+<li>The <strong>square icon</strong> appears on the course card and on
+the Home button when one is set.</li>
+</ul>
+<p>Upload both if you can. A title placeholder works, and a real picture
+is easier to find in a list of courses.</p>
+<h2 data-number="13.3" id="configuration"><span
+class="header-section-number">13.3</span> Configuration</h2>
+<p>Settings &gt; Configuration holds the course title and <strong>Allow
+anonymous viewing of lessons</strong>.</p>
+<p>Anonymous viewing lets anyone open the lessons, including people who
+are not logged in and people who are not in the class. The catalog can
+then offer a preview. Course files show Login Required, and a file URL
+still requires a login. Published pages are included. Unpublished pages
+stay closed. Discussions and external tools show Login Required. Quizzes
+stay closed.</p>
+<p>Use anonymous viewing for an open course or a catalog preview. Leave
+it off for a closed class.</p>
+<h2 data-number="13.4" id="badges"><span
+class="header-section-number">13.4</span> Badges</h2>
+<p>A badge is a picture a student earns from assignment scores.</p>
+<ol type="1">
+<li>Upload a PNG into Files &gt; Public. Name it with letters, numbers,
+and underscores.</li>
+<li>Open Settings &gt; Badges.</li>
+<li>Add a badge, pick the picture, set the completion percent, and
+choose the assignments that count.</li>
+</ol>
+<p>A completion badge can offer Add to LinkedIn when the site is
+configured for that. Students open Badges from the menu once you place
+it.</p>
+<h2 data-number="13.5" id="catalogs"><span
+class="header-section-number">13.5</span> Catalogs</h2>
+<p>Settings &gt; Catalogs holds named JSON catalogs this course can
+search from a lesson. A catalog is a source of URLs, published as JSON
+Feed 1.1.</p>
+<p>When you add a web link, <strong>Search catalog</strong> lists those
+catalogs. Choosing a row writes that item’s address onto the lesson and
+fills an empty title.</p>
+<p>A Tsugi Video collection is one of those URLs. The address looks like
+<code>/watch/{collection}/catalog.json</code>. Taking the catalog off
+the course does not change links already saved.</p>
+<h2 data-number="13.6" id="external-tools"><span
+class="header-section-number">13.6</span> External tools</h2>
+<p>Settings &gt; External Tools is where LTI tools join the course.</p>
+<ul>
+<li><strong>+ Add LTI 1.1 Tool</strong> asks for a launch URL and a
+secret, plus name and email privacy.</li>
+<li><strong>+ Add LTI 1.3 Tool</strong> is the manual form for a 1.3
+tool.</li>
+<li><strong>LTI Dynamic Registration URL</strong> starts registration
+from the tool’s register address. The tool is created when registration
+finishes.</li>
+</ul>
+<p>After a tool is installed, open its test launch before you place it
+in a lesson. Name and email go out only when those privacy boxes are
+checked.</p>
+<p>Same-server dynamic registration uses a one-time unlock code from the
+tenant. That path is for a tool hosted on this Tsugi.</p>
+<h2 data-number="13.7" id="external-links"><span
+class="header-section-number">13.7</span> External links</h2>
+<p>Settings &gt; External Links lists placements: lesson links, pages,
+and the rest. Use it when a tool is installed and you want to see where
+the course already points.</p>
+<h2 data-number="13.8" id="google-classroom"><span
+class="header-section-number">13.8</span> Google Classroom</h2>
+<p>When the site is configured, Settings can connect to Google
+Classroom. A Classroom icon on a lesson tool installs it as a Classroom
+assignment. A score in Tsugi can be patched onto the Classroom
+submission. This is a separate connection from Google login.</p>
+<h1 data-number="14" id="import-export-copy-and-delete"><span
+class="header-section-number">14</span> Import, export, copy, and
+delete</h1>
+<p>These four tabs move a course, or retire it.</p>
+<h2 data-number="14.1" id="import-a-common-cartridge"><span
+class="header-section-number">14.1</span> Import a Common Cartridge</h2>
+<p>Settings &gt; Import accepts an IMS Common Cartridge,
+<code>.imscc</code> or <code>.zip</code>. The upload can bring files,
+pages, quizzes, web links, LTI links, discussions, and the outline.</p>
+<ol type="1">
+<li>Upload the cartridge.</li>
+<li>Tsugi holds the file for up to one hour.</li>
+<li>Choose <strong>Add this import to the course’s content</strong>, or
+<strong>Delete this course’s content before importing</strong>.</li>
+<li>Import all modules, or select the modules you want.</li>
+<li>Confirm if you chose to empty the course first.</li>
+</ol>
+<p>Delete-before-import is the dangerous option. The confirmation asks
+you to type the site domain, the course title, and the member count.</p>
+<p>A cartridge exported from localhost may carry localhost URLs. Those
+addresses will not open from a cloud LMS.</p>
+<h2 data-number="14.2" id="export-a-common-cartridge"><span
+class="header-section-number">14.2</span> Export a Common Cartridge</h2>
+<p>Settings &gt; Export downloads a cartridge. Choose the LMS that will
+use it:</p>
+<ul>
+<li>Generic (CC 1.2)</li>
+<li>Canvas (CC 1.2)</li>
+<li>Sakai (CC 1.2)</li>
+<li>Tsugi (CC 1.2)</li>
+<li>Generic (CC 1.1)</li>
+<li>Moodle (CC 1.1)</li>
+</ul>
+<p>Generic (CC 1.2) is a standards-only cartridge. Generic (CC 1.1) and
+Moodle are that same Generic content as Common Cartridge 1.1. Tsugi and
+Canvas share Canvas’s cartridge format. When the destination LMS is not
+on the list, use a Generic format.</p>
+<p>You can download all modules, or any combination. Native quizzes that
+appear in Lessons are packaged as QTI. Quizzes that are not in the
+outline stay out of the cartridge.</p>
+<p>Canvas does not implement pattern match. A Canvas export writes those
+questions as fill in the blank.</p>
+<h2 data-number="14.3" id="lessons-json"><span
+class="header-section-number">14.3</span> Lessons JSON</h2>
+<p>The Lessons author screen can export the stored outline, export
+Lessons JSON v2, or import a <code>lessons.json</code> file. That path
+is for the outline document. It is separate from Common Cartridge.</p>
+<p>A file-based site course can export Lessons JSON v2 for reading. It
+still does not become authorable in the browser.</p>
+<h2 data-number="14.4" id="course-copy"><span
+class="header-section-number">14.4</span> Course copy</h2>
+<p>Settings &gt; Course Copy copies content into this course from the
+site course, or from another course you own.</p>
+<ol type="1">
+<li>Choose the source course.</li>
+<li>Pick the modules.</li>
+<li>Add them, or delete this course’s content first.</li>
+</ol>
+<p>Copy uses the same module picker as import. Treat delete-before-copy
+with the same care.</p>
+<h2 data-number="14.5" id="delete-the-course"><span
+class="header-section-number">14.5</span> Delete the course</h2>
+<p>Settings &gt; Delete hides the course from course lists, the catalog,
+and new launches. You are sent back to the app home. An administrator
+can permanently remove it later.</p>
+<p>Delete does not immediately erase pages, files, quizzes, resource
+links, grade-book results, membership, lessons, images, or published
+badges. Those stay until an administrator clears deleted courses.</p>
+<p>The site home course cannot be deleted.</p>
+<p>To delete, type the site domain, the course title, and the member
+count. Delete stays disabled until all three match exactly.</p>
+<h2 data-number="14.6" id="a-safe-order"><span
+class="header-section-number">14.6</span> A safe order</h2>
+<p>If you are rebuilding a course from a cartridge:</p>
+<ol type="1">
+<li>Export the current course, if anything in it matters.</li>
+<li>Import into a fresh course when you can.</li>
+<li>Use delete-before-import only when this course is the one you mean
+to empty.</li>
+</ol>
+<h1 data-number="15" id="student-view"><span
+class="header-section-number">15</span> Student View</h1>
+<p>Student View lets you open this course as a learner. Use it before
+the first week, and again after any change that might hide work from
+students.</p>
+<h2 data-number="15.1" id="enter-as-a-test-student"><span
+class="header-section-number">15.1</span> Enter as a test student</h2>
+<p>Open <strong>Student View</strong> from the avatar menu.</p>
+<p>There are four test students: Nancy Drew, Sue Bruno, Jane Ford, and
+Scott Land. Each account belongs to this course only, with its own
+Mailinator address. <strong>Enter</strong> creates that user the first
+time, enrolls them as a learner, and switches your login to that
+account.</p>
+<p>A green frame around the page means you are in student view. The
+bottom of the page says who you are logged in as. <strong>Leave Student
+View</strong> switches you back to your instructor account.</p>
+<p>These are not real logins. They cannot sign in on their own.</p>
+<h2 data-number="15.2" id="what-you-should-see"><span
+class="header-section-number">15.2</span> What you should see</h2>
+<p>Walk the course as Nancy Drew:</p>
+<ul>
+<li>Home shows the student due list. Your instructor note and the
+configure gear stay off that view.</li>
+<li>The menu hides instructor-only items.</li>
+<li>Unpublished pages and unpublished quizzes stay closed.</li>
+<li>Files shows the Student folder. A Private file is not found.</li>
+<li>Grades is that student’s own list.</li>
+<li>Settings refuses the student.</li>
+</ul>
+<p>If a student gear appears on Home, try hiding the due list. Today’s
+item can stay on the calendar. Bring the list back before you leave.</p>
+<h2 data-number="15.3" id="reset-a-test-student"><span
+class="header-section-number">15.3</span> Reset a test student</h2>
+<p><strong>Reset Student Data</strong> deletes that test student from
+this course. Membership, grades, discussion posts, and the rest of that
+student’s course data go with the account. The other test students are
+left alone. The next Enter starts that student with no data.</p>
+<p>Reset after a messy trial so the next check starts clean.</p>
+<h2 data-number="15.4" id="what-student-view-is-for"><span
+class="header-section-number">15.4</span> What Student View is for</h2>
+<p>Student View is a dress rehearsal. It answers:</p>
+<ul>
+<li>Can a learner find this week’s work?</li>
+<li>Does a draft still leak onto Home or Lessons?</li>
+<li>Does a due date show as Up next?</li>
+<li>Does a quiz stay closed until it is published?</li>
+</ul>
+<p>Fix what you find, then leave Student View and keep teaching as
+yourself.</p>
+<h1 data-number="16" id="tsugi-plus-1"><span
+class="header-section-number">16</span> Tsugi Plus</h1>
+<p>Tsugi Plus is one LMS course taught inside Tsugi. The LMS stays the
+system of record for roster, grades, and notifications. Students launch
+the same course link and work in Tsugi.</p>
+<p>An administrator turns Plus on for the tenant. Until that switch is
+on, a launch to Plus stops with a message that Plus is not enabled.</p>
+<h2 data-number="16.1" id="how-you-arrive"><span
+class="header-section-number">16.1</span> How you arrive</h2>
+<p>The LMS places a Tsugi Plus link, often in course navigation. The
+first launch creates the Tsugi course and opens it. A second Plus link
+in the same LMS course opens that same Tsugi course.</p>
+<p>If the launch arrives inside an iframe, Tsugi offers a button that
+opens a real window. <strong>Leave course</strong> closes that
+window.</p>
+<p>You do not create a Plus course from <strong>Add course</strong>. The
+LMS launch is the door.</p>
+<h2 data-number="16.2" id="what-is-already-there"><span
+class="header-section-number">16.2</span> What is already there</h2>
+<p>The first launch attaches an empty outline and a Plus menu. The
+courses switcher is omitted. Logout is replaced by Leave course. You can
+still add Logout later if you want it.</p>
+<p>The course title is filled from the LMS while the Tsugi title is
+still blank. After that, Settings &gt; Configuration can change the
+title on the Tsugi side.</p>
+<p>Bring in an existing course with Lessons import, Course Copy, or a
+Common Cartridge after the shell exists.</p>
+<h2 data-number="16.3" id="roster-1"><span
+class="header-section-number">16.3</span> Roster</h2>
+<p>After a Plus launch, Tsugi pulls the LMS roster. An instructor pull
+is about every 5 minutes. A learner pull is about every 30 minutes.</p>
+<p>Place Roster in the menu. The people list is the local copy. The
+Roster log shows the last start, recent errors, recent pulls, and
+<strong>Refresh now</strong>.</p>
+<p>A person missing from a completed pull is left alone for 7 days, then
+marked deleted. Their results, quiz attempts, and posts stay. A later
+roster row or launch restores them.</p>
+<p>A person you remove by hand comes back when a later roster row or
+launch still lists them. The LMS is the source.</p>
+<h2 data-number="16.4" id="grades"><span
+class="header-section-number">16.4</span> Grades</h2>
+<p>The Plus course-navigation link is not a grade column. Grades belong
+to the activity links inside the course.</p>
+<p>A grade column appears when the first result is stored, or from
+Manage grade book before anyone has scored. A numeric score is posted
+up. An unreleased grade stays local.</p>
+<p>The due date goes out with the column. A later due-date edit updates
+it.</p>
+<p>The grade book can show Server grade and Server updated at. Server
+error appears when a send failed. The Grade book log lists line-item
+creates and score posts.</p>
+<p>A quiz with no point total uses the sum of its question points when
+the column is created.</p>
+<h2 data-number="16.5" id="what-you-still-do-in-tsugi"><span
+class="header-section-number">16.5</span> What you still do in
+Tsugi</h2>
+<p>Author Lessons, pages, files, quizzes, and discussions the same way
+as any other course you edit. Student View still works. Home and
+Navigation still work.</p>
+<p>The LMS keeps the official roster and the grade columns students see
+there. Tsugi keeps the teaching path.</p>
+<h1 data-number="17" id="a-first-week-checklist"><span
+class="header-section-number">17</span> A first-week checklist</h1>
+<p>Use this list when the course is empty and the first class is
+close.</p>
+<h2 data-number="17.1" id="before-you-invite-anyone"><span
+class="header-section-number">17.1</span> Before you invite anyone</h2>
+<ol type="1">
+<li>Create the course, or launch Plus from the LMS.</li>
+<li>Set the title, theme, and images.</li>
+<li>Write and publish a welcome page. Put it on Home.</li>
+<li>Add Week 1 in Lessons: a heading, the welcome, one reading, one
+activity.</li>
+<li>Create and publish the first quiz, if the week has one.</li>
+<li>Upload student files into the Student folder.</li>
+<li>Place Announcements, Discussions, Assignments, Grades, and Calendar
+in the menu.</li>
+<li>Set due dates, or apply weekly due dates.</li>
+<li>Turn on the Home calendar and due list.</li>
+<li>Open Student View and walk Week 1 as Nancy Drew.</li>
+</ol>
+<h2 data-number="17.2" id="when-students-arrive"><span
+class="header-section-number">17.2</span> When students arrive</h2>
+<ol type="1">
+<li>Turn on joining and read the PIN, or confirm the catalog listing, or
+confirm the Plus roster pull.</li>
+<li>Post an announcement that names the first module and the first due
+date.</li>
+<li>Watch Roster for missing people.</li>
+<li>After the first quiz, open the grade book and confirm scores
+landed.</li>
+</ol>
+<h2 data-number="17.3" id="after-the-first-week"><span
+class="header-section-number">17.3</span> After the first week</h2>
+<ol type="1">
+<li>Add Week 2 before Week 1 goes quiet.</li>
+<li>Grade essays.</li>
+<li>Export a cartridge if you want a backup of the outline.</li>
+<li>Turn joining off when the add period ends.</li>
+</ol>
+<h2 data-number="17.4" id="if-something-is-missing"><span
+class="header-section-number">17.4</span> If something is missing</h2>
+<table>
+<colgroup>
+<col style="width: 52%" />
+<col style="width: 47%" />
+</colgroup>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No Add course</td>
+<td>The create-course permission</td>
+</tr>
+<tr>
+<td>No Author button</td>
+<td>You are in a file-based site course, or you are not an
+instructor</td>
+</tr>
+<tr>
+<td>Students cannot see a page</td>
+<td>The page is unpublished</td>
+</tr>
+<tr>
+<td>Students cannot take a quiz</td>
+<td>The quiz is unpublished, or it is not in Lessons</td>
+</tr>
+<tr>
+<td>A file is missing for students</td>
+<td>It is not in the Student folder, and no lesson points at it</td>
+</tr>
+<tr>
+<td>Due list is empty</td>
+<td>Items have no due dates, or the Home due list is off</td>
+</tr>
+<tr>
+<td>Plus grades stay in Tsugi</td>
+<td>The grade is unreleased, or the send failed; open the Grade book
+log</td>
+</tr>
+<tr>
+<td>Join PIN fails</td>
+<td>Joining is off, or the PIN expired</td>
+</tr>
+</tbody>
+</table>
+<h1 class="unnumbered" id="glossary">Glossary</h1>
+<dl>
+<dt><strong>Anonymous lessons</strong></dt>
+<dd>
+A course setting that lets anyone read the outline. Files, discussions,
+tools, and quizzes still have their own gates.
+</dd>
+<dt><strong>Author</strong></dt>
+<dd>
+The Lessons editor. Instructors add modules and items, then save.
+</dd>
+<dt><strong>Card View</strong></dt>
+<dd>
+The Lessons view that shows one module as cards. It is the default when
+no other view is marked.
+</dd>
+<dt><strong>Common Cartridge</strong></dt>
+<dd>
+The IMS package used by Import and Export. Files are usually
+<code>.imscc</code> or <code>.zip</code>.
+</dd>
+<dt><strong>Content</strong></dt>
+<dd>
+The Lessons view that shows one module as a reading page, with Previous
+and Next.
+</dd>
+<dt><strong>Course copy</strong></dt>
+<dd>
+Copying modules into this course from the site course or from another
+course you own.
+</dd>
+<dt><strong>File-based course</strong></dt>
+<dd>
+A site course whose outline lives in a <code>lessons.json</code> file.
+It is view-only in the browser.
+</dd>
+<dt><strong>Home</strong></dt>
+<dd>
+The course front door. Instructors arrange its blocks with the gear.
+</dd>
+<dt><strong>Invite</strong></dt>
+<dd>
+The join URL and PIN that let a logged-in student enter the course.
+</dd>
+<dt><strong>JSON Catalog</strong></dt>
+<dd>
+A published list of URLs a lesson can search when placing a web link.
+</dd>
+<dt><strong>Leave course</strong></dt>
+<dd>
+Closes the course window. Used by Plus, and available on other courses.
+</dd>
+<dt><strong>Lessons</strong></dt>
+<dd>
+The course outline, and the menu link that opens the default reading
+view.
+</dd>
+<dt><strong>LTI</strong></dt>
+<dd>
+Learning Tools Interoperability. External tools launch through LTI 1.1
+or 1.3.
+</dd>
+<dt><strong>Manifest</strong></dt>
+<dd>
+The stored course outline and related course document. Instructors
+usually meet it as Lessons and Settings.
+</dd>
+<dt><strong>Outline</strong></dt>
+<dd>
+The Lessons view that shows the whole course on one page.
+</dd>
+<dt><strong>Plus</strong></dt>
+<dd>
+Tsugi Plus. One LMS course taught inside Tsugi, with roster and grades
+kept in the LMS.
+</dd>
+<dt><strong>Quiz1</strong></dt>
+<dd>
+The native course quiz editor. Gift is a separate LTI quiz tool.
+</dd>
+<dt><strong>Roster</strong></dt>
+<dd>
+The instructor list of people in the course.
+</dd>
+<dt><strong>Student View</strong></dt>
+<dd>
+A green-framed rehearsal as one of four course-local test students.
+</dd>
+<dt><strong>Tsugi</strong></dt>
+<dd>
+The learning tool host and course environment this manual describes.
+</dd>
+</dl>
+</body>
+</html>

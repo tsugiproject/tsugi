@@ -65,3 +65,4 @@ vendor/symfony/dependency-injection/
 vendor/symfony/panther/
 vendor/symfony/var-exporter/
 vendor/theseer/
+/manual/dist/amazon-build/

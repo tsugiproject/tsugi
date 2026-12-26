@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 16: Tsugi Plus – Teaching with Tsugi</title>
+  <link rel="stylesheet" href="book.css" />
+  <script>
+  function onChapterSelect(sel) {
+    if (sel && sel.value) window.location = sel.value;
+  }
+  </script>
+</head>
+<body>
+<main class="book-page">
+<p class="book-home"><a href="index.html">Teaching with Tsugi</a></p>
+<div class="chapter-jump">
+<select id="chapters" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html" selected>Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+<h1 data-number="16" id="tsugi-plus-1"><span
+class="header-section-number">16</span> Tsugi Plus</h1>
+<p>Tsugi Plus is one LMS course taught inside Tsugi. The LMS stays the
+system of record for roster, grades, and notifications. Students launch
+the same course link and work in Tsugi.</p>
+<p>An administrator turns Plus on for the tenant. Until that switch is
+on, a launch to Plus stops with a message that Plus is not enabled.</p>
+<h2 data-number="16.1" id="how-you-arrive"><span
+class="header-section-number">16.1</span> How you arrive</h2>
+<p>The LMS places a Tsugi Plus link, often in course navigation. The
+first launch creates the Tsugi course and opens it. A second Plus link
+in the same LMS course opens that same Tsugi course.</p>
+<p>If the launch arrives inside an iframe, Tsugi offers a button that
+opens a real window. <strong>Leave course</strong> closes that
+window.</p>
+<p>You do not create a Plus course from <strong>Add course</strong>. The
+LMS launch is the door.</p>
+<h2 data-number="16.2" id="what-is-already-there"><span
+class="header-section-number">16.2</span> What is already there</h2>
+<p>The first launch attaches an empty outline and a Plus menu. The
+courses switcher is omitted. Logout is replaced by Leave course. You can
+still add Logout later if you want it.</p>
+<p>The course title is filled from the LMS while the Tsugi title is
+still blank. After that, Settings &gt; Configuration can change the
+title on the Tsugi side.</p>
+<p>Bring in an existing course with Lessons import, Course Copy, or a
+Common Cartridge after the shell exists.</p>
+<h2 data-number="16.3" id="roster-1"><span
+class="header-section-number">16.3</span> Roster</h2>
+<p>After a Plus launch, Tsugi pulls the LMS roster. An instructor pull
+is about every 5 minutes. A learner pull is about every 30 minutes.</p>
+<p>Place Roster in the menu. The people list is the local copy. The
+Roster log shows the last start, recent errors, recent pulls, and
+<strong>Refresh now</strong>.</p>
+<p>A person missing from a completed pull is left alone for 7 days, then
+marked deleted. Their results, quiz attempts, and posts stay. A later
+roster row or launch restores them.</p>
+<p>A person you remove by hand comes back when a later roster row or
+launch still lists them. The LMS is the source.</p>
+<h2 data-number="16.4" id="grades"><span
+class="header-section-number">16.4</span> Grades</h2>
+<p>The Plus course-navigation link is not a grade column. Grades belong
+to the activity links inside the course.</p>
+<p>A grade column appears when the first result is stored, or from
+Manage grade book before anyone has scored. A numeric score is posted
+up. An unreleased grade stays local.</p>
+<p>The due date goes out with the column. A later due-date edit updates
+it.</p>
+<p>The grade book can show Server grade and Server updated at. Server
+error appears when a send failed. The Grade book log lists line-item
+creates and score posts.</p>
+<p>A quiz with no point total uses the sum of its question points when
+the column is created.</p>
+<h2 data-number="16.5" id="what-you-still-do-in-tsugi"><span
+class="header-section-number">16.5</span> What you still do in
+Tsugi</h2>
+<p>Author Lessons, pages, files, quizzes, and discussions the same way
+as any other course you edit. Student View still works. Home and
+Navigation still work.</p>
+<p>The LMS keeps the official roster and the grade columns students see
+there. Tsugi keeps the teaching path.</p>
+<div class="chapter-jump">
+<select id="chapters_footer" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html">Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html" selected>Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+</main>
+</body>
+</html>

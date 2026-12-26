@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teaching with Tsugi</title>
+  <link rel="stylesheet" href="book.css" />
+  <script>
+  function onChapterSelect(sel) {
+    if (sel && sel.value) window.location = sel.value;
+  }
+  </script>
+</head>
+<body>
+<main class="book-page">
+<p class="book-home"><a href="index.html">Teaching with Tsugi</a></p>
+<div class="chapter-jump">
+<select id="chapters" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html" selected>Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+<header id="title-block-header">
+<h1 class="title">Teaching with Tsugi</h1>
+<p class="subtitle">An instructor manual for courses you author in
+Tsugi</p>
+<p class="author">Tsugi Project</p>
+<p class="date">December 2026</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="00-preface.html" id="toc-preface">Preface</a>
+<ul>
+<li><a href="00-preface.html#how-to-use-this-book" id="toc-how-to-use-this-book">How to
+use this book</a></li>
+<li><a href="00-preface.html#what-this-edition-covers"
+id="toc-what-this-edition-covers">What this edition covers</a></li>
+</ul></li>
+<li><a href="01-two-kinds-of-courses.html" id="toc-two-kinds-of-courses"><span
+class="toc-section-number">1</span> Two kinds of courses</a>
+<ul>
+<li><a href="01-two-kinds-of-courses.html#a-course-you-author" id="toc-a-course-you-author"><span
+class="toc-section-number">1.1</span> A course you author</a></li>
+<li><a href="01-two-kinds-of-courses.html#a-file-based-site-course"
+id="toc-a-file-based-site-course"><span
+class="toc-section-number">1.2</span> A file-based site course</a></li>
+<li><a href="01-two-kinds-of-courses.html#tsugi-plus" id="toc-tsugi-plus"><span
+class="toc-section-number">1.3</span> Tsugi Plus</a></li>
+<li><a href="01-two-kinds-of-courses.html#what-stays-with-the-course"
+id="toc-what-stays-with-the-course"><span
+class="toc-section-number">1.4</span> What stays with the
+course</a></li>
+</ul></li>
+<li><a href="02-getting-started.html" id="toc-getting-started"><span
+class="toc-section-number">2</span> Getting started</a>
+<ul>
+<li><a href="02-getting-started.html#sign-in" id="toc-sign-in"><span
+class="toc-section-number">2.1</span> Sign in</a></li>
+<li><a href="02-getting-started.html#permission-to-create-a-course"
+id="toc-permission-to-create-a-course"><span
+class="toc-section-number">2.2</span> Permission to create a
+course</a></li>
+<li><a href="02-getting-started.html#create-the-course" id="toc-create-the-course"><span
+class="toc-section-number">2.3</span> Create the course</a></li>
+<li><a href="02-getting-started.html#open-a-course-later" id="toc-open-a-course-later"><span
+class="toc-section-number">2.4</span> Open a course later</a></li>
+<li><a href="02-getting-started.html#first-look" id="toc-first-look"><span
+class="toc-section-number">2.5</span> First look</a></li>
+</ul></li>
+<li><a href="03-around-the-course.html" id="toc-around-the-course"><span
+class="toc-section-number">3</span> Around the course</a>
+<ul>
+<li><a href="03-around-the-course.html#the-top-of-every-page"
+id="toc-the-top-of-every-page"><span
+class="toc-section-number">3.1</span> The top of every page</a></li>
+<li><a href="03-around-the-course.html#the-starter-menu" id="toc-the-starter-menu"><span
+class="toc-section-number">3.2</span> The starter menu</a></li>
+<li><a href="03-around-the-course.html#settings" id="toc-settings"><span
+class="toc-section-number">3.3</span> Settings</a></li>
+<li><a href="03-around-the-course.html#lessons-has-three-faces"
+id="toc-lessons-has-three-faces"><span
+class="toc-section-number">3.4</span> Lessons has three faces</a></li>
+<li><a href="03-around-the-course.html#where-work-happens" id="toc-where-work-happens"><span
+class="toc-section-number">3.5</span> Where work happens</a></li>
+</ul></li>
+<li><a href="04-home.html" id="toc-course-home"><span
+class="toc-section-number">4</span> Course home</a>
+<ul>
+<li><a href="04-home.html#configure-home" id="toc-configure-home"><span
+class="toc-section-number">4.1</span> Configure home</a></li>
+<li><a href="04-home.html#what-students-can-change"
+id="toc-what-students-can-change"><span
+class="toc-section-number">4.2</span> What students can change</a></li>
+<li><a href="04-home.html#a-home-that-teaches" id="toc-a-home-that-teaches"><span
+class="toc-section-number">4.3</span> A Home that teaches</a></li>
+</ul></li>
+<li><a href="05-navigation.html" id="toc-navigation"><span
+class="toc-section-number">5</span> Navigation</a>
+<ul>
+<li><a href="05-navigation.html#place-a-tool" id="toc-place-a-tool"><span
+class="toc-section-number">5.1</span> Place a tool</a></li>
+<li><a href="05-navigation.html#lessons-views" id="toc-lessons-views"><span
+class="toc-section-number">5.2</span> Lessons views</a></li>
+<li><a href="05-navigation.html#add-a-nav-link" id="toc-add-a-nav-link"><span
+class="toc-section-number">5.3</span> Add a nav link</a></li>
+<li><a href="05-navigation.html#leave-and-exit" id="toc-leave-and-exit"><span
+class="toc-section-number">5.4</span> Leave and exit</a></li>
+</ul></li>
+<li><a href="06-lessons.html" id="toc-lessons"><span
+class="toc-section-number">6</span> Lessons</a>
+<ul>
+<li><a href="06-lessons.html#open-author" id="toc-open-author"><span
+class="toc-section-number">6.1</span> Open Author</a></li>
+<li><a href="06-lessons.html#modules" id="toc-modules"><span
+class="toc-section-number">6.2</span> Modules</a></li>
+<li><a href="06-lessons.html#item-types" id="toc-item-types"><span
+class="toc-section-number">6.3</span> Item types</a></li>
+<li><a href="06-lessons.html#what-students-see" id="toc-what-students-see"><span
+class="toc-section-number">6.4</span> What students see</a></li>
+<li><a href="06-lessons.html#a-first-module" id="toc-a-first-module"><span
+class="toc-section-number">6.5</span> A first module</a></li>
+</ul></li>
+<li><a href="07-pages.html" id="toc-pages"><span
+class="toc-section-number">7</span> Pages</a>
+<ul>
+<li><a href="07-pages.html#create-a-page" id="toc-create-a-page"><span
+class="toc-section-number">7.1</span> Create a page</a></li>
+<li><a href="07-pages.html#edit-history-restore" id="toc-edit-history-restore"><span
+class="toc-section-number">7.2</span> Edit, history, restore</a></li>
+<li><a href="07-pages.html#place-a-page" id="toc-place-a-page"><span
+class="toc-section-number">7.3</span> Place a page</a></li>
+<li><a href="07-pages.html#what-to-write-as-a-page"
+id="toc-what-to-write-as-a-page"><span
+class="toc-section-number">7.4</span> What to write as a page</a></li>
+</ul></li>
+<li><a href="08-files.html" id="toc-files"><span
+class="toc-section-number">8</span> Files</a>
+<ul>
+<li><a href="08-files.html#folders-that-matter" id="toc-folders-that-matter"><span
+class="toc-section-number">8.1</span> Folders that matter</a></li>
+<li><a href="08-files.html#upload-replace-delete"
+id="toc-upload-replace-delete"><span
+class="toc-section-number">8.2</span> Upload, replace, delete</a></li>
+<li><a href="08-files.html#place-a-file" id="toc-place-a-file"><span
+class="toc-section-number">8.3</span> Place a file</a></li>
+<li><a href="08-files.html#badge-pictures" id="toc-badge-pictures"><span
+class="toc-section-number">8.4</span> Badge pictures</a></li>
+<li><a href="08-files.html#what-students-see-1" id="toc-what-students-see-1"><span
+class="toc-section-number">8.5</span> What students see</a></li>
+</ul></li>
+<li><a href="09-quizzes.html" id="toc-quizzes"><span
+class="toc-section-number">9</span> Quizzes</a>
+<ul>
+<li><a href="09-quizzes.html#create-a-quiz" id="toc-create-a-quiz"><span
+class="toc-section-number">9.1</span> Create a quiz</a></li>
+<li><a href="09-quizzes.html#question-types" id="toc-question-types"><span
+class="toc-section-number">9.2</span> Question types</a></li>
+<li><a href="09-quizzes.html#publish" id="toc-publish"><span
+class="toc-section-number">9.3</span> Publish</a></li>
+<li><a href="09-quizzes.html#take-view-print" id="toc-take-view-print"><span
+class="toc-section-number">9.4</span> Take, view, print</a></li>
+<li><a href="09-quizzes.html#import-and-export-questions"
+id="toc-import-and-export-questions"><span
+class="toc-section-number">9.5</span> Import and export
+questions</a></li>
+<li><a href="09-quizzes.html#place-the-quiz" id="toc-place-the-quiz"><span
+class="toc-section-number">9.6</span> Place the quiz</a></li>
+<li><a href="09-quizzes.html#gift-if-you-need-it" id="toc-gift-if-you-need-it"><span
+class="toc-section-number">9.7</span> Gift, if you need it</a></li>
+</ul></li>
+<li><a href="10-discussions-announcements.html"
+id="toc-discussions-and-announcements"><span
+class="toc-section-number">10</span> Discussions and announcements</a>
+<ul>
+<li><a href="10-discussions-announcements.html#discussions" id="toc-discussions"><span
+class="toc-section-number">10.1</span> Discussions</a></li>
+<li><a href="10-discussions-announcements.html#announcements" id="toc-announcements"><span
+class="toc-section-number">10.2</span> Announcements</a></li>
+<li><a href="10-discussions-announcements.html#a-simple-weekly-rhythm"
+id="toc-a-simple-weekly-rhythm"><span
+class="toc-section-number">10.3</span> A simple weekly rhythm</a></li>
+</ul></li>
+<li><a href="11-assignments-calendar-grades.html"
+id="toc-assignments-calendar-and-grades"><span
+class="toc-section-number">11</span> Assignments, calendar, and
+grades</a>
+<ul>
+<li><a href="11-assignments-calendar-grades.html#assignments" id="toc-assignments"><span
+class="toc-section-number">11.1</span> Assignments</a></li>
+<li><a href="11-assignments-calendar-grades.html#calendar" id="toc-calendar"><span
+class="toc-section-number">11.2</span> Calendar</a></li>
+<li><a href="11-assignments-calendar-grades.html#manage-grade-book" id="toc-manage-grade-book"><span
+class="toc-section-number">11.3</span> Manage grade book</a></li>
+<li><a href="11-assignments-calendar-grades.html#the-grade-book" id="toc-the-grade-book"><span
+class="toc-section-number">11.4</span> The grade book</a></li>
+<li><a href="11-assignments-calendar-grades.html#what-a-score-means-on-the-outline"
+id="toc-what-a-score-means-on-the-outline"><span
+class="toc-section-number">11.5</span> What a score means on the
+outline</a></li>
+<li><a href="11-assignments-calendar-grades.html#release-and-plus" id="toc-release-and-plus"><span
+class="toc-section-number">11.6</span> Release and Plus</a></li>
+</ul></li>
+<li><a href="12-roster-invite-catalog.html"
+id="toc-roster-invitations-and-the-catalog"><span
+class="toc-section-number">12</span> Roster, invitations, and the
+catalog</a>
+<ul>
+<li><a href="12-roster-invite-catalog.html#roster" id="toc-roster"><span
+class="toc-section-number">12.1</span> Roster</a></li>
+<li><a href="12-roster-invite-catalog.html#invite-with-a-pin" id="toc-invite-with-a-pin"><span
+class="toc-section-number">12.2</span> Invite with a PIN</a></li>
+<li><a href="12-roster-invite-catalog.html#the-public-catalog" id="toc-the-public-catalog"><span
+class="toc-section-number">12.3</span> The public catalog</a></li>
+<li><a href="12-roster-invite-catalog.html#which-door-to-use" id="toc-which-door-to-use"><span
+class="toc-section-number">12.4</span> Which door to use</a></li>
+</ul></li>
+<li><a href="13-settings.html"
+id="toc-theme-images-badges-tools-and-catalogs"><span
+class="toc-section-number">13</span> Theme, images, badges, tools, and
+catalogs</a>
+<ul>
+<li><a href="13-settings.html#theme" id="toc-theme"><span
+class="toc-section-number">13.1</span> Theme</a></li>
+<li><a href="13-settings.html#images" id="toc-images"><span
+class="toc-section-number">13.2</span> Images</a></li>
+<li><a href="13-settings.html#configuration" id="toc-configuration"><span
+class="toc-section-number">13.3</span> Configuration</a></li>
+<li><a href="13-settings.html#badges" id="toc-badges"><span
+class="toc-section-number">13.4</span> Badges</a></li>
+<li><a href="13-settings.html#catalogs" id="toc-catalogs"><span
+class="toc-section-number">13.5</span> Catalogs</a></li>
+<li><a href="13-settings.html#external-tools" id="toc-external-tools"><span
+class="toc-section-number">13.6</span> External tools</a></li>
+<li><a href="13-settings.html#external-links" id="toc-external-links"><span
+class="toc-section-number">13.7</span> External links</a></li>
+<li><a href="13-settings.html#google-classroom" id="toc-google-classroom"><span
+class="toc-section-number">13.8</span> Google Classroom</a></li>
+</ul></li>
+<li><a href="14-import-export-copy.html"
+id="toc-import-export-copy-and-delete"><span
+class="toc-section-number">14</span> Import, export, copy, and
+delete</a>
+<ul>
+<li><a href="14-import-export-copy.html#import-a-common-cartridge"
+id="toc-import-a-common-cartridge"><span
+class="toc-section-number">14.1</span> Import a Common
+Cartridge</a></li>
+<li><a href="14-import-export-copy.html#export-a-common-cartridge"
+id="toc-export-a-common-cartridge"><span
+class="toc-section-number">14.2</span> Export a Common
+Cartridge</a></li>
+<li><a href="14-import-export-copy.html#lessons-json" id="toc-lessons-json"><span
+class="toc-section-number">14.3</span> Lessons JSON</a></li>
+<li><a href="14-import-export-copy.html#course-copy" id="toc-course-copy"><span
+class="toc-section-number">14.4</span> Course copy</a></li>
+<li><a href="14-import-export-copy.html#delete-the-course" id="toc-delete-the-course"><span
+class="toc-section-number">14.5</span> Delete the course</a></li>
+<li><a href="14-import-export-copy.html#a-safe-order" id="toc-a-safe-order"><span
+class="toc-section-number">14.6</span> A safe order</a></li>
+</ul></li>
+<li><a href="15-student-view.html" id="toc-student-view"><span
+class="toc-section-number">15</span> Student View</a>
+<ul>
+<li><a href="15-student-view.html#enter-as-a-test-student"
+id="toc-enter-as-a-test-student"><span
+class="toc-section-number">15.1</span> Enter as a test student</a></li>
+<li><a href="15-student-view.html#what-you-should-see" id="toc-what-you-should-see"><span
+class="toc-section-number">15.2</span> What you should see</a></li>
+<li><a href="15-student-view.html#reset-a-test-student" id="toc-reset-a-test-student"><span
+class="toc-section-number">15.3</span> Reset a test student</a></li>
+<li><a href="15-student-view.html#what-student-view-is-for"
+id="toc-what-student-view-is-for"><span
+class="toc-section-number">15.4</span> What Student View is for</a></li>
+</ul></li>
+<li><a href="16-plus.html" id="toc-tsugi-plus-1"><span
+class="toc-section-number">16</span> Tsugi Plus</a>
+<ul>
+<li><a href="16-plus.html#how-you-arrive" id="toc-how-you-arrive"><span
+class="toc-section-number">16.1</span> How you arrive</a></li>
+<li><a href="16-plus.html#what-is-already-there"
+id="toc-what-is-already-there"><span
+class="toc-section-number">16.2</span> What is already there</a></li>
+<li><a href="16-plus.html#roster-1" id="toc-roster-1"><span
+class="toc-section-number">16.3</span> Roster</a></li>
+<li><a href="16-plus.html#grades" id="toc-grades"><span
+class="toc-section-number">16.4</span> Grades</a></li>
+<li><a href="16-plus.html#what-you-still-do-in-tsugi"
+id="toc-what-you-still-do-in-tsugi"><span
+class="toc-section-number">16.5</span> What you still do in
+Tsugi</a></li>
+</ul></li>
+<li><a href="17-first-week.html"
+id="toc-a-first-week-checklist"><span
+class="toc-section-number">17</span> A first-week checklist</a>
+<ul>
+<li><a href="17-first-week.html#before-you-invite-anyone"
+id="toc-before-you-invite-anyone"><span
+class="toc-section-number">17.1</span> Before you invite anyone</a></li>
+<li><a href="17-first-week.html#when-students-arrive" id="toc-when-students-arrive"><span
+class="toc-section-number">17.2</span> When students arrive</a></li>
+<li><a href="17-first-week.html#after-the-first-week" id="toc-after-the-first-week"><span
+class="toc-section-number">17.3</span> After the first week</a></li>
+<li><a href="17-first-week.html#if-something-is-missing"
+id="toc-if-something-is-missing"><span
+class="toc-section-number">17.4</span> If something is missing</a></li>
+</ul></li>
+<li><a href="18-glossary.html" id="toc-glossary">Glossary</a></li>
+</ul>
+</nav>
+<div class="chapter-jump">
+<select id="chapters_footer" onchange="onChapterSelect(this)" aria-label="Jump to chapter">
+  <option value="index.html" selected>Contents</option>
+  <option value="00-preface.html">Preface</option>
+  <option value="01-two-kinds-of-courses.html">Chapter 1: Two kinds of courses</option>
+  <option value="02-getting-started.html">Chapter 2: Getting started</option>
+  <option value="03-around-the-course.html">Chapter 3: Around the course</option>
+  <option value="04-home.html">Chapter 4: Course home</option>
+  <option value="05-navigation.html">Chapter 5: Navigation</option>
+  <option value="06-lessons.html">Chapter 6: Lessons</option>
+  <option value="07-pages.html">Chapter 7: Pages</option>
+  <option value="08-files.html">Chapter 8: Files</option>
+  <option value="09-quizzes.html">Chapter 9: Quizzes</option>
+  <option value="10-discussions-announcements.html">Chapter 10: Discussions and announcements</option>
+  <option value="11-assignments-calendar-grades.html">Chapter 11: Assignments, calendar, and grades</option>
+  <option value="12-roster-invite-catalog.html">Chapter 12: Roster, invitations, and the catalog</option>
+  <option value="13-settings.html">Chapter 13: Theme, images, badges, tools, and catalogs</option>
+  <option value="14-import-export-copy.html">Chapter 14: Import, export, copy, and delete</option>
+  <option value="15-student-view.html">Chapter 15: Student View</option>
+  <option value="16-plus.html">Chapter 16: Tsugi Plus</option>
+  <option value="17-first-week.html">Chapter 17: A first-week checklist</option>
+  <option value="18-glossary.html">Glossary</option>
+</select>
+</div>
+</main>
+</body>
+</html>
